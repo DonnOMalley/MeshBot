@@ -119,14 +119,16 @@ from common.constants import (
     _EVENTS_UPLOADER_MAX_LEN,
 )
 from common.constants import (
-    _MFA_AUTH_LOCKED,
+    _MFA_ACTION_CLEAR,
     _MFA_AUTH_REQUIRED,
-    _MFA_AUTH_WRONG,
     _MFA_CODE_DIGITS,
     _MFA_CODE_PERIOD_SECONDS,
-    _MFA_FINGERPRINT_PURPOSE,
-    _MFA_PASSKEY_CONFIG_KEY,
+    _MFA_FORM_ACTION,
+    _MFA_FORM_WORD,
     _MFA_SESSION_KEY,
+    _MFA_WORD_EMPTY,
+    _MFA_WORD_MAX_LEN,
+    _MFA_WORD_TOO_LONG,
 )
 from common.encryption_helper import EncryptionHelper
 from common.meshtastic_helper import MeshtasticHelper
@@ -303,7 +305,6 @@ class WebServer:
     _event_store: EventStore
     _config_file: str
     _auth_failures: dict[str, list[float]]
-    _mfa_auth_failures: dict[str, list[float]]
     _submissions: dict[str, list[float]]
     _auth_lock: threading.Lock
     _pending_web_traces: dict[str, tuple[dict, float]]
@@ -392,7 +393,6 @@ class WebServer:
         self._config_file = config_file
         self._auth_failures = {}
         self._admin_auth_failures = {}
-        self._mfa_auth_failures = {}
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
@@ -761,24 +761,25 @@ class WebServer:
         """Value kept in the session cookie for a signed-in admin."""
         return self._passcode_fingerprint(login[0] + "\n" + login[1], "meshbot-admin:")
 
-    def _mfa_passkey(self) -> str | None:
-        """Reads ``MfaPasskey`` from the config file; None when unset or unreadable."""
-        return self._config_passcode(_MFA_PASSKEY_CONFIG_KEY)
+    @staticmethod
+    def _mfa_secret() -> bytes | None:
+        """The secret for the word this browser session entered; None before one is entered.
 
-    def _is_mfa_viewer(self, passkey: str | None) -> bool:
-        """True when this browser session entered the current MFA passkey.
-
-        Changing ``MfaPasskey`` in the config file signs every viewer out.
+        Only the derived secret is kept in the session cookie, never the word itself.
         """
+        result: bytes | None = None
         stored: str = str(session.get(_MFA_SESSION_KEY, ""))
-        expected: str = self._passcode_fingerprint(passkey, _MFA_FINGERPRINT_PURPOSE) if passkey else ""
-        return bool(expected) and bool(stored) and hmac.compare_digest(stored, expected)
+        try:
+            result = bytes.fromhex(stored) if stored else None
+        except ValueError:
+            result = None
+        return result
 
     @staticmethod
-    def _mfa_code_payload(passkey: str) -> dict[str, str | float | int]:
+    def _mfa_code_payload(secret: bytes) -> dict[str, str | float | int]:
         """The current MFA code split into two halves, and seconds until it changes."""
         now: float = time.time()
-        code: str = MfaCode.code_at(passkey, now)
+        code: str = MfaCode.code_at(secret, now)
         half: int = _MFA_CODE_DIGITS // 2
         payload: dict[str, str | float | int] = {
             "first": code[:half],
@@ -1197,40 +1198,35 @@ class WebServer:
 
         @self._app.route("/mfa", methods=["GET", "POST"])
         def mfa_page():
-            # Hidden page: no menu entry or link anywhere. With no MfaPasskey set
-            # it answers exactly like an unknown URL.
-            passkey: str | None = self._mfa_passkey()
-            if passkey is None:
-                abort(404)
+            # Hidden page: no menu entry or link anywhere. Any word works; the
+            # same word always shows the same code at the same time.
             error: str = ""
             status: int = 200
-            if request.method == "POST" and not self._is_mfa_viewer(passkey):
-                client: str = request.remote_addr or "unknown"
-                wait: float = self._limit_wait_seconds(self._mfa_auth_failures, client, _EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
-                attempt: str = str(request.form.get("passkey", ""))
-                if wait > 0:
-                    error, status = _MFA_AUTH_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
-                elif hmac.compare_digest(attempt.encode("utf-8"), passkey.encode("utf-8")):
-                    session[_MFA_SESSION_KEY] = self._passcode_fingerprint(passkey, _MFA_FINGERPRINT_PURPOSE)
+            if request.method == "POST":
+                if request.form.get(_MFA_FORM_ACTION) == _MFA_ACTION_CLEAR:
+                    session.pop(_MFA_SESSION_KEY, None)
                     return redirect("/mfa")
+                word: str = str(request.form.get(_MFA_FORM_WORD, ""))
+                if not word.strip():
+                    error, status = _MFA_WORD_EMPTY, 400
+                elif len(word) > _MFA_WORD_MAX_LEN:
+                    error, status = _MFA_WORD_TOO_LONG, 400
                 else:
-                    self._record_hit(self._mfa_auth_failures, client)
-                    error, status = _MFA_AUTH_WRONG, 401
-            signed_in: bool = self._is_mfa_viewer(passkey)
+                    session[_MFA_SESSION_KEY] = MfaCode.secret_for(word).hex()
+                    return redirect("/mfa")
+            secret: bytes | None = self._mfa_secret()
             page: str = render_template(
-                "mfa.html", signed_in=signed_in, error=error,
-                code=self._mfa_code_payload(passkey) if signed_in else None,
+                "mfa.html", signed_in=secret is not None, error=error,
+                code=self._mfa_code_payload(secret) if secret is not None else None,
             )
             return self._no_store(Response(page, status=status, mimetype="text/html"))
 
         @self._app.route("/mfa/code")
         def mfa_code():
-            passkey: str | None = self._mfa_passkey()
-            if passkey is None:
-                abort(404)
-            if not self._is_mfa_viewer(passkey):
+            secret: bytes | None = self._mfa_secret()
+            if secret is None:
                 return self._no_store(jsonify({"error": _MFA_AUTH_REQUIRED, "auth_required": True})), 403
-            return self._no_store(jsonify(self._mfa_code_payload(passkey)))
+            return self._no_store(jsonify(self._mfa_code_payload(secret)))
 
         @self._app.route("/admin/logout")
         def admin_logout():

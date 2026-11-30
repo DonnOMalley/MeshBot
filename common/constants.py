@@ -629,16 +629,20 @@ _ADMIN_SESSION_KEY: str = "admin"
 _ADMIN_AUTH_REQUIRED: str = "Sign in as admin to see this."
 _ADMIN_AUTH_DISABLED: str = "Administration is turned off. Set AdminUsername and AdminPassword in meshbot.config to turn it on."
 _ADMIN_AUTH_WRONG: str = "That username or password is not right."
-# Hidden MFA page (/mfa): shows a six-digit code that changes every minute after
-# the passkey is entered. Not linked from any page; off (404) when the key is blank.
-_MFA_PASSKEY_CONFIG_KEY: str = "MfaPasskey"
+# Hidden MFA page (/mfa): the visitor enters any word and sees a six-digit code
+# for it that changes every minute. The same word always gives the same code at
+# the same time. Not linked from any page.
 _MFA_SESSION_KEY: str = "mfa"
-_MFA_FINGERPRINT_PURPOSE: str = "meshbot-mfa:"
+_MFA_SECRET_PURPOSE: str = "meshbot-mfa:"
 _MFA_CODE_DIGITS: int = 6
 _MFA_CODE_PERIOD_SECONDS: int = 60
-_MFA_AUTH_REQUIRED: str = "Enter the passkey to see the code."
-_MFA_AUTH_WRONG: str = "That passkey is not right."
-_MFA_AUTH_LOCKED: str = "Too many wrong passkeys. Try again in {minutes} minute(s)."
+_MFA_WORD_MAX_LEN: int = 256
+_MFA_FORM_WORD: str = "passkey"
+_MFA_FORM_ACTION: str = "action"
+_MFA_ACTION_CLEAR: str = "clear"
+_MFA_AUTH_REQUIRED: str = "Enter a passkey to see its code."
+_MFA_WORD_EMPTY: str = "Enter a passkey."
+_MFA_WORD_TOO_LONG: str = "That passkey is too long (256 characters at most)."
 # Storage page (/storage): read-only sizes of the bot's data/ and log/ folders.
 _STORAGE_CACHE_SECONDS: float = 15.0
 _STORAGE_TOP_FILES: int = 10

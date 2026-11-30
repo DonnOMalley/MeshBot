@@ -62,7 +62,6 @@ EncryptionKey     =
 EventsPasscode    =
 AdminUsername     =
 AdminPassword     =
-MfaPasskey        =
 Verbose           = false
 HideSecondaryChannels = false
 WebUrl            = localhost
@@ -84,7 +83,6 @@ RangeTestDelay    = 1
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
 | `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). |
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
-| `MfaPasskey`            | Passkey for the verification code page, which then shows a six-digit code that changes every 60 seconds. Blank turns the page off. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
 | `WebUrl`                | Hostname shown in the console startup message. Does not change the bind address. Default: `localhost`. |
@@ -460,8 +458,8 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ### v0.13.11 — 2026-11-30
 
-- New verification code page, turned on by setting `MfaPasskey` in `meshbot.config`. After the passkey is entered it shows a six-digit code, split into two groups of three, that changes every 60 seconds (standard TOTP with the passkey as the secret). It has no menu entry or links. With the key blank the page is off. Five wrong passkeys from one address lock it for 15 minutes, and changing the key signs every viewer out.
-- Tests: code generation against the RFC 4226/6238 test vectors, and the passkey sign-in, lockout and sign-out on key change.
+- New verification code page with no menu entry or links. A visitor enters any passkey and sees a six-digit code, split into two groups of three, that changes every 60 seconds. Each passkey is turned into its own ID (SHA-256), which is the secret for a standard TOTP code, so everyone who enters the same passkey sees the same code at the same time and different passkeys give unrelated codes. Only the ID is kept in the browser session, never the passkey itself. Nothing to set in `meshbot.config`.
+- Tests: code generation against the RFC 4226/6238 test vectors, same passkey → same code across visitors, different passkeys → different codes, and switching passkeys.
 
 ### v0.13.10 — 2026-11-27
 
