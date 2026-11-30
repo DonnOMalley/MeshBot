@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Verification</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        background: #0f1115; color: #e6e8eb;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      .card {
+        width: min(92vw, 380px); padding: 28px 24px; border-radius: 14px;
+        background: #181b21; border: 1px solid #2a2f38; text-align: center;
+      }
+      h1 { margin: 0 0 18px; font-size: 1.05rem; font-weight: 600; letter-spacing: 0.04em; color: #9aa3af; }
+      form { display: flex; flex-direction: column; gap: 12px; }
+      input[type="password"] {
+        padding: 12px; border-radius: 8px; border: 1px solid #39404b; background: #0f1115;
+        color: inherit; font-size: 1rem; text-align: center;
+      }
+      button {
+        padding: 12px; border: 0; border-radius: 8px; background: #3b82f6; color: #fff;
+        font-size: 1rem; font-weight: 600; cursor: pointer;
+      }
+      .switch { margin-top: 22px; }
+      button.secondary { width: 100%; background: transparent; border: 1px solid #39404b; color: #9aa3af; font-weight: 500; }
+      .error { margin: 0; color: #f87171; font-size: 0.9rem; }
+      .code {
+        display: flex; justify-content: center; gap: 0.6em;
+        font: 600 clamp(2.6rem, 14vw, 3.6rem)/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        letter-spacing: 0.08em; font-variant-numeric: tabular-nums; user-select: all;
+      }
+      .bar { height: 6px; margin-top: 22px; border-radius: 3px; background: #2a2f38; overflow: hidden; }
+      .bar-fill { height: 100%; width: 100%; background: #3b82f6; transform-origin: left; }
+      .bar-fill.low { background: #f59e0b; }
+      .left { margin-top: 10px; font-size: 0.85rem; color: #9aa3af; font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      {% if signed_in %}
+      <h1>Verification code</h1>
+      <div class="code" aria-live="polite">
+        <span id="mfa-first">{{ code.first }}</span><span id="mfa-second">{{ code.second }}</span>
+      </div>
+      <div class="bar"><div class="bar-fill" id="mfa-bar"></div></div>
+      <div class="left" id="mfa-left"></div>
+      <form method="post" action="/mfa" class="switch">
+        <input type="hidden" name="action" value="clear" />
+        <button type="submit" class="secondary">Use a different passkey</button>
+      </form>
+      <script>
+        (function () {
+          var first = document.getElementById("mfa-first");
+          var second = document.getElementById("mfa-second");
+          var bar = document.getElementById("mfa-bar");
+          var left = document.getElementById("mfa-left");
+          var period = {{ code.period | tojson }};
+          // Server time decides when the code changes; the browser only counts down.
+          var expiresAt = Date.now() + {{ code.seconds_left | tojson }} * 1000;
+          // The server drops sessions it has not heard from in a while (and the
+          // passkey with its last session), so an open page checks in regularly.
+          var heartbeatMs = {{ heartbeat | tojson }} * 1000;
+          var lastFetch = Date.now();
+          var fetching = false;
+
+          function apply(data) {
+            first.textContent = data.first;
+            second.textContent = data.second;
+            period = data.period;
+            expiresAt = Date.now() + data.seconds_left * 1000;
+          }
+
+          function refresh() {
+            fetching = true;
+            lastFetch = Date.now();
+            fetch("/mfa/code", { cache: "no-store", credentials: "same-origin" })
+              .then(function (res) {
+                if (res.status === 403 || res.status === 404) { window.location.reload(); return null; }
+                return res.ok ? res.json() : null;
+              })
+              .then(function (data) { if (data) { apply(data); } })
+              .catch(function () {})
+              .then(function () { fetching = false; });
+          }
+
+          function tick() {
+            var remaining = Math.max(0, (expiresAt - Date.now()) / 1000);
+            bar.style.transform = "scaleX(" + (remaining / period) + ")";
+            bar.classList.toggle("low", remaining <= 10);
+            left.textContent = "New code in " + Math.ceil(remaining) + "s";
+            if (remaining <= 0 && !fetching) {
+              expiresAt = Date.now() + 2000; // retry in 2 s if the request fails
+              refresh();
+            } else if (Date.now() - lastFetch >= heartbeatMs && !fetching) {
+              refresh();
+            }
+          }
+
+          // Phones pause timers in the background; resync when the page is shown again.
+          document.addEventListener("visibilitychange", function () {
+            if (!document.hidden) { refresh(); }
+          });
+          tick();
+          setInterval(tick, 250);
+        })();
+      </script>
+      {% else %}
+      <h1>Enter passkey</h1>
+      <form method="post" action="/mfa">
+        <input type="password" name="passkey" aria-label="Passkey" maxlength="256" autocomplete="off" required autofocus />
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        <button type="submit">Continue</button>
+      </form>
+      {% endif %}
+    </main>
+  </body>
+</html>

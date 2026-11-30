@@ -448,6 +448,7 @@ _WEB_SERVER_STARTED: str = "Web dashboard running at http://{host}:{port}"
 _WEB_SERVER_STOP_TIMEOUT_SECONDS: float = 5.0
 _RELOAD_STATE_SECRET_KEY: str = "secret_key"
 _RELOAD_STATE_WEB_USERS: str = "web_users"
+_RELOAD_STATE_MFA_SESSIONS: str = "mfa_sessions"
 # Written only by a bot that handles SIGUSR1; reload_web.sh refuses to signal without it.
 _WEB_RELOAD_PID_FILE: str = "data/meshbot.pid"
 _MSG_WEB_RELOAD_REQUESTED: str = "[WEB] Reload requested - reloading dashboard code..."
@@ -629,6 +630,32 @@ _ADMIN_SESSION_KEY: str = "admin"
 _ADMIN_AUTH_REQUIRED: str = "Sign in as admin to see this."
 _ADMIN_AUTH_DISABLED: str = "Administration is turned off. Set AdminUsername and AdminPassword in meshbot.config to turn it on."
 _ADMIN_AUTH_WRONG: str = "That username or password is not right."
+# Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
+# code for it that changes every minute. The same passkey always gives the same
+# code at the same time on bots that share EncryptionKey, which is mixed into
+# each passkey's ID. Not linked from any page; off (404) without EncryptionKey.
+_MFA_SECRET_FINGERPRINT_PURPOSE: str = "meshbot-mfa-secret:"
+_MFA_SESSION_KEY: str = "mfa"
+_MFA_SESSION_SECRET_KEY: str = "mfa_v"
+_MFA_SUBMIT_MAX_PER_WINDOW: int = 10
+_MFA_SUBMIT_WINDOW_SECONDS: float = 900.0
+_MFA_SUBMIT_LIMITED: str = "Too many passkeys from this connection. Try again in {minutes} minute(s)."
+_MFA_SECRET_PURPOSE: str = "meshbot-mfa:"
+_MFA_CODE_DIGITS: int = 6
+_MFA_CODE_PERIOD_SECONDS: int = 60
+_MFA_WORD_MAX_LEN: int = 256
+_MFA_FORM_WORD: str = "passkey"
+_MFA_FORM_ACTION: str = "action"
+_MFA_ACTION_CLEAR: str = "clear"
+_MFA_AUTH_REQUIRED: str = "Enter a passkey to see its code."
+_MFA_WORD_EMPTY: str = "Enter a passkey."
+_MFA_WORD_TOO_LONG: str = "That passkey is too long (256 characters at most)."
+# A passkey is kept on the server only while a session is using it. The page
+# checks in every _MFA_HEARTBEAT_SECONDS; a session not seen for
+# _MFA_SESSION_IDLE_SECONDS is dropped, and the passkey with its last session.
+_MFA_HEARTBEAT_SECONDS: int = 20
+_MFA_SESSION_IDLE_SECONDS: float = 90.0
+_MFA_SESSION_TOKEN_BYTES: int = 32
 # Storage page (/storage): read-only sizes of the bot's data/ and log/ folders.
 _STORAGE_CACHE_SECONDS: float = 15.0
 _STORAGE_TOP_FILES: int = 10

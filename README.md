@@ -79,7 +79,7 @@ RangeTestDelay    = 1
 | `ExcludeOOTB`           | When `true`, built-in commands (`ping`, `test`, `hello`, `last`) are not registered.                   |
 | `NoNodeInit`            | When `true`, skips node configuration on startup and shutdown. Default: `false`.                       |
 | `NodeRetentionDays`     | Days of inactivity before a node is removed from the local database. Default: `30`.                    |
-| `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text.                  |
+| `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text. Also the server secret for the verification code page, which is off without it. |
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
 | `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). |
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
@@ -455,6 +455,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.11 — 2026-11-30
+
+- New verification code page with no menu entry or links, on whenever `EncryptionKey` is set. A visitor enters any passkey (short ones are fine) and sees a six-digit code, split into two groups of three, that changes every 60 seconds. Each passkey is combined with `EncryptionKey` (HMAC-SHA256) into its own ID, which is the secret for a standard TOTP code. Everyone who enters the same passkey on this bot sees the same code at the same time; different passkeys, or a bot with a different `EncryptionKey`, give unrelated codes. No new config entry. A passkey's ID is kept on the server only while a session is actually using it: the open page checks in every 20 seconds, a session not seen for 90 seconds (or that picks a different passkey) is dropped, and when a passkey's last session goes the passkey is deleted from the server; entering it again creates it again, with the same code. The browser cookie holds only a random session token, never the passkey or its ID. Active sessions survive a web hot reload but not a bot restart. One address can enter 10 passkeys per 15 minutes. Changing `EncryptionKey` changes every code and sends visitors back to the prompt.
+- Tests: code generation against the RFC 4226/6238 test vectors, same passkey → same code across visitors, different passkeys or secrets → different codes, the page staying off without `EncryptionKey`, the passkey limit, switching passkeys, a passkey being deleted with its last session and recreated when entered again, idle sessions being dropped, and sessions surviving a hot reload.
 
 ### v0.13.10 — 2026-11-27
 

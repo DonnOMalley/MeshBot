@@ -45,6 +45,9 @@ NodeRetentionDays = 30
 ; Optional passphrase used to encrypt the node database and chat history files.
 ; Leave blank (or remove) to store data as plain text.
 ; All nodes sharing history files must use the same key.
+; Also the server secret for the verification code page: each passkey entered
+; there is combined with this key, so the page is off while it is blank, and
+; changing it changes every code.
 EncryptionKey    =
 
 ; Passcode organizers enter on the Events page to publish, edit, approve or
