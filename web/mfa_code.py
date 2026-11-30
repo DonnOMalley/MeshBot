@@ -21,9 +21,9 @@ class MfaCode:
     """Builds RFC 6238 time-based codes from a passkey the visitor enters.
 
     Each passkey is turned into its own ID with HMAC-SHA256 keyed by the bot's
-    ``MfaSecret``. Everyone who enters the same passkey on this bot sees the same
+    ``EncryptionKey``. Everyone who enters the same passkey on this bot sees the same
     code at the same time; different passkeys, or the same passkey on a bot with
-    a different ``MfaSecret``, give unrelated codes. Because the server secret is
+    a different ``EncryptionKey``, give unrelated codes. Because the server secret is
     needed to work out a code, short passkeys can't be cracked offline from a
     code someone has seen. Codes have ``_MFA_CODE_DIGITS`` digits and change
     every ``_MFA_CODE_PERIOD_SECONDS`` seconds, on the minute.
@@ -38,7 +38,7 @@ class MfaCode:
         count, so ``Apple`` and ``apple`` give different codes.
 
         Args:
-            server_secret: The ``MfaSecret`` value from the config file.
+            server_secret: The bot's ``EncryptionKey``.
             passkey: The passkey the visitor entered.
 
         Returns:

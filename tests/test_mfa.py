@@ -59,31 +59,31 @@ class MfaPageTests(unittest.TestCase):
     def setUp(self) -> None:
         self.dir: str = tempfile.mkdtemp()
         os.makedirs(os.path.join(self.dir, "data"))
-        self.config_path: str = os.path.join(self.dir, "meshbot.config")
-        self._write_config(SERVER_SECRET)
+        config_path: str = os.path.join(self.dir, "meshbot.config")
+        with open(config_path, "w", encoding="utf-8") as f:
+            f.write("[meshbot]\nbot_name = TestBot\n")
         channel = channel_pb2.Channel()
         channel.settings.name = "Test"
         self.server = WebServer(
             node_db=MagicMock(), iface=MagicMock(), channel=channel, config=MagicMock(),
             bot_name="TestBot", tile_cache=MagicMock(), data_dir=os.path.join(self.dir, "data"),
-            passphrase="test-passphrase", config_file=self.config_path,
+            passphrase=SERVER_SECRET, config_file=config_path,
         )
         self.client = self.server._app.test_client()
 
     def tearDown(self) -> None:
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def _write_config(self, server_secret: str) -> None:
-        with open(self.config_path, "w", encoding="utf-8") as f:
-            f.write(f"[meshbot]\nbot_name = TestBot\nMfaSecret = {server_secret}\n")
+    def _set_encryption_key(self, key: str | None) -> None:
+        self.server._passphrase = key
 
     def _code_from(self, client) -> str:
         data: dict = client.get("/mfa/code").get_json()
         self.assertEqual((len(data["first"]), len(data["second"])), (3, 3))
         return data["first"] + data["second"]
 
-    def test_hidden_when_secret_unset(self) -> None:
-        self._write_config("")
+    def test_hidden_without_encryption_key(self) -> None:
+        self._set_encryption_key(None)
         self.assertEqual(self.client.get("/mfa").status_code, 404)
         self.assertEqual(self.client.post("/mfa", data={"passkey": WORD}).status_code, 404)
         self.assertEqual(self.client.get("/mfa/code").status_code, 404)
@@ -137,7 +137,7 @@ class MfaPageTests(unittest.TestCase):
     def test_changing_secret_changes_code_and_signs_out(self) -> None:
         self.client.post("/mfa", data={"passkey": WORD})
         self.assertEqual(self.client.get("/mfa/code").status_code, 200)
-        self._write_config(OTHER_SERVER_SECRET)
+        self._set_encryption_key(OTHER_SERVER_SECRET)
         self.assertEqual(self.client.get("/mfa/code").status_code, 403)
         self.client.post("/mfa", data={"passkey": WORD})
         start: float = time.time()

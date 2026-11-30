@@ -125,7 +125,6 @@ from common.constants import (
     _MFA_CODE_PERIOD_SECONDS,
     _MFA_FORM_ACTION,
     _MFA_FORM_WORD,
-    _MFA_SECRET_CONFIG_KEY,
     _MFA_SECRET_FINGERPRINT_PURPOSE,
     _MFA_SESSION_KEY,
     _MFA_SESSION_SECRET_KEY,
@@ -770,15 +769,15 @@ class WebServer:
         return self._passcode_fingerprint(login[0] + "\n" + login[1], "meshbot-admin:")
 
     def _mfa_server_secret(self) -> str | None:
-        """Reads ``MfaSecret`` from the config file; None when unset or unreadable."""
-        return self._config_passcode(_MFA_SECRET_CONFIG_KEY)
+        """The bot's ``EncryptionKey``, used as the MFA server secret; None when unset."""
+        return self._passphrase or None
 
     def _mfa_secret(self, server_secret: str) -> bytes | None:
         """The ID for the passkey this browser session entered; None before one is entered.
 
         Only the derived ID is kept in the session cookie, never the passkey. The
-        session also remembers which ``MfaSecret`` made the ID, so changing the
-        secret sends every visitor back to the passkey prompt.
+        session also remembers which ``EncryptionKey`` made the ID, so changing the
+        key sends every visitor back to the passkey prompt.
         """
         result: bytes | None = None
         stored: str = str(session.get(_MFA_SESSION_KEY, ""))
@@ -1220,7 +1219,7 @@ class WebServer:
 
         @self._app.route("/mfa", methods=["GET", "POST"])
         def mfa_page():
-            # Hidden page: no menu entry or link anywhere. With no MfaSecret set
+            # Hidden page: no menu entry or link anywhere. With no EncryptionKey set
             # it answers exactly like an unknown URL.
             server_secret: str | None = self._mfa_server_secret()
             if server_secret is None:

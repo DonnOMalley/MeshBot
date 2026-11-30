@@ -631,9 +631,8 @@ _ADMIN_AUTH_DISABLED: str = "Administration is turned off. Set AdminUsername and
 _ADMIN_AUTH_WRONG: str = "That username or password is not right."
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same
-# code at the same time on bots that share MfaSecret. Not linked from any page;
-# off (404) while MfaSecret is blank.
-_MFA_SECRET_CONFIG_KEY: str = "MfaSecret"
+# code at the same time on bots that share EncryptionKey, which is mixed into
+# each passkey's ID. Not linked from any page; off (404) without EncryptionKey.
 _MFA_SECRET_FINGERPRINT_PURPOSE: str = "meshbot-mfa-secret:"
 _MFA_SESSION_KEY: str = "mfa"
 _MFA_SESSION_SECRET_KEY: str = "mfa_v"
