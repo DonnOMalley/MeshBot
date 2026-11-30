@@ -64,6 +64,10 @@
           var period = {{ code.period | tojson }};
           // Server time decides when the code changes; the browser only counts down.
           var expiresAt = Date.now() + {{ code.seconds_left | tojson }} * 1000;
+          // The server drops sessions it has not heard from in a while (and the
+          // passkey with its last session), so an open page checks in regularly.
+          var heartbeatMs = {{ heartbeat | tojson }} * 1000;
+          var lastFetch = Date.now();
           var fetching = false;
 
           function apply(data) {
@@ -75,6 +79,7 @@
 
           function refresh() {
             fetching = true;
+            lastFetch = Date.now();
             fetch("/mfa/code", { cache: "no-store", credentials: "same-origin" })
               .then(function (res) {
                 if (res.status === 403 || res.status === 404) { window.location.reload(); return null; }
@@ -92,6 +97,8 @@
             left.textContent = "New code in " + Math.ceil(remaining) + "s";
             if (remaining <= 0 && !fetching) {
               expiresAt = Date.now() + 2000; // retry in 2 s if the request fails
+              refresh();
+            } else if (Date.now() - lastFetch >= heartbeatMs && !fetching) {
               refresh();
             }
           }

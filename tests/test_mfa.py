@@ -12,6 +12,7 @@ from meshtastic import channel_pb2
 
 from web.web_server import WebServer  # first: it reloads web.mfa_code on import
 from web.mfa_code import MfaCode
+from web.mfa_sessions import MfaSessions
 
 WORD: str = "fox"
 OTHER_WORD: str = "owl"
@@ -150,11 +151,57 @@ class MfaPageTests(unittest.TestCase):
             self.assertEqual(self.client.post("/mfa", data={"passkey": f"p{n}"}).status_code, 302)
         self.assertEqual(self.client.post("/mfa", data={"passkey": WORD}).status_code, 429)
 
-    def test_word_not_stored_in_cookie(self) -> None:
+    def test_word_and_id_not_stored_in_cookie(self) -> None:
         self.client.post("/mfa", data={"passkey": "secret-word"})
         with self.client.session_transaction() as sess:
-            self.assertEqual(sess["mfa"], _id("secret-word").hex())
-            self.assertNotIn("secret-word", str(dict(sess)))
+            cookie: str = str(dict(sess))
+            self.assertNotIn("secret-word", cookie)
+            self.assertNotIn(_id("secret-word").hex(), cookie)
+            self.assertEqual(self.server._mfa_sessions.touch(sess["mfa"]), _id("secret-word"))
+
+    def test_passkey_deleted_with_its_last_session(self) -> None:
+        other = self.server._app.test_client()
+        self.client.post("/mfa", data={"passkey": WORD})
+        other.post("/mfa", data={"passkey": WORD})
+        self.assertEqual((self.server._mfa_sessions.passkey_count, self.server._mfa_sessions.session_count), (1, 2))
+        self.client.post("/mfa", data={"action": "clear"})
+        self.assertEqual((self.server._mfa_sessions.passkey_count, self.server._mfa_sessions.session_count), (1, 1))
+        other.post("/mfa", data={"action": "clear"})
+        self.assertEqual((self.server._mfa_sessions.passkey_count, self.server._mfa_sessions.session_count), (0, 0))
+        # Entering it again creates it again, with the same code.
+        self.client.post("/mfa", data={"passkey": WORD})
+        self.assertEqual(self.server._mfa_sessions.passkey_count, 1)
+        self.assertEqual(self.client.get("/mfa/code").status_code, 200)
+
+    def test_switching_passkey_drops_the_old_one(self) -> None:
+        self.client.post("/mfa", data={"passkey": WORD})
+        self.client.post("/mfa", data={"passkey": OTHER_WORD})
+        self.assertEqual((self.server._mfa_sessions.passkey_count, self.server._mfa_sessions.session_count), (1, 1))
+
+    def test_idle_session_is_dropped(self) -> None:
+        now: list[float] = [1000.0]
+        self.server._mfa_sessions = MfaSessions(idle_seconds=90, clock=lambda: now[0])
+        self.client.post("/mfa", data={"passkey": WORD})
+        now[0] += 60
+        self.assertEqual(self.client.get("/mfa/code").status_code, 200)  # checks in
+        now[0] += 60
+        self.assertEqual(self.client.get("/mfa/code").status_code, 200)  # still active
+        now[0] += 91
+        self.assertEqual(self.server._mfa_sessions.passkey_count, 0)
+        self.assertEqual(self.client.get("/mfa/code").status_code, 403)
+        self.assertIn('name="passkey"', self.client.get("/mfa").get_data(as_text=True))
+
+    def test_page_has_heartbeat(self) -> None:
+        self.client.post("/mfa", data={"passkey": WORD})
+        self.assertIn("heartbeatMs = 20 * 1000", self.client.get("/mfa").get_data(as_text=True))
+
+    def test_sessions_survive_hot_reload(self) -> None:
+        self.client.post("/mfa", data={"passkey": WORD})
+        state: dict = self.server.export_reload_state()
+        self.server._mfa_sessions = MfaSessions()  # what a reloaded server starts with
+        self.server.import_reload_state(state)
+        self.assertEqual(self.server._mfa_sessions.passkey_count, 1)
+        self.assertEqual(self.client.get("/mfa/code").status_code, 200)
 
     def test_use_different_word(self) -> None:
         self.client.post("/mfa", data={"passkey": WORD})

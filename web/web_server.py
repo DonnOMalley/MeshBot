@@ -71,6 +71,7 @@ from common.constants import (
 from common.constants import (
     _RELOAD_STATE_SECRET_KEY,
     _RELOAD_STATE_WEB_USERS,
+    _RELOAD_STATE_MFA_SESSIONS,
     _WEB_SERVER_STOP_TIMEOUT_SECONDS,
     _AFFIRM_CACHE_FILE,
     _JOKE_CACHE_FILE,
@@ -125,6 +126,7 @@ from common.constants import (
     _MFA_CODE_PERIOD_SECONDS,
     _MFA_FORM_ACTION,
     _MFA_FORM_WORD,
+    _MFA_HEARTBEAT_SECONDS,
     _MFA_SECRET_FINGERPRINT_PURPOSE,
     _MFA_SESSION_KEY,
     _MFA_SESSION_SECRET_KEY,
@@ -145,15 +147,18 @@ import web.event_store as _event_store_module
 import web.claude_sessions as _claude_sessions_module
 import web.storage_scanner as _storage_scanner_module
 import web.mfa_code as _mfa_code_module
+import web.mfa_sessions as _mfa_sessions_module
 
 # Re-read helper modules from disk whenever this module is (hot) reloaded.
 importlib.reload(_event_store_module)
 importlib.reload(_claude_sessions_module)
 importlib.reload(_storage_scanner_module)
 importlib.reload(_mfa_code_module)
+importlib.reload(_mfa_sessions_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
 from web.storage_scanner import StorageScanner  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
+from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
 from web.event_store import EventStore, EventStoreError, build_ics, upcoming_occurrences  # noqa: E402  (after the reload on purpose)
 
 _dm_response_tl: threading.local = threading.local()
@@ -311,6 +316,7 @@ class WebServer:
     _config_file: str
     _auth_failures: dict[str, list[float]]
     _mfa_submissions: dict[str, list[float]]
+    _mfa_sessions: MfaSessions
     _submissions: dict[str, list[float]]
     _auth_lock: threading.Lock
     _pending_web_traces: dict[str, tuple[dict, float]]
@@ -400,6 +406,7 @@ class WebServer:
         self._auth_failures = {}
         self._admin_auth_failures = {}
         self._mfa_submissions = {}
+        self._mfa_sessions = MfaSessions()
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
@@ -482,14 +489,16 @@ class WebServer:
     def export_reload_state(self) -> dict:
         """Returns the in-memory state a reloaded server should inherit.
 
-        Keeps browser sessions valid (same cookie signing key) and keeps each
-        session's web-user names, so a reload is invisible to dashboard users.
+        Keeps browser sessions valid (same cookie signing key), keeps each
+        session's web-user names and the active MFA passkey sessions, so a
+        reload is invisible to dashboard users.
         """
         return {
             _RELOAD_STATE_SECRET_KEY: self._app.secret_key,
             _RELOAD_STATE_WEB_USERS: {
                 sid: (user.long_name, user.short_name) for sid, user in self._web_users.items()
             },
+            _RELOAD_STATE_MFA_SESSIONS: self._mfa_sessions.snapshot(),
         }
 
     def import_reload_state(self, state: dict) -> None:
@@ -502,6 +511,7 @@ class WebServer:
             user: WebUser = WebUser(sid)
             user.update(names[0], names[1])
             self._web_users[sid] = user
+        self._mfa_sessions.restore(state.get(_RELOAD_STATE_MFA_SESSIONS, {}) or {})
 
     def update_iface(self, iface: MeshInterface, channel: channel_pb2.Channel) -> None:
         """Replaces the active interface and channel after a reconnect.
@@ -773,28 +783,31 @@ class WebServer:
         return self._passphrase or None
 
     def _mfa_secret(self, server_secret: str) -> bytes | None:
-        """The ID for the passkey this browser session entered; None before one is entered.
+        """The ID for the passkey this browser session entered; None when it has none.
 
-        Only the derived ID is kept in the session cookie, never the passkey. The
-        session also remembers which ``EncryptionKey`` made the ID, so changing the
-        key sends every visitor back to the passkey prompt.
+        The cookie holds only a random session token; the passkey's ID lives on
+        the server (``MfaSessions``) for as long as a session is using it, and
+        each call marks this session active. The cookie also remembers which
+        ``EncryptionKey`` made the ID, so changing the key sends every visitor
+        back to the passkey prompt. A session that has gone idle, or a token the
+        server no longer knows, is cleared from the cookie.
         """
         result: bytes | None = None
-        stored: str = str(session.get(_MFA_SESSION_KEY, ""))
+        token: str = str(session.get(_MFA_SESSION_KEY, ""))
         made_with: str = str(session.get(_MFA_SESSION_SECRET_KEY, ""))
         current: str = self._passcode_fingerprint(server_secret, _MFA_SECRET_FINGERPRINT_PURPOSE)
-        if stored and made_with and hmac.compare_digest(made_with, current):
-            try:
-                result = bytes.fromhex(stored)
-            except ValueError:
-                result = None
+        if token and made_with and hmac.compare_digest(made_with, current):
+            result = self._mfa_sessions.touch(token)
+        if result is None and token:
+            self._mfa_clear()
         return result
 
-    @staticmethod
-    def _mfa_clear() -> None:
-        """Forgets the passkey ID for this browser session."""
-        session.pop(_MFA_SESSION_KEY, None)
+    def _mfa_clear(self) -> None:
+        """Ends this browser session's passkey session, on the server and in the cookie."""
+        token: str = str(session.pop(_MFA_SESSION_KEY, ""))
         session.pop(_MFA_SESSION_SECRET_KEY, None)
+        if token:
+            self._mfa_sessions.leave(token)
 
     @staticmethod
     def _mfa_code_payload(secret: bytes) -> dict[str, str | float | int]:
@@ -1243,13 +1256,15 @@ class WebServer:
                     # Every passkey is "right", so count each one to stop someone
                     # walking through short passkeys to collect their codes.
                     self._record_hit(self._mfa_submissions, client)
-                    session[_MFA_SESSION_KEY] = MfaCode.secret_for(server_secret, passkey).hex()
+                    self._mfa_clear()
+                    session[_MFA_SESSION_KEY] = self._mfa_sessions.join(MfaCode.secret_for(server_secret, passkey))
                     session[_MFA_SESSION_SECRET_KEY] = self._passcode_fingerprint(server_secret, _MFA_SECRET_FINGERPRINT_PURPOSE)
                     return redirect("/mfa")
             secret: bytes | None = self._mfa_secret(server_secret)
             page: str = render_template(
                 "mfa.html", signed_in=secret is not None, error=error,
                 code=self._mfa_code_payload(secret) if secret is not None else None,
+                heartbeat=_MFA_HEARTBEAT_SECONDS,
             )
             return self._no_store(Response(page, status=status, mimetype="text/html"))
 
