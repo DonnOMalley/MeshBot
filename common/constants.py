@@ -629,10 +629,17 @@ _ADMIN_SESSION_KEY: str = "admin"
 _ADMIN_AUTH_REQUIRED: str = "Sign in as admin to see this."
 _ADMIN_AUTH_DISABLED: str = "Administration is turned off. Set AdminUsername and AdminPassword in meshbot.config to turn it on."
 _ADMIN_AUTH_WRONG: str = "That username or password is not right."
-# Hidden MFA page (/mfa): the visitor enters any word and sees a six-digit code
-# for it that changes every minute. The same word always gives the same code at
-# the same time. Not linked from any page.
+# Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
+# code for it that changes every minute. The same passkey always gives the same
+# code at the same time on bots that share MfaSecret. Not linked from any page;
+# off (404) while MfaSecret is blank.
+_MFA_SECRET_CONFIG_KEY: str = "MfaSecret"
+_MFA_SECRET_FINGERPRINT_PURPOSE: str = "meshbot-mfa-secret:"
 _MFA_SESSION_KEY: str = "mfa"
+_MFA_SESSION_SECRET_KEY: str = "mfa_v"
+_MFA_SUBMIT_MAX_PER_WINDOW: int = 10
+_MFA_SUBMIT_WINDOW_SECONDS: float = 900.0
+_MFA_SUBMIT_LIMITED: str = "Too many passkeys from this connection. Try again in {minutes} minute(s)."
 _MFA_SECRET_PURPOSE: str = "meshbot-mfa:"
 _MFA_CODE_DIGITS: int = 6
 _MFA_CODE_PERIOD_SECONDS: int = 60

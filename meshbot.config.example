@@ -61,6 +61,15 @@ EventsPasscode   =
 AdminUsername    =
 AdminPassword    =
 
+; Server-side secret for the verification code page. Each passkey a visitor
+; enters is combined with this secret to make that passkey's code, so the same
+; passkey gives different codes on bots with different secrets, and short
+; passkeys can't be worked out from a code someone has seen. Use a long random
+; value (e.g. from: python3 -c "import secrets; print(secrets.token_hex(32))")
+; and never share it. Leave blank (or remove) to turn the page off. Changing it
+; changes every code and sends every visitor back to the passkey prompt.
+MfaSecret        =
+
 ; Print extra diagnostic output to the console.
 Verbose          = false
 

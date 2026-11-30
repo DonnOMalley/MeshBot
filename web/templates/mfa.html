@@ -77,7 +77,7 @@
             fetching = true;
             fetch("/mfa/code", { cache: "no-store", credentials: "same-origin" })
               .then(function (res) {
-                if (res.status === 403) { window.location.reload(); return null; }
+                if (res.status === 403 || res.status === 404) { window.location.reload(); return null; }
                 return res.ok ? res.json() : null;
               })
               .then(function (data) { if (data) { apply(data); } })

@@ -18,29 +18,35 @@ _TEXT_ENCODING: str = "utf-8"
 
 
 class MfaCode:
-    """Builds RFC 6238 time-based codes from a word the visitor enters.
+    """Builds RFC 6238 time-based codes from a passkey the visitor enters.
 
-    Each word is turned into its own secret (a SHA-256 ID), so everyone who
-    enters the same word sees the same code at the same time, and different
-    words give unrelated codes. Codes have ``_MFA_CODE_DIGITS`` digits and change
+    Each passkey is turned into its own ID with HMAC-SHA256 keyed by the bot's
+    ``MfaSecret``. Everyone who enters the same passkey on this bot sees the same
+    code at the same time; different passkeys, or the same passkey on a bot with
+    a different ``MfaSecret``, give unrelated codes. Because the server secret is
+    needed to work out a code, short passkeys can't be cracked offline from a
+    code someone has seen. Codes have ``_MFA_CODE_DIGITS`` digits and change
     every ``_MFA_CODE_PERIOD_SECONDS`` seconds, on the minute.
     """
 
     # region Public Functions
     @staticmethod
-    def secret_for(word: str) -> bytes:
-        """The secret (unique ID) for *word*.
+    def secret_for(server_secret: str, passkey: str) -> bytes:
+        """The secret (unique ID) for *passkey* on a bot whose secret is *server_secret*.
 
-        The word is used exactly as typed: case, spaces and punctuation all
+        The passkey is used exactly as typed: case, spaces and punctuation all
         count, so ``Apple`` and ``apple`` give different codes.
 
         Args:
-            word: The word the visitor entered.
+            server_secret: The ``MfaSecret`` value from the config file.
+            passkey: The passkey the visitor entered.
 
         Returns:
-            A 32-byte SHA-256 digest of the word.
+            A 32-byte HMAC-SHA256 digest of the passkey.
         """
-        secret: bytes = hashlib.sha256((_MFA_SECRET_PURPOSE + word).encode(_TEXT_ENCODING)).digest()
+        secret: bytes = hmac.new(
+            server_secret.encode(_TEXT_ENCODING), (_MFA_SECRET_PURPOSE + passkey).encode(_TEXT_ENCODING), hashlib.sha256
+        ).digest()
         return secret
 
     @staticmethod
