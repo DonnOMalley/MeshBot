@@ -61,6 +61,11 @@ EventsPasscode   =
 AdminUsername    =
 AdminPassword    =
 
+; Passkey for the verification code page. Once it is entered, the page shows a
+; six-digit code that changes every 60 seconds. Leave blank (or remove) to turn
+; the page off. Changes apply right away and sign every viewer out.
+MfaPasskey       =
+
 ; Print extra diagnostic output to the console.
 Verbose          = false
 

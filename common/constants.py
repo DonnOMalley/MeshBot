@@ -629,6 +629,16 @@ _ADMIN_SESSION_KEY: str = "admin"
 _ADMIN_AUTH_REQUIRED: str = "Sign in as admin to see this."
 _ADMIN_AUTH_DISABLED: str = "Administration is turned off. Set AdminUsername and AdminPassword in meshbot.config to turn it on."
 _ADMIN_AUTH_WRONG: str = "That username or password is not right."
+# Hidden MFA page (/mfa): shows a six-digit code that changes every minute after
+# the passkey is entered. Not linked from any page; off (404) when the key is blank.
+_MFA_PASSKEY_CONFIG_KEY: str = "MfaPasskey"
+_MFA_SESSION_KEY: str = "mfa"
+_MFA_FINGERPRINT_PURPOSE: str = "meshbot-mfa:"
+_MFA_CODE_DIGITS: int = 6
+_MFA_CODE_PERIOD_SECONDS: int = 60
+_MFA_AUTH_REQUIRED: str = "Enter the passkey to see the code."
+_MFA_AUTH_WRONG: str = "That passkey is not right."
+_MFA_AUTH_LOCKED: str = "Too many wrong passkeys. Try again in {minutes} minute(s)."
 # Storage page (/storage): read-only sizes of the bot's data/ and log/ folders.
 _STORAGE_CACHE_SECONDS: float = 15.0
 _STORAGE_TOP_FILES: int = 10

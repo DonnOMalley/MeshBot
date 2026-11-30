@@ -118,6 +118,16 @@ from common.constants import (
     _EVENTS_SUBDIR,
     _EVENTS_UPLOADER_MAX_LEN,
 )
+from common.constants import (
+    _MFA_AUTH_LOCKED,
+    _MFA_AUTH_REQUIRED,
+    _MFA_AUTH_WRONG,
+    _MFA_CODE_DIGITS,
+    _MFA_CODE_PERIOD_SECONDS,
+    _MFA_FINGERPRINT_PURPOSE,
+    _MFA_PASSKEY_CONFIG_KEY,
+    _MFA_SESSION_KEY,
+)
 from common.encryption_helper import EncryptionHelper
 from common.meshtastic_helper import MeshtasticHelper
 from common.node_database import NodeDatabase
@@ -127,13 +137,16 @@ from web.tile_cache import TileCache
 import web.event_store as _event_store_module
 import web.claude_sessions as _claude_sessions_module
 import web.storage_scanner as _storage_scanner_module
+import web.mfa_code as _mfa_code_module
 
 # Re-read helper modules from disk whenever this module is (hot) reloaded.
 importlib.reload(_event_store_module)
 importlib.reload(_claude_sessions_module)
 importlib.reload(_storage_scanner_module)
+importlib.reload(_mfa_code_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
 from web.storage_scanner import StorageScanner  # noqa: E402  (after the reload on purpose)
+from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.event_store import EventStore, EventStoreError, build_ics, upcoming_occurrences  # noqa: E402  (after the reload on purpose)
 
 _dm_response_tl: threading.local = threading.local()
@@ -290,6 +303,7 @@ class WebServer:
     _event_store: EventStore
     _config_file: str
     _auth_failures: dict[str, list[float]]
+    _mfa_auth_failures: dict[str, list[float]]
     _submissions: dict[str, list[float]]
     _auth_lock: threading.Lock
     _pending_web_traces: dict[str, tuple[dict, float]]
@@ -378,6 +392,7 @@ class WebServer:
         self._config_file = config_file
         self._auth_failures = {}
         self._admin_auth_failures = {}
+        self._mfa_auth_failures = {}
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
@@ -745,6 +760,33 @@ class WebServer:
     def _admin_fingerprint(self, login: tuple[str, str]) -> str:
         """Value kept in the session cookie for a signed-in admin."""
         return self._passcode_fingerprint(login[0] + "\n" + login[1], "meshbot-admin:")
+
+    def _mfa_passkey(self) -> str | None:
+        """Reads ``MfaPasskey`` from the config file; None when unset or unreadable."""
+        return self._config_passcode(_MFA_PASSKEY_CONFIG_KEY)
+
+    def _is_mfa_viewer(self, passkey: str | None) -> bool:
+        """True when this browser session entered the current MFA passkey.
+
+        Changing ``MfaPasskey`` in the config file signs every viewer out.
+        """
+        stored: str = str(session.get(_MFA_SESSION_KEY, ""))
+        expected: str = self._passcode_fingerprint(passkey, _MFA_FINGERPRINT_PURPOSE) if passkey else ""
+        return bool(expected) and bool(stored) and hmac.compare_digest(stored, expected)
+
+    @staticmethod
+    def _mfa_code_payload(passkey: str) -> dict[str, str | float | int]:
+        """The current MFA code split into two halves, and seconds until it changes."""
+        now: float = time.time()
+        code: str = MfaCode.code_at(passkey, now)
+        half: int = _MFA_CODE_DIGITS // 2
+        payload: dict[str, str | float | int] = {
+            "first": code[:half],
+            "second": code[half:],
+            "seconds_left": round(MfaCode.seconds_left(now), 3),
+            "period": _MFA_CODE_PERIOD_SECONDS,
+        }
+        return payload
 
     def _admin_auth_error(self):
         """The 403 returned when an admin-only API request is not signed in."""
@@ -1152,6 +1194,43 @@ class WebServer:
                 enabled=enabled, error=error, username=username, next_path=target,
             )
             return self._no_store(Response(page, status=status, mimetype="text/html"))
+
+        @self._app.route("/mfa", methods=["GET", "POST"])
+        def mfa_page():
+            # Hidden page: no menu entry or link anywhere. With no MfaPasskey set
+            # it answers exactly like an unknown URL.
+            passkey: str | None = self._mfa_passkey()
+            if passkey is None:
+                abort(404)
+            error: str = ""
+            status: int = 200
+            if request.method == "POST" and not self._is_mfa_viewer(passkey):
+                client: str = request.remote_addr or "unknown"
+                wait: float = self._limit_wait_seconds(self._mfa_auth_failures, client, _EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+                attempt: str = str(request.form.get("passkey", ""))
+                if wait > 0:
+                    error, status = _MFA_AUTH_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
+                elif hmac.compare_digest(attempt.encode("utf-8"), passkey.encode("utf-8")):
+                    session[_MFA_SESSION_KEY] = self._passcode_fingerprint(passkey, _MFA_FINGERPRINT_PURPOSE)
+                    return redirect("/mfa")
+                else:
+                    self._record_hit(self._mfa_auth_failures, client)
+                    error, status = _MFA_AUTH_WRONG, 401
+            signed_in: bool = self._is_mfa_viewer(passkey)
+            page: str = render_template(
+                "mfa.html", signed_in=signed_in, error=error,
+                code=self._mfa_code_payload(passkey) if signed_in else None,
+            )
+            return self._no_store(Response(page, status=status, mimetype="text/html"))
+
+        @self._app.route("/mfa/code")
+        def mfa_code():
+            passkey: str | None = self._mfa_passkey()
+            if passkey is None:
+                abort(404)
+            if not self._is_mfa_viewer(passkey):
+                return self._no_store(jsonify({"error": _MFA_AUTH_REQUIRED, "auth_required": True})), 403
+            return self._no_store(jsonify(self._mfa_code_payload(passkey)))
 
         @self._app.route("/admin/logout")
         def admin_logout():
