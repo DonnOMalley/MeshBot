@@ -72,6 +72,15 @@ AdminPassword    =
 ClaudePath       =
 ClaudeAllowBypassPermissions = no
 
+; Pi-hole: is there a Pi-hole on this network? PiholeEnabled = yes shows the
+; Pi-Hole Admin item in the Administration menu and the Pi-hole panel on the admin
+; dashboard (/admin); no (or missing) hides both. The API URL itself is set in
+; common/constants.py (PIHOLE_API_URL); the admin page link is made from it.
+; PiholePassword is only needed when the Pi-hole has a web/API password; leave
+; blank otherwise. Changes apply right away.
+PiholeEnabled    = no
+PiholePassword   =
+
 ; Print extra diagnostic output to the console.
 Verbose          = false
 

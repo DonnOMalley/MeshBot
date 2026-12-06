@@ -132,6 +132,13 @@ from common.constants import (
     _EVENTS_UPLOADER_MAX_LEN,
 )
 from common.constants import (
+    PIHOLE_API_URL,
+    _ADMIN_DASHBOARD_PATH,
+    _PIHOLE_ENABLED_CONFIG_KEY,
+    _PIHOLE_ERR_DISABLED,
+    _PIHOLE_PASSWORD_CONFIG_KEY,
+)
+from common.constants import (
     _MFA_ACTION_CLEAR,
     _MFA_AUTH_REQUIRED,
     _MFA_CODE_DIGITS,
@@ -164,6 +171,7 @@ import web.claude_runner as _claude_runner_module
 import web.storage_scanner as _storage_scanner_module
 import web.mfa_code as _mfa_code_module
 import web.mfa_sessions as _mfa_sessions_module
+import web.pihole_client as _pihole_client_module
 
 # Re-read helper modules from disk whenever this module is (hot) reloaded.
 importlib.reload(_event_store_module)
@@ -175,6 +183,7 @@ importlib.reload(_claude_runner_module)
 importlib.reload(_storage_scanner_module)
 importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
+importlib.reload(_pihole_client_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
 from web.claude_run import ClaudeRun  # noqa: E402  (after the reload on purpose)
 from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload on purpose)
@@ -182,6 +191,7 @@ from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on p
 from web.storage_scanner import StorageScanner  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
+from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
 from web.event_store import EventStore, EventStoreError, build_ics, upcoming_occurrences  # noqa: E402  (after the reload on purpose)
 
 _dm_response_tl: threading.local = threading.local()
@@ -341,6 +351,7 @@ class WebServer:
     _mfa_submissions: dict[str, list[float]]
     _mfa_sessions: MfaSessions
     _claude_runner: ClaudeRunner
+    _pihole: PiholeClient
     _submissions: dict[str, list[float]]
     _auth_lock: threading.Lock
     _pending_web_traces: dict[str, tuple[dict, float]]
@@ -435,6 +446,7 @@ class WebServer:
         self._claude_runner = ClaudeRunner()
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
+        self._pihole = PiholeClient()
         self._submissions = {}
         self._auth_lock = threading.Lock()
         self._pending_web_traces = {}
@@ -477,7 +489,7 @@ class WebServer:
         self._server_thread = None
         self._web_users = {}
         logging.getLogger("werkzeug").setLevel(logging.WARNING)
-        self._app.context_processor(lambda: {"is_admin": self._is_admin()})
+        self._app.context_processor(self._template_context)
         self._register_routes()
     # endregion Constructor
 
@@ -853,6 +865,21 @@ class WebServer:
         }
         return payload
 
+    def _pihole_enabled(self) -> bool:
+        """True when ``PiholeEnabled`` in the config file is yes/true/on/1 (read on every check)."""
+        value: str = (self._config_passcode(_PIHOLE_ENABLED_CONFIG_KEY) or "").lower()
+        return value in _CONFIG_TRUE_VALUES
+
+    def _template_context(self) -> dict[str, object]:
+        """Values every page template gets: admin sign-in state and the Pi-hole link.
+
+        ``pihole_admin_url`` is None when the Pi-hole is turned off or has no
+        API URL, which hides the Pi-hole menu item and dashboard panel.
+        """
+        pihole_url: str | None = PiholeClient.admin_url(PIHOLE_API_URL) if self._pihole_enabled() else None
+        context: dict[str, object] = {"is_admin": self._is_admin(), "pihole_admin_url": pihole_url}
+        return context
+
     def _admin_auth_error(self):
         """The 403 returned when an admin-only API request is not signed in."""
         message: str = _ADMIN_AUTH_REQUIRED if self._admin_login() else _ADMIN_AUTH_DISABLED
@@ -925,7 +952,7 @@ class WebServer:
         """A same-site path to return to after signing in (never another site)."""
         value: str = str(target or "")
         ok: bool = value.startswith("/") and not value.startswith("//") and "\\" not in value and not value.startswith("/admin/")
-        return value if ok else "/console"
+        return value if ok else _ADMIN_DASHBOARD_PATH
 
     def _admin_login_redirect(self):
         """Sends a signed-out visitor of an admin page to the sign-in page."""
@@ -1374,6 +1401,20 @@ class WebServer:
         def admin_logout():
             session.pop(_ADMIN_SESSION_KEY, None)
             return redirect("/")
+
+        @self._app.route(_ADMIN_DASHBOARD_PATH)
+        def admin_dashboard():
+            if not self._is_admin():
+                return self._admin_login_redirect()
+            return render_template("admin.html", bot_name=self._bot_name, bot_description=self._bot_description)
+
+        @self._app.route("/api/pihole", methods=["GET"])
+        def api_pihole():
+            if not self._is_admin():
+                return self._admin_auth_error()
+            if not self._pihole_enabled():
+                return self._no_store(jsonify({"error": _PIHOLE_ERR_DISABLED, "enabled": False})), 404
+            return self._no_store(jsonify(self._pihole.overview(PIHOLE_API_URL, self._config_passcode(_PIHOLE_PASSWORD_CONFIG_KEY))))
 
         @self._app.route("/console")
         def console():
