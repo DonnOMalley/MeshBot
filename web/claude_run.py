@@ -49,6 +49,7 @@ class ClaudeRun:
     _stderr: collections.deque[str]
     _lock: threading.Lock
     _process: subprocess.Popen | None
+    _stderr_thread: threading.Thread | None
     _status: str
     _stop_reason: str | None
     _session_id: str | None
@@ -110,6 +111,7 @@ class ClaudeRun:
         self._stderr = collections.deque(maxlen=_CLAUDE_RUN_STDERR_MAX_LINES)
         self._lock = threading.Lock()
         self._process = None
+        self._stderr_thread = None
         self._status = _CLAUDE_RUN_STATUS_RUNNING
         self._stop_reason = None
         self._session_id = resume_id
@@ -148,23 +150,30 @@ class ClaudeRun:
         """Keeps the last lines of stderr, to explain a failed run."""
         for line in stream:
             if line.strip():
-                self._stderr.append(line.rstrip())
+                with self._lock:
+                    self._stderr.append(line.rstrip())
 
     def _finish(self) -> None:
-        """Waits for the process to exit and sets the final status."""
+        """Waits for the process to exit and sets the final status.
+
+        Everything after the wait happens under one lock hold, the same lock
+        :meth:`_end` takes to record a Stop, so a Stop is either seen here or
+        arrives after the status is final (and is then ignored).
+        """
         process: subprocess.Popen | None = self._process
         code: int = process.wait() if process is not None else -1
+        stderr_thread: threading.Thread | None = self._stderr_thread
+        if stderr_thread is not None:
+            # Let it read the last lines; a command Claude left running may hold stderr open.
+            stderr_thread.join(timeout=_CLAUDE_RUN_STOP_GRACE_SECONDS)
         with self._lock:
             got_result: bool = any(e.get("kind") == "result" for e in self._events)
             failed: bool = any(e.get("kind") == "result" and e.get("is_error") for e in self._events)
-            stop_reason: str | None = self._stop_reason
-        if stop_reason is None and (code != 0 or not got_result):
-            detail: str = "\n".join(self._stderr) or _CLAUDE_RUN_ERR_EXIT.format(code=code)
-            self._add([{"kind": "error", "text": detail[-_CLAUDE_TEXT_MAX_LEN:]}])
-            failed = True
-        status: str = stop_reason or (_CLAUDE_RUN_STATUS_FAILED if failed else _CLAUDE_RUN_STATUS_DONE)
-        with self._lock:
-            self._status = status
+            if self._stop_reason is None and (code != 0 or not got_result):
+                detail: str = "\n".join(self._stderr) or _CLAUDE_RUN_ERR_EXIT.format(code=code)
+                self._events.append({"kind": "error", "text": detail[-_CLAUDE_TEXT_MAX_LEN:]})
+                failed = True
+            self._status = self._stop_reason or (_CLAUDE_RUN_STATUS_FAILED if failed else _CLAUDE_RUN_STATUS_DONE)
             self._finished = time.time()
 
     def _signal_group(self, sig: int) -> None:
@@ -205,7 +214,8 @@ class ClaudeRun:
             start_new_session=True,  # own process group, so Stop also ends the commands it runs
         )
         self._process = process
-        threading.Thread(target=self._read_stderr, args=(process.stderr,), daemon=True).start()
+        self._stderr_thread = threading.Thread(target=self._read_stderr, args=(process.stderr,), daemon=True)
+        self._stderr_thread.start()
         threading.Thread(target=self._read_stdout, args=(process.stdout,), daemon=True).start()
         timer: threading.Timer = threading.Timer(self._timeout, self._on_timeout)
         timer.daemon = True

@@ -241,7 +241,8 @@ function _clRunFinished(snapshot) {
   _clRunFinished.last = snapshot.id;
   _clRunLoadRuns(false);
   if (typeof _clLoadList === "function") _clLoadList();
-  if (snapshot.session_id && (snapshot.status === "done" || snapshot.status === "failed")) {
+  // Any ended run with a session can be continued, including one stopped or timed out.
+  if (snapshot.session_id) {
     _clRunSetResume({ id: snapshot.session_id, title: "this conversation", cwd: snapshot.cwd });
   }
 }

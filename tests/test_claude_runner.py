@@ -148,6 +148,9 @@ class ClaudeRunnerTests(_FakeClaudeMixin, unittest.TestCase):
         self.assertEqual(os.path.realpath(call["cwd"]), os.path.realpath(self.tmp))
         # Polling with `after` returns only what is new.
         self.assertEqual(run.snapshot(snap["next"])["events"], [])
+        # A Stop after the run ended changes nothing.
+        run.stop()
+        self.assertEqual(run.status, "done")
 
     def test_resume_argument(self) -> None:
         _wait_until_finished(self._start(resume=SID))
