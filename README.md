@@ -470,6 +470,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.14 — 2026-12-06
+
+- **Ask Claude** panel on the Claude page: the folder box is gone. Every new request runs in the `claude` folder in the home directory (`~/claude`), set by `_CLAUDE_RUN_DEFAULT_FOLDER` in `common/constants.py`. Continuing a session still runs in that session's own folder. The permission mode is still picked on the page.
+- The panel is now collapsible and starts collapsed; click its title bar to open or close it. Its title bar still shows **Claude is working…** while a request runs, and **Continue this session** opens it.
+
 ### v0.13.13 — 2026-12-06
 
 - New **admin dashboard** (`/admin`): the first item in the Administration menu, and where signing in from the menu now lands (a page you were sent to sign in from still returns you there).

@@ -751,7 +751,8 @@ _CLAUDE_RUN_MAX_EVENTS: int = 5000
 _CLAUDE_RUN_TOOL_RESULT_MAX_LEN: int = 4000
 _CLAUDE_RUN_STDERR_MAX_LINES: int = 40
 _CLAUDE_RUN_ID_BYTES: int = 8
-_CLAUDE_RUN_FOLDERS_MAX: int = 15
+# Every request runs here (``~`` is expanded); the page has no folder picker.
+_CLAUDE_RUN_DEFAULT_FOLDER: str = "~/claude"
 _CLAUDE_RUN_STATUS_RUNNING: str = "running"
 _CLAUDE_RUN_STATUS_DONE: str = "done"
 _CLAUDE_RUN_STATUS_FAILED: str = "failed"

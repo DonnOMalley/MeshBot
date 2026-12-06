@@ -208,6 +208,7 @@ class ClaudeRunApiTests(_FakeClaudeMixin, unittest.TestCase):
             passphrase="test-passphrase", config_file=self.config_path,
         )
         self.server._claude_reader = ClaudeSessionReader(self.home)
+        self.server._claude_default_folder = MagicMock(return_value=self.tmp)  # stands in for ~/claude
         self.client = self.server._app.test_client()
 
     def tearDown(self) -> None:
@@ -239,7 +240,8 @@ class ClaudeRunApiTests(_FakeClaudeMixin, unittest.TestCase):
         opts: dict = self.client.get("/api/claude/run-options").get_json()
         self.assertTrue(opts["available"])
         self.assertEqual([m["value"] for m in opts["modes"]], ["dontAsk", "plan", "acceptEdits"])
-        self.assertEqual(opts["folders"], ["/home/me/proj"])
+        self.assertEqual(opts["default_folder"], self.tmp)
+        self.assertNotIn("folders", opts)
         res = self._post({"prompt": "hi", "cwd": self.tmp, "mode": "bypassPermissions"})
         self.assertEqual(res.status_code, 400)
         self._write_config("ClaudeAllowBypassPermissions = yes\n")
@@ -264,14 +266,26 @@ class ClaudeRunApiTests(_FakeClaudeMixin, unittest.TestCase):
         self.assertEqual(self.client.get("/api/claude/runs").get_json()["runs"][0]["id"], run_id)
         self.assertEqual(self.client.get("/api/claude/runs/not-an-id").status_code, 404)
 
+    def test_new_request_always_runs_in_the_claude_folder(self) -> None:
+        self._sign_in()
+        res = self._post({"prompt": "hi", "cwd": "/no/such/folder", "mode": "dontAsk"})
+        self.assertEqual(res.status_code, 201)
+        _wait_until_finished(self.server._claude_runner.get(res.get_json()["id"]))
+        self.assertEqual(os.path.realpath(self._call()["cwd"]), os.path.realpath(self.tmp))
+
+    def test_default_folder_is_claude_in_the_home_directory(self) -> None:
+        self.assertEqual(WebServer._claude_default_folder(), os.path.expanduser("~/claude"))
+
     def test_continue_runs_in_the_sessions_folder(self) -> None:
         self._sign_in()
-        self.server._claude_reader.get_session = MagicMock(return_value={"session": {"cwd": self.tmp}})
+        other: str = os.path.join(self.tmp, "other")
+        os.makedirs(other)
+        self.server._claude_reader.get_session = MagicMock(return_value={"session": {"cwd": other}})
         res = self._post({"prompt": "more", "cwd": "/ignored", "mode": "dontAsk", "resume_id": SID})
         self.assertEqual(res.status_code, 201)
         _wait_until_finished(self.server._claude_runner.get(res.get_json()["id"]))
         call: dict = self._call()
-        self.assertEqual(os.path.realpath(call["cwd"]), os.path.realpath(self.tmp))
+        self.assertEqual(os.path.realpath(call["cwd"]), os.path.realpath(other))
         self.assertEqual(call["argv"][-2:], ["--resume", SID])
         self.server._claude_reader.get_session = MagicMock(return_value=None)
         self.assertEqual(self._post({"prompt": "more", "mode": "dontAsk", "resume_id": SID}).status_code, 400)

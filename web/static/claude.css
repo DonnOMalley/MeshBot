@@ -412,16 +412,6 @@ body.claude-page main.cl-main {
   letter-spacing: 1px;
 }
 
-.cl-ask-folder {
-  flex: 1;
-  min-width: 220px;
-}
-
-.cl-ask-folder input {
-  font-family: var(--mono);
-  font-size: 13px;
-}
-
 .cl-ask-buttons {
   display: flex;
   gap: 8px;

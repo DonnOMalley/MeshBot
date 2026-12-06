@@ -100,7 +100,7 @@ from common.constants import (
     _CLAUDE_RUN_ERR_NOT_FOUND,
     _CLAUDE_RUN_ERR_SESSION,
     _CLAUDE_RUN_FINISHED_LOG,
-    _CLAUDE_RUN_FOLDERS_MAX,
+    _CLAUDE_RUN_DEFAULT_FOLDER,
     _CLAUDE_RUN_MODES,
     _CLAUDE_RUN_STARTED_LOG,
     _CONFIG_TRUE_VALUES,
@@ -895,34 +895,34 @@ class WebServer:
         """Path of the ``claude`` command (``ClaudePath`` in the config wins), or None."""
         return ClaudeRunner.find_executable(self._config_passcode(_CLAUDE_PATH_CONFIG_KEY))
 
+    @staticmethod
+    def _claude_default_folder() -> str:
+        """The folder every new request runs in (the Claude folder in the home directory)."""
+        result: str = os.path.expanduser(_CLAUDE_RUN_DEFAULT_FOLDER)
+        return result
+
     def _claude_run_options(self) -> dict:
-        """What the page needs to build its request form: modes, recent folders, availability."""
+        """What the page needs to build its request form: modes, folder shown, availability."""
         allowed: list[str] = self._claude_allowed_modes()
-        folders: list[str] = []
-        for item in self._claude_reader.list_sessions():
-            cwd: object = item.get("cwd")
-            if isinstance(cwd, str) and cwd and cwd not in folders and len(folders) < _CLAUDE_RUN_FOLDERS_MAX:
-                folders.append(cwd)
-        default_folder: str = folders[0] if folders else os.path.expanduser("~")
         options: dict = {
             "available": self._claude_executable() is not None,
             "modes": [{"value": v, "label": label, "description": info} for v, label, info in _CLAUDE_RUN_MODES if v in allowed],
-            "folders": folders,
-            "default_folder": default_folder,
+            "default_folder": self._claude_default_folder(),
         }
         return options
 
     def _claude_start_run(self, body: dict) -> ClaudeRun:
-        """Starts the request in *body* (prompt, cwd, mode, resume_id) and logs it.
+        """Starts the request in *body* (prompt, mode, resume_id) and logs it.
 
-        A continued session always runs in the session's own folder, because
+        A new request always runs in the Claude folder; any ``cwd`` in *body* is
+        ignored. A continued session always runs in the session's own folder, because
         Claude Code stores (and finds) sessions per folder.
 
         Raises:
             ClaudeRunError: When the request is not valid or cannot start.
         """
         resume_id: str | None = str(body.get("resume_id") or "") or None
-        cwd: str = str(body.get("cwd") or "")
+        cwd: str = self._claude_default_folder()
         if resume_id is not None:
             detail: dict | None = self._claude_reader.get_session(resume_id)
             if detail is None or not detail["session"].get("cwd"):
