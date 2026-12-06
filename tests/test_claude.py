@@ -155,7 +155,7 @@ class AdminAndClaudePageTests(unittest.TestCase):
         for href in ('href="/settings"', 'href="/dm"', 'href="/about"'):
             self.assertIn(href, settings)
         # Signed out: Administration is a sign-in link and hides its pages.
-        self.assertIn('href="/admin/login?next=/"', html)
+        self.assertIn('href="/admin/login"', html)
         self.assertNotIn('href="/claude"', html)
         self.assertNotIn('href="/console"', html)
         self._sign_in()
@@ -205,7 +205,7 @@ class AdminAndClaudePageTests(unittest.TestCase):
     def test_next_never_leaves_the_site(self) -> None:
         for bad in ("https://evil.example", "//evil.example", "/\\evil.example", "/admin/logout"):
             res = self._sign_in(next_path=bad)
-            self.assertEqual(res.headers["Location"], "/console", bad)
+            self.assertEqual(res.headers["Location"], "/admin", bad)
             self.client.get("/admin/logout")
 
     def test_events_passcode_and_admin_are_separate(self) -> None:

@@ -688,6 +688,30 @@ _STORAGE_LABELS: dict[str, str] = {
     "data/Events/events_history.json": "Past events (encrypted)",
     "log": "Console logs",
 }
+# Admin dashboard (/admin): the first page after signing in as admin.
+_ADMIN_DASHBOARD_PATH: str = "/admin"
+# ┌─────────────────────────────────────────────────────────────────────────┐
+# │ PI-HOLE API URL — EDIT THIS. The Pi-hole v6 API base URL (it ends in    │
+# │ /api), e.g. "https://pihole.example.com/api". The dashboard calls       │
+# │ <url>/stats/summary and <url>/dns/blocking from the web server. Leave   │
+# │ it empty and the Pi-hole panel says it is not set up. If the Pi-hole    │
+# │ has a password, put it in meshbot.config as PiholePassword.             │
+# └─────────────────────────────────────────────────────────────────────────┘
+PIHOLE_API_URL: str = ""
+# Where the Pi-hole panel (and the Administration menu) opens the Pi-hole admin page.
+_PIHOLE_ADMIN_URL: str = "http://pi.hole/admin"
+_PIHOLE_PASSWORD_CONFIG_KEY: str = "PiholePassword"
+_PIHOLE_CACHE_SECONDS: float = 10.0
+_PIHOLE_TIMEOUT_SECONDS: float = 5.0
+_PIHOLE_SID_HEADER: str = "X-FTL-SID"
+_PIHOLE_PATH_AUTH: str = "/auth"
+_PIHOLE_PATH_SUMMARY: str = "/stats/summary"
+_PIHOLE_PATH_BLOCKING: str = "/dns/blocking"
+_PIHOLE_ERR_NOT_SET: str = "The Pi-hole API URL is not set. Edit PIHOLE_API_URL in common/constants.py."
+_PIHOLE_ERR_PASSWORD: str = "Pi-hole asked for a password. Set PiholePassword in meshbot.config."
+_PIHOLE_ERR_LOGIN: str = "Pi-hole did not accept PiholePassword."
+_PIHOLE_ERR_UNREACHABLE: str = "Could not reach the Pi-hole API: {error}"
+_PIHOLE_ERR_BAD_REPLY: str = "The Pi-hole API sent a reply the dashboard could not read."
 _CLAUDE_MAX_MESSAGES: int = 1500
 _CLAUDE_TEXT_MAX_LEN: int = 20000
 _CLAUDE_TOOL_INPUT_MAX_LEN: int = 400

@@ -1,0 +1,75 @@
+/* ── Admin dashboard (/admin) — loaded after style.css, claude.css and storage.css (reuses their tiles) ── */
+
+.ad-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+/* Each panel is one big link to its administration page. */
+a.ad-card {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+
+a.ad-card:hover,
+a.ad-card:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.ad-open {
+  margin-left: 12px;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+a.ad-card:hover .ad-open,
+a.ad-card:focus-visible .ad-open {
+  color: var(--accent);
+}
+
+.ad-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ad-foot {
+  margin-top: auto;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ad-foot:empty {
+  display: none;
+}
+
+.ad-status-on {
+  color: var(--success);
+}
+
+.ad-status-off {
+  color: var(--error);
+}
+
+.ad-message {
+  grid-column: 1 / -1;
+  background: var(--surface);
+  padding: 12px 14px;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .ad-grid {
+    grid-template-columns: 1fr;
+  }
+}

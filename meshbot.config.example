@@ -72,6 +72,11 @@ AdminPassword    =
 ClaudePath       =
 ClaudeAllowBypassPermissions = no
 
+; Pi-hole panel on the admin dashboard (/admin). The API URL itself is set in
+; common/constants.py (PIHOLE_API_URL). PiholePassword is only needed when the
+; Pi-hole has a web/API password; leave blank otherwise. Changes apply right away.
+PiholePassword   =
+
 ; Print extra diagnostic output to the console.
 Verbose          = false
 

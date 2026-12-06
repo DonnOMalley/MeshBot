@@ -216,6 +216,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Joy       | `/joy`      | A "Happening now" banner for each event in progress (its picture shown large, with Share photos / Details buttons); all the affirmations, a fresh set of quotes and jokes (↻ for more), and past events with their shared photo albums (the album link and photo thumbnails open the event straight into its photo viewer), plus a link to upcoming events. |
 | History   | `/history`  | Today in History calendar: opens on today's date; pick another day to see its historical events.                                           |
 | Events    | `/events`   | Community events calendar (calendar or agenda view); opens on today's events. Organizers add/edit events, visitors submit events for review, and anyone can upload photos while an event is happening. |
+| Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page. First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
@@ -291,7 +292,7 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 
 The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat), **Joy**, **History**, **Events** and **Administration**. A gear at its right end opens **Settings**, which holds the Settings, Bot Test and About pages. On a phone they all sit in the ☰ menu.
 
-- **Administration** (Console, Claude and Storage pages) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. After signing in you're taken back to the page you asked for.
+- **Administration** (Dashboard, Console, Claude and Storage pages) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
 - Once you're signed in, Administration becomes a menu with Console, Claude, Storage and **Sign out**. You stay signed in until the browser closes or you sign out.
 - Five wrong tries from one address lock sign-in for 15 minutes. The login is read from the config file on every request, so changing it takes effect right away and signs every admin out. With either key blank, Administration is off.
 - The admin login is separate from `EventsPasscode`: signing in to one never opens the other.
@@ -427,7 +428,10 @@ web/
     claude_run_error.py         Error for a request that cannot start
     claude_runner.py            Starts, limits, keeps and stops Ask Claude requests
     storage_scanner.py          Read-only sizes of data/ and log/ for the Storage page
+    pihole_client.py            Reads the Pi-hole v6 API summary for the admin dashboard
     static/
+        admin.js                Admin dashboard (/admin): Claude, Storage and Pi-hole panels
+        admin.css               Admin dashboard styles
         app.js                  Shared JS module (nodes, channels, history)
         chat.js                 Page init for /chat
         claude.js               Claude page (/claude): sign-in, session list, conversation
@@ -465,6 +469,13 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.13 — 2026-12-06
+
+- New **admin dashboard** (`/admin`): the first item in the Administration menu, and where signing in from the menu now lands (a page you were sent to sign in from still returns you there).
+- Three overview panels, each a link to its own page: **Claude** (sessions, running now, cost this week, last active, latest session), **Storage** (total stored, disk free, largest file type, last change) and **Pi-hole** (blocking on/off, queries and blocked in the last 24 hours, active clients, blocklist size and age; opens the Pi-hole admin page). Each panel loads on its own and refreshes every 30 seconds.
+- Pi-hole data comes from the Pi-hole v6 API, read by the web server. Set its URL in `PIHOLE_API_URL` in `common/constants.py` (base URL ending in `/api`). If the Pi-hole has a password, put it in `meshbot.config` as `PiholePassword`; the session is reused so the Pi-hole's session limit is not used up.
+- Administration menu: Pi-hole Admin gets its own icon and reuses one browser tab.
 
 ### v0.13.12 — 2026-12-06
 
