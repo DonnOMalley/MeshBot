@@ -92,7 +92,19 @@ from common.constants import (
     _ADMIN_PASSWORD_CONFIG_KEY,
     _ADMIN_SESSION_KEY,
     _ADMIN_USERNAME_CONFIG_KEY,
+    _CLAUDE_ALLOW_BYPASS_CONFIG_KEY,
     _CLAUDE_HOME_DIR,
+    _CLAUDE_MODE_BYPASS,
+    _CLAUDE_PATH_CONFIG_KEY,
+    _CLAUDE_RUN_ERR_JSON,
+    _CLAUDE_RUN_ERR_NOT_FOUND,
+    _CLAUDE_RUN_ERR_SESSION,
+    _CLAUDE_RUN_FINISHED_LOG,
+    _CLAUDE_RUN_FOLDERS_MAX,
+    _CLAUDE_RUN_MODES,
+    _CLAUDE_RUN_STARTED_LOG,
+    _CONFIG_TRUE_VALUES,
+    _RELOAD_STATE_CLAUDE_RUNNER,
     _LOG_DIR,
     _CONFIG_SECTION,
     _DEFAULT_CONFIG_FILE,
@@ -145,6 +157,10 @@ from messaging.command_register import CommandRegister
 from web.tile_cache import TileCache
 import web.event_store as _event_store_module
 import web.claude_sessions as _claude_sessions_module
+import web.claude_stream_parser as _claude_stream_parser_module
+import web.claude_run_error as _claude_run_error_module
+import web.claude_run as _claude_run_module
+import web.claude_runner as _claude_runner_module
 import web.storage_scanner as _storage_scanner_module
 import web.mfa_code as _mfa_code_module
 import web.mfa_sessions as _mfa_sessions_module
@@ -152,10 +168,17 @@ import web.mfa_sessions as _mfa_sessions_module
 # Re-read helper modules from disk whenever this module is (hot) reloaded.
 importlib.reload(_event_store_module)
 importlib.reload(_claude_sessions_module)
+importlib.reload(_claude_stream_parser_module)
+importlib.reload(_claude_run_error_module)
+importlib.reload(_claude_run_module)
+importlib.reload(_claude_runner_module)
 importlib.reload(_storage_scanner_module)
 importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
+from web.claude_run import ClaudeRun  # noqa: E402  (after the reload on purpose)
+from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload on purpose)
+from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on purpose)
 from web.storage_scanner import StorageScanner  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
@@ -317,6 +340,7 @@ class WebServer:
     _auth_failures: dict[str, list[float]]
     _mfa_submissions: dict[str, list[float]]
     _mfa_sessions: MfaSessions
+    _claude_runner: ClaudeRunner
     _submissions: dict[str, list[float]]
     _auth_lock: threading.Lock
     _pending_web_traces: dict[str, tuple[dict, float]]
@@ -408,6 +432,7 @@ class WebServer:
         self._mfa_submissions = {}
         self._mfa_sessions = MfaSessions()
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
+        self._claude_runner = ClaudeRunner()
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
         self._submissions = {}
@@ -499,6 +524,7 @@ class WebServer:
                 sid: (user.long_name, user.short_name) for sid, user in self._web_users.items()
             },
             _RELOAD_STATE_MFA_SESSIONS: self._mfa_sessions.snapshot(),
+            _RELOAD_STATE_CLAUDE_RUNNER: self._claude_runner,
         }
 
     def import_reload_state(self, state: dict) -> None:
@@ -512,6 +538,10 @@ class WebServer:
             user.update(names[0], names[1])
             self._web_users[sid] = user
         self._mfa_sessions.restore(state.get(_RELOAD_STATE_MFA_SESSIONS, {}) or {})
+        runner: object = state.get(_RELOAD_STATE_CLAUDE_RUNNER)
+        if runner is not None:
+            # Keep the same runner, so requests still running stay visible and stoppable.
+            self._claude_runner = cast(ClaudeRunner, runner)
 
     def update_iface(self, iface: MeshInterface, channel: channel_pb2.Channel) -> None:
         """Replaces the active interface and channel after a reconnect.
@@ -827,6 +857,68 @@ class WebServer:
         """The 403 returned when an admin-only API request is not signed in."""
         message: str = _ADMIN_AUTH_REQUIRED if self._admin_login() else _ADMIN_AUTH_DISABLED
         return self._no_store(jsonify({"error": message, "auth_required": True})), 403
+
+    def _claude_allowed_modes(self) -> list[str]:
+        """Permission modes an admin may pick; "Allow everything" only when the config says so."""
+        allow_bypass: bool = (self._config_passcode(_CLAUDE_ALLOW_BYPASS_CONFIG_KEY) or "").lower() in _CONFIG_TRUE_VALUES
+        modes: list[str] = [value for value, _label, _info in _CLAUDE_RUN_MODES if allow_bypass or value != _CLAUDE_MODE_BYPASS]
+        return modes
+
+    def _claude_executable(self) -> str | None:
+        """Path of the ``claude`` command (``ClaudePath`` in the config wins), or None."""
+        return ClaudeRunner.find_executable(self._config_passcode(_CLAUDE_PATH_CONFIG_KEY))
+
+    def _claude_run_options(self) -> dict:
+        """What the page needs to build its request form: modes, recent folders, availability."""
+        allowed: list[str] = self._claude_allowed_modes()
+        folders: list[str] = []
+        for item in self._claude_reader.list_sessions():
+            cwd: object = item.get("cwd")
+            if isinstance(cwd, str) and cwd and cwd not in folders and len(folders) < _CLAUDE_RUN_FOLDERS_MAX:
+                folders.append(cwd)
+        default_folder: str = folders[0] if folders else os.path.expanduser("~")
+        options: dict = {
+            "available": self._claude_executable() is not None,
+            "modes": [{"value": v, "label": label, "description": info} for v, label, info in _CLAUDE_RUN_MODES if v in allowed],
+            "folders": folders,
+            "default_folder": default_folder,
+        }
+        return options
+
+    def _claude_start_run(self, body: dict) -> ClaudeRun:
+        """Starts the request in *body* (prompt, cwd, mode, resume_id) and logs it.
+
+        A continued session always runs in the session's own folder, because
+        Claude Code stores (and finds) sessions per folder.
+
+        Raises:
+            ClaudeRunError: When the request is not valid or cannot start.
+        """
+        resume_id: str | None = str(body.get("resume_id") or "") or None
+        cwd: str = str(body.get("cwd") or "")
+        if resume_id is not None:
+            detail: dict | None = self._claude_reader.get_session(resume_id)
+            if detail is None or not detail["session"].get("cwd"):
+                raise ClaudeRunError(_CLAUDE_RUN_ERR_SESSION)
+            cwd = str(detail["session"]["cwd"])
+        run: ClaudeRun = self._claude_runner.start(
+            self._claude_executable(), str(body.get("prompt") or ""), cwd,
+            str(body.get("mode") or ""), self._claude_allowed_modes(), resume_id,
+        )
+        summary: dict = run.summary()
+        print(_CLAUDE_RUN_STARTED_LOG.format(
+            run_id=run.id, cwd=summary["cwd"], mode=summary["mode"],
+            resume=f", continuing {resume_id}" if resume_id else "",
+        ))
+        threading.Thread(target=self._claude_log_finish, args=(run,), daemon=True).start()
+        return run
+
+    @staticmethod
+    def _claude_log_finish(run: ClaudeRun) -> None:
+        """Waits for *run* to end, then writes its outcome to the console log."""
+        while run.is_running:
+            time.sleep(1.0)
+        print(_CLAUDE_RUN_FINISHED_LOG.format(run_id=run.id, status=run.status))
 
     @staticmethod
     def _safe_next(target: str | None) -> str:
@@ -1509,6 +1601,54 @@ class WebServer:
             if detail is None:
                 return self._no_store(jsonify({"error": "No such Claude session."})), 404
             return self._no_store(jsonify(detail))
+
+        @self._app.route("/api/claude/run-options", methods=["GET"])
+        def api_claude_run_options():
+            if not self._is_admin():
+                return self._admin_auth_error()
+            return self._no_store(jsonify(self._claude_run_options()))
+
+        @self._app.route("/api/claude/runs", methods=["GET"])
+        def api_claude_runs():
+            if not self._is_admin():
+                return self._admin_auth_error()
+            return self._no_store(jsonify({"runs": self._claude_runner.list_runs()}))
+
+        @self._app.route("/api/claude/runs", methods=["POST"])
+        def api_claude_run_start():
+            if not self._is_admin():
+                return self._admin_auth_error()
+            # JSON only: a form on another site cannot send it without a CORS preflight.
+            if not request.is_json:
+                return self._no_store(jsonify({"error": _CLAUDE_RUN_ERR_JSON})), 415
+            body: dict = request.get_json(silent=True) or {}
+            try:
+                run: ClaudeRun = self._claude_start_run(body if isinstance(body, dict) else {})
+            except ClaudeRunError as exc:
+                return self._no_store(jsonify({"error": str(exc)})), 400
+            return self._no_store(jsonify(run.snapshot(0))), 201
+
+        @self._app.route("/api/claude/runs/<run_id>", methods=["GET"])
+        def api_claude_run(run_id: str):
+            if not self._is_admin():
+                return self._admin_auth_error()
+            run: ClaudeRun | None = self._claude_runner.get(run_id) if ClaudeRunner.is_valid_id(run_id) else None
+            if run is None:
+                return self._no_store(jsonify({"error": _CLAUDE_RUN_ERR_NOT_FOUND})), 404
+            after: int = request.args.get("after", 0, type=int) or 0
+            return self._no_store(jsonify(run.snapshot(after)))
+
+        @self._app.route("/api/claude/runs/<run_id>/stop", methods=["POST"])
+        def api_claude_run_stop(run_id: str):
+            if not self._is_admin():
+                return self._admin_auth_error()
+            if not request.is_json:
+                return self._no_store(jsonify({"error": _CLAUDE_RUN_ERR_JSON})), 415
+            run: ClaudeRun | None = self._claude_runner.get(run_id) if ClaudeRunner.is_valid_id(run_id) else None
+            if run is None:
+                return self._no_store(jsonify({"error": _CLAUDE_RUN_ERR_NOT_FOUND})), 404
+            run.stop()
+            return self._no_store(jsonify(run.summary()))
 
         @self._app.route("/storage")
         def storage_page():
