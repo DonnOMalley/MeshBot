@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 import requests
 
 from common.constants import (
+    _PIHOLE_ADMIN_SUFFIX,
+    _PIHOLE_API_SUFFIX,
     _PIHOLE_CACHE_SECONDS,
     _PIHOLE_ERR_BAD_REPLY,
     _PIHOLE_ERR_LOGIN,
@@ -135,6 +137,25 @@ class PiholeClient:
     # endregion Protected Functions
 
     # region Public Functions
+    @staticmethod
+    def admin_url(api_url: str) -> str | None:
+        """The Pi-hole admin page URL, made from the API URL.
+
+        Pi-hole v6 serves its API at ``<host>/api`` and its admin page at
+        ``<host>/admin``, so the trailing ``/api`` is swapped for ``/admin``.
+
+        Args:
+            api_url: The Pi-hole v6 API base URL (ending in ``/api``).
+
+        Returns:
+            The admin page URL, or None when *api_url* is empty.
+        """
+        url: str = api_url.strip().rstrip("/")
+        if url.endswith(_PIHOLE_API_SUFFIX):
+            url = url[: -len(_PIHOLE_API_SUFFIX)]
+        result: str | None = url + _PIHOLE_ADMIN_SUFFIX if url else None
+        return result
+
     def overview(self, api_url: str, password: str | None) -> dict:
         """The Pi-hole summary for the dashboard, cached for a few seconds.
 

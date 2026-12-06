@@ -38,6 +38,7 @@
           <div class="ad-foot cl-muted" id="ad-storage-foot"></div>
         </a>
 
+        {% if pihole_admin_url %}
         <a class="panel ad-card" href="{{ pihole_admin_url }}" target="piholeAdmin" id="ad-pihole" aria-label="Pi-hole overview: open the Pi-hole admin page">
           <div class="panel-header">
             <span class="panel-header-text">&#129383; Pi-hole</span>
@@ -47,6 +48,7 @@
           <div class="cl-summary-grid ad-tiles" id="ad-pihole-tiles"><p class="cl-muted">Loading&hellip;</p></div>
           <div class="ad-foot cl-muted" id="ad-pihole-foot"></div>
         </a>
+        {% endif %}
       </div>
     </main>
 

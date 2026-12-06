@@ -695,11 +695,14 @@ _ADMIN_DASHBOARD_PATH: str = "/admin"
 # │ /api), e.g. "https://pihole.example.com/api". The dashboard calls       │
 # │ <url>/stats/summary and <url>/dns/blocking from the web server. Leave   │
 # │ it empty and the Pi-hole panel says it is not set up. If the Pi-hole    │
-# │ has a password, put it in meshbot.config as PiholePassword.             │
+# │ has a password, put it in meshbot.config as PiholePassword. The Pi-hole │
+# │ admin page link is made from this URL (".../api" -> ".../admin").      │
+# │ Turn the Pi-hole menu item and panel on with PiholeEnabled = yes.       │
 # └─────────────────────────────────────────────────────────────────────────┘
-PIHOLE_API_URL: str = ""
-# Where the Pi-hole panel (and the Administration menu) opens the Pi-hole admin page.
-_PIHOLE_ADMIN_URL: str = "http://pi.hole/admin"
+PIHOLE_API_URL: str = "http://pi.hole/api"
+_PIHOLE_API_SUFFIX: str = "/api"
+_PIHOLE_ADMIN_SUFFIX: str = "/admin"
+_PIHOLE_ENABLED_CONFIG_KEY: str = "PiholeEnabled"
 _PIHOLE_PASSWORD_CONFIG_KEY: str = "PiholePassword"
 _PIHOLE_CACHE_SECONDS: float = 10.0
 _PIHOLE_TIMEOUT_SECONDS: float = 5.0
@@ -707,6 +710,7 @@ _PIHOLE_SID_HEADER: str = "X-FTL-SID"
 _PIHOLE_PATH_AUTH: str = "/auth"
 _PIHOLE_PATH_SUMMARY: str = "/stats/summary"
 _PIHOLE_PATH_BLOCKING: str = "/dns/blocking"
+_PIHOLE_ERR_DISABLED: str = "The Pi-hole is turned off. Set PiholeEnabled = yes in meshbot.config to turn it on."
 _PIHOLE_ERR_NOT_SET: str = "The Pi-hole API URL is not set. Edit PIHOLE_API_URL in common/constants.py."
 _PIHOLE_ERR_PASSWORD: str = "Pi-hole asked for a password. Set PiholePassword in meshbot.config."
 _PIHOLE_ERR_LOGIN: str = "Pi-hole did not accept PiholePassword."

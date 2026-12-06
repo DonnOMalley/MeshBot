@@ -134,7 +134,8 @@ from common.constants import (
 from common.constants import (
     PIHOLE_API_URL,
     _ADMIN_DASHBOARD_PATH,
-    _PIHOLE_ADMIN_URL,
+    _PIHOLE_ENABLED_CONFIG_KEY,
+    _PIHOLE_ERR_DISABLED,
     _PIHOLE_PASSWORD_CONFIG_KEY,
 )
 from common.constants import (
@@ -488,7 +489,7 @@ class WebServer:
         self._server_thread = None
         self._web_users = {}
         logging.getLogger("werkzeug").setLevel(logging.WARNING)
-        self._app.context_processor(lambda: {"is_admin": self._is_admin()})
+        self._app.context_processor(self._template_context)
         self._register_routes()
     # endregion Constructor
 
@@ -863,6 +864,21 @@ class WebServer:
             "period": _MFA_CODE_PERIOD_SECONDS,
         }
         return payload
+
+    def _pihole_enabled(self) -> bool:
+        """True when ``PiholeEnabled`` in the config file is yes/true/on/1 (read on every check)."""
+        value: str = (self._config_passcode(_PIHOLE_ENABLED_CONFIG_KEY) or "").lower()
+        return value in _CONFIG_TRUE_VALUES
+
+    def _template_context(self) -> dict[str, object]:
+        """Values every page template gets: admin sign-in state and the Pi-hole link.
+
+        ``pihole_admin_url`` is None when the Pi-hole is turned off or has no
+        API URL, which hides the Pi-hole menu item and dashboard panel.
+        """
+        pihole_url: str | None = PiholeClient.admin_url(PIHOLE_API_URL) if self._pihole_enabled() else None
+        context: dict[str, object] = {"is_admin": self._is_admin(), "pihole_admin_url": pihole_url}
+        return context
 
     def _admin_auth_error(self):
         """The 403 returned when an admin-only API request is not signed in."""
@@ -1390,15 +1406,14 @@ class WebServer:
         def admin_dashboard():
             if not self._is_admin():
                 return self._admin_login_redirect()
-            return render_template(
-                "admin.html", bot_name=self._bot_name, bot_description=self._bot_description,
-                pihole_admin_url=_PIHOLE_ADMIN_URL,
-            )
+            return render_template("admin.html", bot_name=self._bot_name, bot_description=self._bot_description)
 
         @self._app.route("/api/pihole", methods=["GET"])
         def api_pihole():
             if not self._is_admin():
                 return self._admin_auth_error()
+            if not self._pihole_enabled():
+                return self._no_store(jsonify({"error": _PIHOLE_ERR_DISABLED, "enabled": False})), 404
             return self._no_store(jsonify(self._pihole.overview(PIHOLE_API_URL, self._config_passcode(_PIHOLE_PASSWORD_CONFIG_KEY))))
 
         @self._app.route("/console")

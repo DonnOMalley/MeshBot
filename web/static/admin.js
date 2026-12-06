@@ -24,7 +24,7 @@ function refreshAll() {
 function _adLoadAll() {
   _adLoadClaude();
   _adLoadStorage();
-  _adLoadPihole();
+  if (document.getElementById("ad-pihole")) _adLoadPihole(); // the panel is left out when the Pi-hole is off
 }
 
 async function _adFetch(url) {
@@ -62,7 +62,8 @@ async function _adLoadClaude() {
     document.getElementById("ad-claude-tiles").replaceChildren(
       _adTile("Sessions", list.length.toLocaleString(), `${recent.length.toLocaleString()} active this week`),
       _adTile("Running now", String(live + running), `${live} live session(s) · ${running} web request(s)`),
-      _adTile("Cost this week", "$" + cost.toFixed(2), "sessions updated in the last 7 days"),
+      // cost_usd is each session's lifetime total, so this is what this week's sessions cost overall.
+      _adTile("Active-session cost", "$" + cost.toFixed(2), `lifetime cost of the ${recent.length} session(s) active this week`),
       _adTile("Last active", latest ? _adAgo(latest.updated) : "—", latest ? _adDate(latest.updated) : "no sessions yet"),
     );
     document.getElementById("ad-claude-note").textContent = options.available ? "" : "claude not found";

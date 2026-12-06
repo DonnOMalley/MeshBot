@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -48,6 +49,12 @@ def _fake_get(sid_needed: str | None = None):
 
 
 class PiholeClientTests(unittest.TestCase):
+    def test_admin_url(self) -> None:
+        self.assertEqual(PiholeClient.admin_url("http://pi.hole/api"), "http://pi.hole/admin")
+        self.assertEqual(PiholeClient.admin_url(" https://ph.example.com:8443/api/ "), "https://ph.example.com:8443/admin")
+        self.assertEqual(PiholeClient.admin_url("http://10.0.0.2"), "http://10.0.0.2/admin")
+        self.assertIsNone(PiholeClient.admin_url(""))
+
     def test_not_set(self) -> None:
         result: dict = PiholeClient().overview("  ", None)
         self.assertFalse(result["configured"])
@@ -100,7 +107,8 @@ class AdminDashboardPageTests(unittest.TestCase):
         self.dir: str = tempfile.mkdtemp()
         config_path: str = os.path.join(self.dir, "meshbot.config")
         with open(config_path, "w", encoding="utf-8") as f:
-            f.write(f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\n")
+            f.write(f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\nPiholeEnabled = yes\n")
+        self.config_path: str = config_path
         channel = channel_pb2.Channel()
         channel.settings.name = "Test"
         self.server = WebServer(
@@ -145,6 +153,40 @@ class AdminDashboardPageTests(unittest.TestCase):
         menu: str = html[html.index("Administration"):]
         menu = menu[menu.index('role="menu"'):]
         self.assertLess(menu.index('href="/admin"'), menu.index('href="/console"'))
+        # The menu's Pi-hole link and the panel are both made from PIHOLE_API_URL.
+        with patch.object(web_server_module, "PIHOLE_API_URL", "http://other.example/api/"):
+            html = self.client.get("/admin").get_data(as_text=True)
+        self.assertEqual(html.count('href="http://other.example/admin"'), 2)
+        self.assertNotIn("pi.hole", html)
+
+    def _set_pihole_enabled(self, value: str) -> None:
+        with open(self.config_path, encoding="utf-8") as f:
+            text: str = re.sub(r"(?m)^PiholeEnabled = .*$", f"PiholeEnabled = {value}", f.read())
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_pihole_flag_off_hides_it(self) -> None:
+        self._sign_in()
+        for value in ("no", "0", "false", ""):
+            self._set_pihole_enabled(value)
+            html: str = self.client.get("/admin").get_data(as_text=True)
+            self.assertNotIn("Pi-Hole Admin", html, value)
+            self.assertNotIn('id="ad-pihole"', html, value)
+            res = self.client.get("/api/pihole")
+            self.assertEqual(res.status_code, 404, value)
+            self.assertIn("PiholeEnabled", res.get_json()["error"])
+            self._set_pihole_enabled("yes")
+        for value in ("1", "true", "on", "YES"):
+            self._set_pihole_enabled(value)
+            self.assertIn("Pi-Hole Admin", self.client.get("/").get_data(as_text=True), value)
+            self._set_pihole_enabled("yes")
+
+    def test_pihole_no_url_hides_it(self) -> None:
+        self._sign_in()
+        with patch.object(web_server_module, "PIHOLE_API_URL", ""):
+            html: str = self.client.get("/admin").get_data(as_text=True)
+        self.assertNotIn("Pi-Hole Admin", html)
+        self.assertNotIn('id="ad-pihole"', html)
 
     def test_api_pihole(self) -> None:
         self._sign_in()

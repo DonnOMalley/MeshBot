@@ -216,7 +216,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Joy       | `/joy`      | A "Happening now" banner for each event in progress (its picture shown large, with Share photos / Details buttons); all the affirmations, a fresh set of quotes and jokes (↻ for more), and past events with their shared photo albums (the album link and photo thumbnails open the event straight into its photo viewer), plus a link to upcoming events. |
 | History   | `/history`  | Today in History calendar: opens on today's date; pick another day to see its historical events.                                           |
 | Events    | `/events`   | Community events calendar (calendar or agenda view); opens on today's events. Organizers add/edit events, visitors submit events for review, and anyone can upload photos while an event is happening. |
-| Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page. First in the Administration menu. Admin only. |
+| Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
@@ -473,8 +473,8 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ### v0.13.13 — 2026-12-06
 
 - New **admin dashboard** (`/admin`): the first item in the Administration menu, and where signing in from the menu now lands (a page you were sent to sign in from still returns you there).
-- Three overview panels, each a link to its own page: **Claude** (sessions, running now, cost this week, last active, latest session), **Storage** (total stored, disk free, largest file type, last change) and **Pi-hole** (blocking on/off, queries and blocked in the last 24 hours, active clients, blocklist size and age; opens the Pi-hole admin page). Each panel loads on its own and refreshes every 30 seconds.
-- Pi-hole data comes from the Pi-hole v6 API, read by the web server. Set its URL in `PIHOLE_API_URL` in `common/constants.py` (base URL ending in `/api`). If the Pi-hole has a password, put it in `meshbot.config` as `PiholePassword`; the session is reused so the Pi-hole's session limit is not used up.
+- Three overview panels, each a link to its own page: **Claude** (sessions, running now, lifetime cost of the sessions active this week, last active, latest session), **Storage** (total stored, disk free, largest file type, last change) and **Pi-hole** (blocking on/off, queries and blocked in the last 24 hours, active clients, blocklist size and age; opens the Pi-hole admin page). Each panel loads on its own and refreshes every 30 seconds.
+- Pi-hole data comes from the Pi-hole v6 API, read by the web server. Set its URL in `PIHOLE_API_URL` in `common/constants.py` (base URL ending in `/api`); the Pi-hole admin page link is made from it, so no other Pi-hole address is written anywhere. New `PiholeEnabled` entry in `meshbot.config`: `yes` (or `true`, `on`, `1`) when there is a Pi-hole on the network shows the Pi-Hole Admin menu item and the dashboard panel; `no` or missing hides both. If the Pi-hole has a password, put it in `meshbot.config` as `PiholePassword`; the session is reused so the Pi-hole's session limit is not used up.
 - Administration menu: Pi-hole Admin gets its own icon and reuses one browser tab.
 
 ### v0.13.12 — 2026-12-06
