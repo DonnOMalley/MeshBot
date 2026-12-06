@@ -15,6 +15,41 @@
     <main class="cl-main">
       <!-- Admin only: the server sends signed-out visitors to /admin/login -->
       <div id="cl-app">
+      <!-- Ask Claude: runs `claude -p` on this computer and streams the reply (claude_run.js) -->
+      <section class="panel cl-ask" id="cl-ask" aria-label="Ask Claude">
+        <div class="panel-header">
+          <span class="panel-header-text">&#10024; Ask Claude</span>
+          <span class="cl-count" id="cl-ask-state"></span>
+        </div>
+        <form class="cl-ask-form" id="cl-ask-form" autocomplete="off">
+          <div class="cl-ask-target" id="cl-ask-target" hidden>
+            <span id="cl-ask-target-text"></span>
+            <button type="button" class="cl-chip-btn" id="cl-ask-new" title="Start a new session instead">New session</button>
+          </div>
+          <textarea id="cl-prompt" rows="4" maxlength="50000" placeholder="What should Claude do? (Ctrl+Enter to send)" aria-label="Request for Claude"></textarea>
+          <div class="cl-ask-options">
+            <label class="cl-ask-folder" id="cl-ask-folder-label">Folder
+              <input type="text" id="cl-folder" list="cl-folders" spellcheck="false" aria-label="Folder Claude works in" />
+              <datalist id="cl-folders"></datalist>
+            </label>
+            <label>Permissions
+              <select id="cl-mode" aria-label="Permission mode"></select>
+            </label>
+            <div class="cl-ask-buttons">
+              <button type="submit" class="cl-run-btn" id="cl-send">Send</button>
+              <button type="button" class="cl-stop-btn" id="cl-stop" hidden>Stop</button>
+            </div>
+          </div>
+          <p class="cl-mode-info cl-muted" id="cl-mode-info"></p>
+          <p class="cl-error" id="cl-ask-error" hidden></p>
+        </form>
+        <div class="cl-runs" id="cl-runs" hidden></div>
+        <div class="cl-run-output" id="cl-run-output" hidden>
+          <div class="cl-run-head" id="cl-run-head"></div>
+          <label class="cl-tools-toggle"><input type="checkbox" id="cl-run-show-tools" checked /> Show tool calls</label>
+          <div class="cl-messages cl-run-messages" id="cl-run-messages"></div>
+        </div>
+      </section>
       <!-- Totals across every stored session (filled by claude.js) -->
       <section class="panel cl-summary" id="cl-summary" aria-label="All sessions summary">
         <div class="panel-header"><span class="panel-header-text">&#128202; All sessions</span><span class="cl-count" id="cl-summary-range"></span></div>
@@ -43,6 +78,7 @@
           <div class="panel-header">
             <button type="button" class="cl-back" id="cl-back" aria-label="Back to the list">&larr;</button>
             <span class="panel-header-text" id="cl-detail-title">Conversation</span>
+            <button type="button" class="cl-chip-btn" id="cl-continue" hidden title="Send a new request in this session">Continue this session</button>
           </div>
           <div class="cl-detail-meta" id="cl-detail-meta"></div>
           <label class="cl-tools-toggle"><input type="checkbox" id="cl-show-tools" checked /> Show tool calls</label>
@@ -55,5 +91,6 @@
     </main>
 
     <script src="/static/claude.js"></script>
+    <script src="/static/claude_run.js"></script>
   </body>
 </html>

@@ -64,6 +64,14 @@ EventsPasscode   =
 AdminUsername    =
 AdminPassword    =
 
+; Ask Claude (Claude page): admins can run Claude Code requests on this computer.
+; ClaudePath: where the `claude` command is, if it is not on the bot's PATH
+; (~/.local/bin/claude is found on its own). Leave blank to search.
+; ClaudeAllowBypassPermissions: yes offers "Allow everything" (any shell command
+; without asking). Off by default. Only turn it on if the web portal is private.
+ClaudePath       =
+ClaudeAllowBypassPermissions = no
+
 ; Print extra diagnostic output to the console.
 Verbose          = false
 

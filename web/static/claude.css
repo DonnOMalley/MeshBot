@@ -357,6 +357,315 @@ body.claude-page main.cl-main {
   display: none;
 }
 
+/* ── Ask Claude (claude_run.js) ── */
+.cl-ask {
+  margin-bottom: 16px;
+}
+
+.cl-ask-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.cl-ask-form textarea,
+.cl-ask-options input,
+.cl-ask-options select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.cl-ask-form textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 80px;
+  box-sizing: border-box;
+}
+
+.cl-ask-form textarea:focus,
+.cl-ask-options input:focus,
+.cl-ask-options select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.cl-ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.cl-ask-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.cl-ask-folder {
+  flex: 1;
+  min-width: 220px;
+}
+
+.cl-ask-folder input {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.cl-ask-buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cl-run-btn,
+.cl-stop-btn,
+.cl-chip-btn {
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cl-run-btn {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+  padding: 8px 18px;
+}
+
+.cl-run-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.cl-stop-btn {
+  background: none;
+  border: 1px solid var(--error);
+  color: var(--error);
+  padding: 8px 14px;
+}
+
+.cl-chip-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--accent);
+  font-size: 12px;
+  padding: 2px 8px;
+  margin-left: auto;
+}
+
+.cl-chip-btn:hover {
+  border-color: var(--accent);
+}
+
+.cl-ask-target {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--accent-dim);
+  border-radius: 4px;
+  padding: 6px 10px;
+}
+
+.cl-mode-info {
+  margin: 0;
+  font-size: 12px;
+}
+
+.cl-mode-danger {
+  color: var(--error);
+}
+
+#cl-ask-error {
+  margin: 0;
+  font-size: 13px;
+}
+
+.cl-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 0 14px 10px;
+  font-size: 12px;
+}
+
+.cl-runs-label {
+  color: var(--muted);
+}
+
+.cl-run-chip {
+  display: flex;
+  gap: 6px;
+  max-width: 260px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.cl-run-chip.selected {
+  border-color: var(--accent);
+}
+
+.cl-run-chip-status {
+  flex: none;
+  color: var(--muted);
+}
+
+.cl-run-running .cl-run-chip-status,
+.cl-run-status-running {
+  color: var(--accent);
+}
+
+.cl-run-failed .cl-run-chip-status,
+.cl-run-timed_out .cl-run-chip-status,
+.cl-run-status-failed,
+.cl-run-status-timed_out {
+  color: var(--error);
+}
+
+.cl-run-done .cl-run-chip-status {
+  color: var(--success);
+}
+
+.cl-run-status-stopped {
+  color: var(--muted);
+}
+
+.cl-run-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-run-output {
+  border-top: 1px solid var(--border);
+}
+
+.cl-run-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 14px 0;
+  font-size: 12px;
+}
+
+.cl-run-head-text {
+  font-family: var(--mono);
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-run-messages {
+  max-height: 70vh;
+}
+
+.cl-run-init {
+  margin: 0;
+  font-size: 12px;
+}
+
+.cl-msg-tool.cl-run-tool {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cl-run-tool-line {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cl-run-detail summary {
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cl-run-detail pre {
+  margin: 4px 0 2px;
+  padding: 6px 8px;
+  max-height: 300px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cl-run-detail-error summary {
+  color: var(--error);
+}
+
+.cl-run-error {
+  white-space: pre-wrap;
+  font-family: var(--mono);
+  font-size: 12px;
+  margin: 0;
+}
+
+.cl-run-result {
+  border: 1px solid var(--success);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.cl-run-result-error {
+  border-color: var(--error);
+}
+
+.cl-run-result-title {
+  font-weight: 600;
+}
+
+.cl-run-result-stats {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 2px 0 4px;
+}
+
+.cl-run-denied-title {
+  color: var(--error);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.cl-run-denied {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.cl-run-denied li .cl-tool-text {
+  margin-left: 8px;
+}
+
 /* Phones: one column; picking a session swaps the list for the conversation. */
 @media (max-width: 760px) {
   .cl-layout {
@@ -387,5 +696,15 @@ body.claude-page main.cl-main {
   }
   .cl-back {
     display: inline;
+  }
+  body.claude-page.cl-reading .cl-ask {
+    display: none;
+  }
+  .cl-ask-buttons {
+    width: 100%;
+  }
+  .cl-run-btn,
+  .cl-stop-btn {
+    flex: 1;
   }
 }

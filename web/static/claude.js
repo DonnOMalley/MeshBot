@@ -210,6 +210,10 @@ function _clRenderDetail(detail) {
     _clMeta("Session ID", s.id)
   );
   if (s.cost_usd != null) meta.append(_clMeta("Recorded cost", `$${s.cost_usd.toFixed(2)}`));
+  // "Continue this session" sends the next request into this session (claude_run.js).
+  const cont = document.getElementById("cl-continue");
+  cont.hidden = !s.cwd || typeof clAskContinue !== "function";
+  cont.onclick = () => clAskContinue(s.id, s.title || s.first_prompt || "Untitled session", s.cwd);
 
   const box = document.getElementById("cl-messages");
   const wasAtBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;

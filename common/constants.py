@@ -449,6 +449,7 @@ _WEB_SERVER_STOP_TIMEOUT_SECONDS: float = 5.0
 _RELOAD_STATE_SECRET_KEY: str = "secret_key"
 _RELOAD_STATE_WEB_USERS: str = "web_users"
 _RELOAD_STATE_MFA_SESSIONS: str = "mfa_sessions"
+_RELOAD_STATE_CLAUDE_RUNNER: str = "claude_runner"
 # Written only by a bot that handles SIGUSR1; reload_web.sh refuses to signal without it.
 _WEB_RELOAD_PID_FILE: str = "data/meshbot.pid"
 _MSG_WEB_RELOAD_REQUESTED: str = "[WEB] Reload requested - reloading dashboard code..."
@@ -690,6 +691,57 @@ _STORAGE_LABELS: dict[str, str] = {
 _CLAUDE_MAX_MESSAGES: int = 1500
 _CLAUDE_TEXT_MAX_LEN: int = 20000
 _CLAUDE_TOOL_INPUT_MAX_LEN: int = 400
+# Claude requests (/claude): an admin types a prompt and the web server runs
+# `claude -p` with it, streaming every event of the response back to the page.
+_CLAUDE_EXECUTABLE_NAME: str = "claude"
+# The service's PATH often lacks ~/.local/bin, where the native installer puts claude.
+_CLAUDE_EXECUTABLE_FALLBACKS: tuple[str, ...] = ("~/.local/bin/claude", "~/.claude/local/claude")
+_CLAUDE_PATH_CONFIG_KEY: str = "ClaudePath"
+_CLAUDE_ALLOW_BYPASS_CONFIG_KEY: str = "ClaudeAllowBypassPermissions"
+_CONFIG_TRUE_VALUES: tuple[str, ...] = ("1", "yes", "true", "on")
+_CLAUDE_RUN_BASE_ARGS: tuple[str, ...] = ("-p", "--output-format", "stream-json", "--verbose")
+_CLAUDE_RUN_MODE_ARG: str = "--permission-mode"
+_CLAUDE_RUN_RESUME_ARG: str = "--resume"
+# Variables a parent Claude Code session sets; a child run must not inherit them.
+_CLAUDE_RUN_ENV_DROP: tuple[str, ...] = ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT")
+# Permission modes offered on the page: (value, label, description). Headless runs
+# cannot ask, so anything a mode would ask about is denied instead.
+_CLAUDE_MODE_DONT_ASK: str = "dontAsk"
+_CLAUDE_MODE_BYPASS: str = "bypassPermissions"
+_CLAUDE_RUN_MODES: tuple[tuple[str, str, str], ...] = (
+    (_CLAUDE_MODE_DONT_ASK, "Read only", "Claude can read and search files. Edits and shell commands are denied."),
+    ("plan", "Plan", "Claude investigates and proposes a plan without changing anything."),
+    ("acceptEdits", "Allow file edits", "Claude can edit files in the folder. Shell commands are still denied."),
+    (_CLAUDE_MODE_BYPASS, "Allow everything", "Claude can edit files and run any shell command without asking."),
+)
+_CLAUDE_RUN_MAX_ACTIVE: int = 2
+_CLAUDE_RUN_KEEP_FINISHED: int = 20
+_CLAUDE_RUN_TIMEOUT_SECONDS: float = 3600.0
+_CLAUDE_RUN_STOP_GRACE_SECONDS: float = 5.0
+_CLAUDE_RUN_PROMPT_MAX_LEN: int = 50000
+_CLAUDE_RUN_MAX_EVENTS: int = 5000
+_CLAUDE_RUN_TOOL_RESULT_MAX_LEN: int = 4000
+_CLAUDE_RUN_STDERR_MAX_LINES: int = 40
+_CLAUDE_RUN_ID_BYTES: int = 8
+_CLAUDE_RUN_FOLDERS_MAX: int = 15
+_CLAUDE_RUN_STATUS_RUNNING: str = "running"
+_CLAUDE_RUN_STATUS_DONE: str = "done"
+_CLAUDE_RUN_STATUS_FAILED: str = "failed"
+_CLAUDE_RUN_STATUS_STOPPED: str = "stopped"
+_CLAUDE_RUN_STATUS_TIMED_OUT: str = "timed_out"
+_CLAUDE_RUN_STARTED_LOG: str = "[CLAUDE] Admin request {run_id} started in {cwd} ({mode}{resume})"
+_CLAUDE_RUN_FINISHED_LOG: str = "[CLAUDE] Admin request {run_id} finished: {status}"
+_CLAUDE_RUN_ERR_NO_EXECUTABLE: str = "Claude Code was not found on this computer. Install it, or set ClaudePath in meshbot.config."
+_CLAUDE_RUN_ERR_EMPTY: str = "Type a request for Claude."
+_CLAUDE_RUN_ERR_TOO_LONG: str = "That request is too long (50,000 characters at most)."
+_CLAUDE_RUN_ERR_FOLDER: str = "That folder does not exist on this computer."
+_CLAUDE_RUN_ERR_MODE: str = "That permission mode is not available."
+_CLAUDE_RUN_ERR_SESSION: str = "That Claude session was not found, so it cannot be continued."
+_CLAUDE_RUN_ERR_BUSY: str = "{count} Claude requests are already running. Wait for one to finish or stop it."
+_CLAUDE_RUN_ERR_START: str = "Claude Code could not be started: {error}"
+_CLAUDE_RUN_ERR_NOT_FOUND: str = "That Claude request is no longer kept on the server."
+_CLAUDE_RUN_ERR_JSON: str = "Send the request as JSON."
+_CLAUDE_RUN_ERR_EXIT: str = "Claude Code exited with code {code}."
 _EVENTS_SUBMIT_MAX_PER_WINDOW: int = 5
 _EVENTS_SUBMIT_WINDOW_SECONDS: float = 3600.0
 _EVENTS_SUBMIT_LIMITED: str = "Too many event submissions from this connection. Try again in {minutes} minute(s)."

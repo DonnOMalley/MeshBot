@@ -216,7 +216,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Joy       | `/joy`      | A "Happening now" banner for each event in progress (its picture shown large, with Share photos / Details buttons); all the affirmations, a fresh set of quotes and jokes (↻ for more), and past events with their shared photo albums (the album link and photo thumbnails open the event straight into its photo viewer), plus a link to upcoming events. |
 | History   | `/history`  | Today in History calendar: opens on today's date; pick another day to see its historical events.                                           |
 | Events    | `/events`   | Community events calendar (calendar or agenda view); opens on today's events. Organizers add/edit events, visitors submit events for review, and anyone can upload photos while an event is happening. |
-| Claude    | `/claude`   | Read-only list of the Claude Code sessions on this computer and their conversations. Admin only. |
+| Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
 | Bot Test  | `/dm`       | Interactive direct-message session with the bot; includes quick-command buttons and a live chat window.                                    |
@@ -304,7 +304,11 @@ The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude
 - **All sessions summary** (top of the page): recorded cost, tokens in (new input plus cache writes), cache reads, tokens out, and the date range from the first session's start to the last activity. Totals cover every stored session, not just the filtered list, and include the tokens used by each session's subagents. Hover a token total for the exact count.
 - **List:** every session, most recent first, with its title, folder, last activity, number of turns, tokens used and subagents. Sessions that are open right now are marked **● open** or **● working**. Filter by title, folder or first prompt, and by date with **From**/**To** (filled in automatically with the first and last day in the history; a session shows when any of its activity falls in the range; **All dates** goes back to the full range). The list refreshes every 30 seconds.
 - **Conversation:** click a session to read your prompts, Claude's replies and a one-line summary of each tool call (hide them with **Show tool calls**). Tool *results* (command output, file contents) and Claude's thinking are never sent to the browser, since that is where secrets are most likely to appear. Very long sessions show their newest 1,500 entries.
-- **Read-only:** the page cannot start, stop or message a session.
+- **Ask Claude** (top of the page): type a request, pick the **Folder** Claude works in (recent session folders are suggested) and the **Permissions**, then **Send** (or Ctrl+Enter). The server runs `claude -p` as the bot's user and streams everything back: replies, tool calls with their input, tool results (collapsed), and a final summary with cost, time, turns, tokens and denied tools. **Stop** ends the request and the commands it started. Recent requests are listed as chips, and reloading the page reattaches to one still running.
+  - **Read only** (default) lets Claude read and search, and denies edits and shell commands. **Plan** only investigates and proposes. **Allow file edits** lets it edit files but not run commands. **Allow everything** (any command, no questions) appears only with `ClaudeAllowBypassPermissions = yes` in `meshbot.config`.
+  - **Continue this session** (on a conversation) sends the next request into that session, in its folder. After a request finishes, the next one continues it until you click **New session**.
+  - Two requests can run at once, each for up to an hour. Requests are logged to the console. If `claude` is not found, set `ClaudePath` in `meshbot.config`.
+  - Unlike stored conversations, the live output includes tool results, so treat the page like a terminal on this computer.
 - Claude Code deletes old sessions after `cleanupPeriodDays` in `~/.claude/settings.json` (30 days by default), so they also disappear from this page.
 - The session file format is internal to Claude Code and may change between versions; records the page does not recognise are skipped.
 - Like the Events passcode, the admin password and the session text travel unencrypted over plain HTTP. Use HTTPS (e.g. a reverse proxy) before signing in over the internet.
@@ -408,6 +412,7 @@ tests/
     test_events.py              Event store + Events API tests
     test_event_commands.py      Mesh !event / !events / !eventinfo commands
     test_claude.py              Claude sessions reader + /claude page tests
+    test_claude_runner.py       Ask Claude: stream parser, runs, /api/claude/runs
     test_storage.py             Storage scanner + /storage page tests
     test_linkify_js.py          Clickable chat links (linkify in app.js, needs Node)
                                 (run: .venv/bin/python -m unittest discover -s tests -t .)
@@ -417,11 +422,16 @@ web/
     web_server.py               Flask web server
     event_store.py              Event storage (encrypted event JSON, plain images + EXIF)
     claude_sessions.py          Read-only reader for Claude Code sessions (~/.claude)
+    claude_stream_parser.py     Turns `claude -p` stream-json into page events
+    claude_run.py               One Ask Claude request (process + its events)
+    claude_run_error.py         Error for a request that cannot start
+    claude_runner.py            Starts, limits, keeps and stops Ask Claude requests
     storage_scanner.py          Read-only sizes of data/ and log/ for the Storage page
     static/
         app.js                  Shared JS module (nodes, channels, history)
         chat.js                 Page init for /chat
         claude.js               Claude page (/claude): sign-in, session list, conversation
+        claude_run.js           Claude page: Ask Claude form and streamed reply
         claude.css              Claude page styles
         console.js              Page init for /console (terminal polling)
         events.js               Events page (calendar, agenda, form, photo uploads)
@@ -455,6 +465,16 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.12 — 2026-12-06
+
+- Claude page: new **Ask Claude** panel. A signed-in admin types a request, picks a folder and a permission mode, and the web server runs Claude Code (`claude -p --output-format stream-json`) on this computer. The whole response streams into the page as it happens: Claude's replies, each tool call with its input, each tool result (collapsed, up to 4,000 characters), and a closing summary with cost, time, turns, tokens and any tools the permission mode denied. **Stop** ends the request and every command it started.
+- Permission modes: **Read only** (`dontAsk`, the default: edits and shell commands are denied), **Plan**, and **Allow file edits** (`acceptEdits`). **Allow everything** (`bypassPermissions`) is only offered when `ClaudeAllowBypassPermissions = yes` is in `meshbot.config`. Headless runs cannot ask for permission, so anything a mode would ask about is denied and listed in the summary.
+- **Continue this session** on any conversation sends the next request into that session (in its own folder). After a request finishes, the next one continues it until you pick **New session**.
+- Limits: two requests at a time, one hour each, and the newest 20 finished requests stay on the page (Claude Code also saves them, so they appear in the session list). Running requests survive a web hot reload. Each request is logged to the console with its folder and mode. The prompt is sent on stdin, never on the command line.
+- New optional `ClaudePath` config entry for when `claude` is not on the service's `PATH` (`~/.local/bin/claude` is found on its own).
+- Starting and stopping requests accept only JSON, so a form on another site cannot submit one for a signed-in admin.
+- Tests: the stream parser, request validation, a full streamed run, `--resume`, failures, Stop, the time limit, the two-request limit, the admin-only and JSON-only API, the bypass setting, and the runner surviving a reload (using a stand-in `claude` script).
 
 ### v0.13.11 — 2026-11-30
 
