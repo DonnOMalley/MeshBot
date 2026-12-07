@@ -446,15 +446,18 @@ class WebServer:
         ) if passphrase else None
         self._favorites = self._load_favorites()
         media_mount, images_dir = self._events_media_location(data_dir)
+        extra_dirs: tuple[str, ...] = tuple(
+            os.path.join(media_mount, _EVENTS_MEDIA_ROOT_SUBDIR, subdir)
+            for subdir in _EVENTS_MEDIA_SUBDIRS
+            if media_mount is not None and subdir != _EVENTS_MEDIA_EVENTS_SUBDIR
+        )
         self._event_store = EventStore(
             os.path.join(data_dir, _EVENTS_SUBDIR),
             self._fernet_key,
             images_dir=images_dir,
             media_mount=media_mount,
+            extra_dirs=extra_dirs,
         )
-        if media_mount is not None and os.path.ismount(media_mount):
-            for subdir in _EVENTS_MEDIA_SUBDIRS:
-                os.makedirs(os.path.join(media_mount, _EVENTS_MEDIA_ROOT_SUBDIR, subdir), exist_ok=True)
         self._config_file = config_file
         self._auth_failures = {}
         self._admin_auth_failures = {}
@@ -1085,9 +1088,9 @@ class WebServer:
             errors["image"] = image_error or thumb_error
         if image is not None and thumb is None:
             thumb = image
-        if image is not None and not self._event_store.media_available():
-            return jsonify({"error": _EVENTS_MEDIA_OFFLINE}), 503
         remove_image: bool = request.form.get("remove_image", "") in ("1", "true", "on")
+        if (image is not None or remove_image) and not self._event_store.media_available():
+            return jsonify({"error": _EVENTS_MEDIA_OFFLINE}), 503
         response = None
         if errors:
             response = (jsonify({"error": "Please fix the highlighted fields.", "fields": errors}), 400)
@@ -1972,6 +1975,8 @@ class WebServer:
                 return jsonify({"error": str(exc)}), 503
             if event is None or not any(p.get("id") == photo_id for p in event.get("photos", [])):
                 return jsonify({"error": "Photo not found."}), 404
+            if not self._event_store.media_available():
+                return jsonify({"error": _EVENTS_MEDIA_OFFLINE}), 503
             response: Response = jsonify({"exif": self._event_store.read_photo_exif(event_id, photo_id)})
             response.headers["Cache-Control"] = "private, max-age=300"
             return response
@@ -1987,6 +1992,8 @@ class WebServer:
                 event: dict | None = self._visible_event(event_id)
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
+            if not self._event_store.media_available():
+                return jsonify({"error": _EVENTS_MEDIA_OFFLINE}), 503
             photos: list[dict] = (event or {}).get("photos", [])
             number: int = next((i + 1 for i, p in enumerate(photos) if p.get("id") == photo_id), 0)
             data: bytes | None = self._event_store.read_image(event_id, photo_id) if number else None
@@ -2014,6 +2021,8 @@ class WebServer:
                 return jsonify({"error": str(exc)}), 503
             if event is None:
                 abort(404)
+            if not self._event_store.media_available():
+                return jsonify({"error": _EVENTS_MEDIA_OFFLINE}), 503
             # Built on disk past 32 MB: an event can hold many photos of up to 15 MB each.
             # Photos are already compressed, so they are stored without recompressing.
             spool = tempfile.SpooledTemporaryFile(max_size=32 * 1024 * 1024)

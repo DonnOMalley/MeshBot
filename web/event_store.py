@@ -1,4 +1,5 @@
 from __future__ import annotations
+import filecmp
 import json
 import os
 import re
@@ -359,12 +360,13 @@ class EventStore:
     _images_dir: str
     _legacy_images_dir: str
     _media_mount: str | None
+    _extra_dirs: tuple[str, ...]
     _fernet: Fernet | None
     _lock: threading.RLock
     # endregion Protected Variables
 
     # region Constructor
-    def __init__(self, events_dir: str, key: bytes | None = None, images_dir: str | None = None, media_mount: str | None = None) -> None:
+    def __init__(self, events_dir: str, key: bytes | None = None, images_dir: str | None = None, media_mount: str | None = None, extra_dirs: tuple[str, ...] = ()) -> None:
         """Initialises the store.
 
         Args:
@@ -380,11 +382,14 @@ class EventStore:
                          the images folder is always available. Image folders
                          left in the old ``images/`` under *events_dir* are
                          moved into *images_dir* once the mount is available.
+            extra_dirs: Further folders to create whenever the mount is available
+                        (the drive's general ``photos`` and ``videos`` folders).
         """
         self._events_dir = events_dir
         self._legacy_images_dir = os.path.join(events_dir, _EVENTS_IMAGES_SUBDIR)
         self._images_dir = images_dir or self._legacy_images_dir
         self._media_mount = media_mount
+        self._extra_dirs = extra_dirs
         self._fernet = Fernet(key) if key else None
         self._lock = threading.RLock()
         self.media_available()
@@ -401,6 +406,8 @@ class EventStore:
         if available:
             with self._lock:
                 os.makedirs(self._images_dir, exist_ok=True)
+                for extra in self._extra_dirs:
+                    os.makedirs(extra, exist_ok=True)
                 self._migrate_legacy_images()
         return available
 
@@ -800,9 +807,16 @@ class EventStore:
         return EventStore.with_status(result) if result is not None else None
 
     def delete(self, event_id: str) -> bool:
-        """Removes an event and all of its images. Returns False if it did not exist."""
+        """Removes an event and all of its images. Returns False if it did not exist.
+
+        Raises:
+            EventStoreError: The external drive holding the images is not connected,
+                so the pictures could not be removed with the event.
+        """
         found: bool = False
         with self._lock:
+            if not self.media_available():
+                raise EventStoreError(_EVENTS_MEDIA_OFFLINE)
             events: list[dict] = self._load_all()
             remaining: list[dict] = [e for e in events if e.get("id") != event_id]
             found = len(remaining) != len(events)
@@ -911,31 +925,32 @@ class EventStore:
     def _migrate_legacy_images(self) -> None:
         """Moves image folders from the old ``images/`` under the events folder onto the images folder.
 
-        Each file is copied, checked by size, and only then removed from the old
-        place, so a failure part way never loses a picture. Files already present
-        at the destination are left alone, and anything that cannot be moved
-        stays where it is to be retried next time.
+        Each file is copied, compared byte for byte with the original, and only
+        then removed from the old place, so a failure part way never loses a
+        picture. A different file already at the destination is never replaced
+        or trusted: the original stays where it is. Anything that cannot be
+        moved is retried next time.
         """
         legacy: str = self._legacy_images_dir
-        if os.path.abspath(legacy) == os.path.abspath(self._images_dir) or not os.path.isdir(legacy):
-            return
-        for folder in os.listdir(legacy):
-            source_dir: str = os.path.join(legacy, folder)
-            dest_dir: str = os.path.join(self._images_dir, folder)
-            if not os.path.isdir(source_dir):
-                continue
-            try:
-                os.makedirs(dest_dir, exist_ok=True)
-                for filename in os.listdir(source_dir):
-                    source: str = os.path.join(source_dir, filename)
-                    dest: str = os.path.join(dest_dir, filename)
-                    if not os.path.exists(dest):
-                        shutil.copyfile(source, dest)
-                    if os.path.getsize(dest) == os.path.getsize(source):
-                        os.remove(source)
-                os.rmdir(source_dir)
-            except OSError:
-                continue
+        same_place: bool = os.path.abspath(legacy) == os.path.abspath(self._images_dir)
+        if not same_place and os.path.isdir(legacy):
+            for folder in os.listdir(legacy):
+                source_dir: str = os.path.join(legacy, folder)
+                dest_dir: str = os.path.join(self._images_dir, folder)
+                if not os.path.isdir(source_dir):
+                    continue
+                try:
+                    os.makedirs(dest_dir, exist_ok=True)
+                    for filename in os.listdir(source_dir):
+                        source: str = os.path.join(source_dir, filename)
+                        dest: str = os.path.join(dest_dir, filename)
+                        if not os.path.exists(dest):
+                            shutil.copyfile(source, dest)
+                        if filecmp.cmp(source, dest, shallow=False):
+                            os.remove(source)
+                    os.rmdir(source_dir)
+                except OSError:
+                    continue
 
     def _event_image_dir(self, event_id: str) -> str:
         return os.path.join(self._images_dir, event_id)
@@ -1027,9 +1042,12 @@ class EventStore:
         once they end, instead of being kept in the history file.
         """
         moment: datetime = now or datetime.now(timezone.utc)
-        for expired in [e for e in events if EventStore._is_expired_submission(e, moment)]:
+        # Never-approved submissions are only dropped while their pictures can be removed too.
+        can_purge: bool = self.media_available()
+        expired_events: list[dict] = [e for e in events if can_purge and EventStore._is_expired_submission(e, moment)]
+        for expired in expired_events:
             shutil.rmtree(self._event_image_dir(str(expired.get("id", ""))), ignore_errors=True)
-        kept: list[dict] = [e for e in events if not EventStore._is_expired_submission(e, moment)]
+        kept: list[dict] = [e for e in events if e not in expired_events]
         ordered: list[dict] = sorted(kept, key=lambda e: e.get("start", ""))
         current: list[dict] = [e for e in ordered if EventStore.status_of(e, moment) != _EVENTS_STATUS_PAST]
         history: list[dict] = [e for e in ordered if EventStore.status_of(e, moment) == _EVENTS_STATUS_PAST]
