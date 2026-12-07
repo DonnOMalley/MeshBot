@@ -470,6 +470,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.17 — 2026-12-06
+
+- **Storage** page: the top is now two panels. **Drives** keeps the size, free space and usage bar of every disk together (the system disk and the two external drives), and **Storage overview** keeps what MeshBot itself stores (total stored, largest folder, data and log sizes, last change, and the file-type bar).
+
 ### v0.13.16 — 2026-12-06
 
 - The **Claude** panel on the admin dashboard and a new **Plan usage** panel on the Claude page now show how much of your plan is used: the **session** (5 hour) and **weekly** percentages, each with the date and time it resets (in your browser's time zone) and a bar that turns amber at 75% and red at 90%.
