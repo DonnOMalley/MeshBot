@@ -21,7 +21,23 @@ let _clRunPoll = null;
 let _clRunTools = {}; // tool_use id → its row, so results attach under their call
 let _clResume = null; // { id, title, cwd } when the next request continues a session
 
+// Shows or hides the Ask Claude panel body (it starts hidden).
+function _clAskSetOpen(open) {
+  document.getElementById("cl-ask-body").classList.toggle("collapsed", !open);
+  const header = document.getElementById("cl-ask-header");
+  header.classList.toggle("collapsed", !open);
+  header.setAttribute("aria-expanded", String(open));
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  const askHeader = document.getElementById("cl-ask-header");
+  askHeader.addEventListener("click", () => _clAskSetOpen(askHeader.classList.contains("collapsed")));
+  askHeader.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      _clAskSetOpen(askHeader.classList.contains("collapsed"));
+    }
+  });
   document.getElementById("cl-ask-form").addEventListener("submit", (e) => {
     e.preventDefault();
     _clRunSend();
@@ -44,6 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // Called by claude.js's "Continue this session" button.
 function clAskContinue(id, title, cwd) {
   _clRunSetResume({ id, title, cwd });
+  _clAskSetOpen(true);
   document.body.classList.remove("cl-reading");
   document.getElementById("cl-ask").scrollIntoView({ behavior: "smooth", block: "start" });
   document.getElementById("cl-prompt").focus();
@@ -79,15 +96,6 @@ async function _clRunLoadOptions() {
       })
     );
     _clRunShowModeInfo();
-    document.getElementById("cl-folders").replaceChildren(
-      ...opts.folders.map((f) => {
-        const o = document.createElement("option");
-        o.value = f;
-        return o;
-      })
-    );
-    const folder = document.getElementById("cl-folder");
-    if (!folder.value) folder.value = opts.default_folder;
     if (!opts.available) {
       _clRunError("Claude Code was not found on this computer. Install it, or set ClaudePath in meshbot.config.");
       document.getElementById("cl-send").disabled = true;
@@ -110,8 +118,6 @@ function _clRunSetResume(target) {
   _clResume = target;
   const box = document.getElementById("cl-ask-target");
   box.hidden = !target;
-  // A continued session runs in its own folder, so the folder box is not used.
-  document.getElementById("cl-ask-folder-label").hidden = !!target;
   if (target) document.getElementById("cl-ask-target-text").textContent = `Continuing: ${target.title} (${_clShortPath(target.cwd)})`;
 }
 
@@ -133,7 +139,6 @@ async function _clRunSend() {
   try {
     const run = await _clRunApi("/api/claude/runs", "POST", {
       prompt,
-      cwd: document.getElementById("cl-folder").value,
       mode: document.getElementById("cl-mode").value,
       resume_id: _clResume ? _clResume.id : null,
     });

@@ -17,10 +17,11 @@
       <div id="cl-app">
       <!-- Ask Claude: runs `claude -p` on this computer and streams the reply (claude_run.js) -->
       <section class="panel cl-ask" id="cl-ask" aria-label="Ask Claude">
-        <div class="panel-header">
+        <div class="panel-header collapsible collapsed" id="cl-ask-header" role="button" tabindex="0" aria-expanded="false" aria-controls="cl-ask-body" title="Show or hide Ask Claude">
           <span class="panel-header-text">&#10024; Ask Claude</span>
           <span class="cl-count" id="cl-ask-state"></span>
         </div>
+        <div class="panel-body collapsed" id="cl-ask-body">
         <form class="cl-ask-form" id="cl-ask-form" autocomplete="off">
           <div class="cl-ask-target" id="cl-ask-target" hidden>
             <span id="cl-ask-target-text"></span>
@@ -28,10 +29,6 @@
           </div>
           <textarea id="cl-prompt" rows="4" maxlength="50000" placeholder="What should Claude do? (Ctrl+Enter to send)" aria-label="Request for Claude"></textarea>
           <div class="cl-ask-options">
-            <label class="cl-ask-folder" id="cl-ask-folder-label">Folder
-              <input type="text" id="cl-folder" list="cl-folders" spellcheck="false" aria-label="Folder Claude works in" />
-              <datalist id="cl-folders"></datalist>
-            </label>
             <label>Permissions
               <select id="cl-mode" aria-label="Permission mode"></select>
             </label>
@@ -48,6 +45,7 @@
           <div class="cl-run-head" id="cl-run-head"></div>
           <label class="cl-tools-toggle"><input type="checkbox" id="cl-run-show-tools" checked /> Show tool calls</label>
           <div class="cl-messages cl-run-messages" id="cl-run-messages"></div>
+        </div>
         </div>
       </section>
       <!-- Totals across every stored session (filled by claude.js) -->
