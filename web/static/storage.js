@@ -72,13 +72,29 @@ function _stSetView(view) {
   _stRenderList();
 }
 
-// ── Overview ──
+// ── Drives: the size and free space of every disk, kept together ──
+function _stRenderDrives() {
+  const s = _stSummary;
+  const tiles = [];
+  if (s.disk) {
+    const tile = _stTile("System disk", _stSize(s.disk.free) + " free", `of ${_stSize(s.disk.total)} · ${_stPct(s.disk.used, s.disk.total)} in use · MeshBot uses ${_stPct(s.total.size, s.disk.total)}`, "The disk MeshBot's data and log folders are on");
+    tile.append(_stMeter(s.disk.used, s.disk.total));
+    tiles.push(tile);
+  }
+  tiles.push(..._stDriveTiles(s.drives));
+  const drives = s.drives || [];
+  document.getElementById("st-drives-count").textContent = drives.length ? `${drives.filter((d) => d.connected).length} of ${drives.length} external connected` : "";
+  document.getElementById("st-drives-grid").replaceChildren(...(tiles.length ? tiles : [_stEl("p", "cl-muted", "No drive information available.")]));
+}
+
+// ── Overview: what MeshBot itself stores ──
 function _stRenderSummary() {
   const s = _stSummary;
   const grid = document.getElementById("st-summary-grid");
   document.getElementById("st-scanned").textContent = s.scanned_at ? `scanned ${_stTime(s.scanned_at)}` : "";
+  _stRenderDrives();
   if (!s.tree.length) {
-    grid.replaceChildren(_stEl("p", "cl-muted", "No data or log folders found."), ..._stDriveTiles(s.drives));
+    grid.replaceChildren(_stEl("p", "cl-muted", "No data or log folders found."));
     document.getElementById("st-mix").hidden = true;
     return;
   }
@@ -89,16 +105,6 @@ function _stRenderSummary() {
     _stTile("Largest folder", top.label || top.name, `${_stSize(top.size)} · ${_stPct(top.size, total)} of the total`, top.path),
   ];
   s.tree.forEach((r) => tiles.push(_stTile(r.label || r.name, _stSize(r.size), `${r.files.toLocaleString()} files · ${r.path}/`, "")));
-  if (s.disk) {
-    const tile = _stTile("Disk free", _stSize(s.disk.free), `of ${_stSize(s.disk.total)} · MeshBot uses ${_stPct(total, s.disk.total)}`, `${_stPct(s.disk.used, s.disk.total)} of the disk is in use`);
-    const meter = _stEl("div", "st-meter");
-    const used = _stEl("div", "st-meter-used");
-    used.style.width = _stWidth(s.disk.used, s.disk.total);
-    meter.append(used);
-    tile.append(meter);
-    tiles.push(tile);
-  }
-  tiles.push(..._stDriveTiles(s.drives));
   const nf = s.total.newest_file;
   tiles.push(_stTile("Last change", nf ? _stAgo(nf.modified) : "—", nf ? nf.path : "", nf ? _stDate(nf.modified) : ""));
   grid.replaceChildren(...tiles);
@@ -108,16 +114,21 @@ function _stRenderSummary() {
   mix.replaceChildren(_stEl("div", "cl-tile-label", "By file type"), _stStack(s.categories, total, true));
 }
 
+// A usage bar for a disk.
+function _stMeter(used, total) {
+  const meter = _stEl("div", "st-meter");
+  const fill = _stEl("div", "st-meter-used");
+  fill.style.width = _stWidth(used, total);
+  meter.append(fill);
+  return meter;
+}
+
 // One tile per external drive: free space and a usage bar, or "Not connected".
 function _stDriveTiles(drives) {
   return (drives || []).map((d) => {
     if (!d.connected) return _stTile(`Drive ${d.name}`, "Not connected", d.path, "");
     const tile = _stTile(`Drive ${d.name}`, _stSize(d.free) + " free", `of ${_stSize(d.total)} · ${_stPct(d.used, d.total)} in use · ${d.path}`, `${_stPct(d.used, d.total)} in use`);
-    const meter = _stEl("div", "st-meter");
-    const used = _stEl("div", "st-meter-used");
-    used.style.width = _stWidth(d.used, d.total);
-    meter.append(used);
-    tile.append(meter);
+    tile.append(_stMeter(d.used, d.total));
     return tile;
   });
 }
