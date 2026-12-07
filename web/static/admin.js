@@ -47,12 +47,13 @@ function _adShowError(prefix, message) {
 // ── Claude ──
 async function _adLoadClaude() {
   try {
-    const [sessions, runs, options, usage] = await Promise.all([
+    // Usage is a nice-to-have and its request can be slow, so it is fetched on its own:
+    // the other tiles show as soon as they are ready and the usage tiles fill in after.
+    const usagePending = _adFetch("/api/claude/usage").catch(() => ({ available: false, error: "Usage could not be read." }));
+    const [sessions, runs, options] = await Promise.all([
       _adFetch("/api/claude/sessions"),
       _adFetch("/api/claude/runs"),
       _adFetch("/api/claude/run-options"),
-      // Usage is a nice-to-have: if it cannot be read, the other tiles still show.
-      _adFetch("/api/claude/usage").catch(() => ({ available: false, error: "Usage could not be read." })),
     ]);
     const list = sessions.sessions || [];
     const live = list.filter((s) => s.live).length;
@@ -61,7 +62,7 @@ async function _adLoadClaude() {
     const recent = list.filter((s) => s.updated && new Date(s.updated).getTime() >= weekAgo);
     const cost = recent.reduce((sum, s) => sum + (Number(s.cost_usd) || 0), 0);
     const latest = list[0];
-    document.getElementById("ad-claude-tiles").replaceChildren(
+    const render = (usage) => document.getElementById("ad-claude-tiles").replaceChildren(
       _adUsageTile("Session usage", usage, usage.session),
       _adUsageTile("Weekly usage", usage, usage.week),
       _adTile("Sessions", list.length.toLocaleString(), `${recent.length.toLocaleString()} active this week`),
@@ -70,10 +71,12 @@ async function _adLoadClaude() {
       _adTile("Active-session cost", "$" + cost.toFixed(2), `lifetime cost of the ${recent.length} session(s) active this week`),
       _adTile("Last active", latest ? _adAgo(latest.updated) : "—", latest ? _adDate(latest.updated) : "no sessions yet"),
     );
+    render({ available: false, error: "Loading…" });
     document.getElementById("ad-claude-note").textContent = options.available ? "" : "claude not found";
     document.getElementById("ad-claude-foot").textContent = latest
       ? "Latest: " + (latest.title || latest.first_prompt || latest.id)
       : "";
+    render(await usagePending);
   } catch (ex) {
     _adShowError("claude", ex.message);
   }

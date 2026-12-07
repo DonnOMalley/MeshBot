@@ -33,11 +33,16 @@ _LIMIT_KEYS: tuple[tuple[str, str], ...] = (("session", "five_hour"), ("week", "
 class ClaudeUsage:
     """Reads (and briefly caches) the session and weekly usage of the Claude account."""
 
+    _home: str
+    _cached: dict | None
+    _cached_at: float
+    _lock: threading.Lock
+
     def __init__(self, home_dir: str) -> None:
-        self._home: str = os.path.expanduser(home_dir)
-        self._cached: dict | None = None
-        self._cached_at: float = 0.0
-        self._lock: threading.Lock = threading.Lock()
+        self._home = os.path.expanduser(home_dir)
+        self._cached = None
+        self._cached_at = 0.0
+        self._lock = threading.Lock()
 
     # region Protected Functions
     def _read_token(self) -> tuple[str | None, str]:
