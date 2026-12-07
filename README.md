@@ -470,6 +470,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.15 — 2026-12-06
+
+- The **Claude** panel on the admin dashboard and a new **Plan usage** panel on the Claude page now show how much of your plan is used: the **session** (5 hour) and **weekly** percentages, each with the date and time it resets (in your browser's time zone) and a bar that turns amber at 75% and red at 90%.
+- The numbers come from the same account usage endpoint Claude Code's `/usage` uses, read by the server through the new `web/claude_usage.py` and served at `/api/claude/usage` (admin only). The sign-in token never leaves the server, the reading is cached for a minute, and an expired or missing sign-in shows "unavailable" with the reason instead of breaking the page.
+
 ### v0.13.14 — 2026-12-06
 
 - **Ask Claude** panel on the Claude page: the folder box is gone. Every new request runs in the `claude` folder in the home directory (`~/claude`), set by `_CLAUDE_RUN_DEFAULT_FOLDER` in `common/constants.py`. Continuing a session still runs in that session's own folder. The permission mode is still picked on the page.

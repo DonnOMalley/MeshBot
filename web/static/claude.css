@@ -59,6 +59,30 @@ body.claude-page main.cl-main {
   grid-column: span 2;
 }
 
+/* Plan-usage bar under a tile: fills with the percent used, turns amber then red as the limit nears */
+.cl-meter {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.cl-meter-used {
+  height: 100%;
+  background: var(--muted);
+  border-radius: 0 3px 3px 0;
+}
+
+.cl-meter-warn {
+  background: #d99a2b;
+}
+
+.cl-meter-hot {
+  background: #d9534f;
+}
+
 .cl-tile-label {
   font-size: 10px;
   text-transform: uppercase;

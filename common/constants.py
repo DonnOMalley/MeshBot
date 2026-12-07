@@ -771,6 +771,16 @@ _CLAUDE_RUN_ERR_START: str = "Claude Code could not be started: {error}"
 _CLAUDE_RUN_ERR_NOT_FOUND: str = "That Claude request is no longer kept on the server."
 _CLAUDE_RUN_ERR_JSON: str = "Send the request as JSON."
 _CLAUDE_RUN_ERR_EXIT: str = "Claude Code exited with code {code}."
+# Plan usage (session and weekly limits), read from the account usage endpoint Claude Code's /usage uses.
+_CLAUDE_CREDENTIALS_FILE: str = ".credentials.json"
+_CLAUDE_USAGE_URL: str = "https://api.anthropic.com/api/oauth/usage"
+_CLAUDE_USAGE_BETA_HEADER: str = "oauth-2025-04-20"
+_CLAUDE_USAGE_USER_AGENT: str = "MeshBot"
+_CLAUDE_USAGE_CACHE_SECONDS: float = 60.0
+_CLAUDE_USAGE_TIMEOUT_SECONDS: float = 10.0
+_CLAUDE_USAGE_ERR_NO_LOGIN: str = "Claude Code is not signed in on this computer."
+_CLAUDE_USAGE_ERR_EXPIRED: str = "The Claude sign-in has expired. Run claude once to refresh it."
+_CLAUDE_USAGE_ERR_FETCH: str = "Claude usage could not be read right now."
 _EVENTS_SUBMIT_MAX_PER_WINDOW: int = 5
 _EVENTS_SUBMIT_WINDOW_SECONDS: float = 3600.0
 _EVENTS_SUBMIT_LIMITED: str = "Too many event submissions from this connection. Try again in {minutes} minute(s)."

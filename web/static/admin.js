@@ -47,10 +47,12 @@ function _adShowError(prefix, message) {
 // ── Claude ──
 async function _adLoadClaude() {
   try {
-    const [sessions, runs, options] = await Promise.all([
+    const [sessions, runs, options, usage] = await Promise.all([
       _adFetch("/api/claude/sessions"),
       _adFetch("/api/claude/runs"),
       _adFetch("/api/claude/run-options"),
+      // Usage is a nice-to-have: if it cannot be read, the other tiles still show.
+      _adFetch("/api/claude/usage").catch(() => ({ available: false, error: "Usage could not be read." })),
     ]);
     const list = sessions.sessions || [];
     const live = list.filter((s) => s.live).length;
@@ -60,6 +62,8 @@ async function _adLoadClaude() {
     const cost = recent.reduce((sum, s) => sum + (Number(s.cost_usd) || 0), 0);
     const latest = list[0];
     document.getElementById("ad-claude-tiles").replaceChildren(
+      _adUsageTile("Session usage", usage, usage.session),
+      _adUsageTile("Weekly usage", usage, usage.week),
       _adTile("Sessions", list.length.toLocaleString(), `${recent.length.toLocaleString()} active this week`),
       _adTile("Running now", String(live + running), `${live} live session(s) · ${running} web request(s)`),
       // cost_usd is each session's lifetime total, so this is what this week's sessions cost overall.
@@ -148,6 +152,26 @@ function _adTile(label, value, sub) {
   const tile = _adEl("div", "cl-tile");
   tile.append(_adEl("div", "cl-tile-label", label), _adEl("div", "cl-tile-value st-tile-value", value), _adEl("div", "cl-tile-sub", sub));
   return tile;
+}
+
+// Percent used and reset time of one plan limit, with a bar that turns amber, then red, near the limit.
+function _adUsageTile(label, usage, limit) {
+  if (!usage.available || !limit) return _adTile(label, "—", usage.available ? "not reported" : usage.error || "unavailable");
+  const tile = _adTile(label, `${Math.round(limit.percent)}% used`, limit.resets_at ? `resets ${_adReset(limit.resets_at)}` : "reset time unknown");
+  const meter = _adEl("div", "cl-meter");
+  const used = _adEl("div", "cl-meter-used" + (limit.percent >= 90 ? " cl-meter-hot" : limit.percent >= 75 ? " cl-meter-warn" : ""));
+  used.style.width = `${Math.min(100, Math.max(0, limit.percent))}%`;
+  meter.append(used);
+  tile.append(meter);
+  return tile;
+}
+
+// "Mon, Dec 7, 3:50 AM (in 2 h 10 min)" in the browser's time zone.
+function _adReset(iso) {
+  const at = new Date(iso);
+  const mins = Math.max(0, Math.round((at - Date.now()) / 60000));
+  const left = mins >= 1440 ? `${Math.floor(mins / 1440)} d ${Math.floor((mins % 1440) / 60)} h` : mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`;
+  return `${at.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (in ${left})`;
 }
 
 function _adSize(n) {
