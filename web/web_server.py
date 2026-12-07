@@ -123,6 +123,11 @@ from common.constants import (
     _EVENTS_SUBMIT_MAX_PER_WINDOW,
     _EVENTS_SUBMIT_WINDOW_SECONDS,
     _EVENTS_IMAGE_EXTENSIONS,
+    _EVENTS_MEDIA_DRIVE_LABEL,
+    _EVENTS_MEDIA_EVENTS_SUBDIR,
+    _EVENTS_MEDIA_OFFLINE,
+    _EVENTS_MEDIA_ROOT_SUBDIR,
+    _EVENTS_MEDIA_SUBDIRS,
     _EVENTS_MAX_IMAGE_BYTES,
     _EVENTS_MAX_PHOTOS_PER_UPLOAD,
     _EVENTS_MAX_UPLOAD_BYTES,
@@ -191,7 +196,7 @@ from web.claude_usage import ClaudeUsage  # noqa: E402  (after the reload on pur
 from web.claude_run import ClaudeRun  # noqa: E402  (after the reload on purpose)
 from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload on purpose)
 from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on purpose)
-from web.storage_scanner import StorageScanner  # noqa: E402  (after the reload on purpose)
+from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
 from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
@@ -440,7 +445,16 @@ class WebServer:
             passphrase, os.path.join(data_dir, _NODE_DB_SALT_FILE)
         ) if passphrase else None
         self._favorites = self._load_favorites()
-        self._event_store = EventStore(os.path.join(data_dir, _EVENTS_SUBDIR), self._fernet_key)
+        media_mount, images_dir = self._events_media_location(data_dir)
+        self._event_store = EventStore(
+            os.path.join(data_dir, _EVENTS_SUBDIR),
+            self._fernet_key,
+            images_dir=images_dir,
+            media_mount=media_mount,
+        )
+        if media_mount is not None and os.path.ismount(media_mount):
+            for subdir in _EVENTS_MEDIA_SUBDIRS:
+                os.makedirs(os.path.join(media_mount, _EVENTS_MEDIA_ROOT_SUBDIR, subdir), exist_ok=True)
         self._config_file = config_file
         self._auth_failures = {}
         self._admin_auth_failures = {}
@@ -1071,6 +1085,8 @@ class WebServer:
             errors["image"] = image_error or thumb_error
         if image is not None and thumb is None:
             thumb = image
+        if image is not None and not self._event_store.media_available():
+            return jsonify({"error": _EVENTS_MEDIA_OFFLINE}), 503
         remove_image: bool = request.form.get("remove_image", "") in ("1", "true", "on")
         response = None
         if errors:
@@ -1097,6 +1113,18 @@ class WebServer:
             except EventStoreError as exc:
                 response = (jsonify({"error": str(exc)}), 503)
         return response
+
+    def _events_media_location(self, data_dir: str) -> tuple[str | None, str]:
+        """Where event pictures live: the external drive's mount point and the images folder on it.
+
+        Args:
+            data_dir: The bot's data folder (unused here; lets tests keep images inside it).
+
+        Returns:
+            The mount point that must be mounted, and ``<mount>/media/events``.
+        """
+        mount: str = drive_mount_path(_EVENTS_MEDIA_DRIVE_LABEL)
+        return mount, os.path.join(mount, _EVENTS_MEDIA_ROOT_SUBDIR, _EVENTS_MEDIA_EVENTS_SUBDIR)
 
     def _register_routes(self) -> None:
         """Registers all URL routes on the Flask application."""
@@ -1770,7 +1798,7 @@ class WebServer:
                 events: list[dict] = self._event_store.list_events()
                 if not self._is_events_editor():
                     events = [e for e in events if EventStore.is_approved(e)]
-                return jsonify({"events": events})
+                return jsonify({"events": events, "media_available": self._event_store.media_available(), "media_message": _EVENTS_MEDIA_OFFLINE})
             except EventStoreError as exc:
                 return jsonify({"error": str(exc), "events": []}), 503
 
@@ -1910,7 +1938,10 @@ class WebServer:
                     rejected += 1
                     continue
                 exif: dict[str, str] = EventStore.clean_exif(exifs[index] if index < len(exifs) else None)
-                record: dict | None = self._event_store.add_photo(event_id, uploader, full, thumb, exif)
+                try:
+                    record: dict | None = self._event_store.add_photo(event_id, uploader, full, thumb, exif)
+                except EventStoreError as exc:
+                    return jsonify({"error": str(exc), "added": added}), 503
                 if record is not None:
                     added.append(record)
             status_code: int = 201 if added else 400
@@ -2017,6 +2048,8 @@ class WebServer:
                 visible = False
             if not visible:
                 abort(404)
+            if not self._event_store.media_available():
+                abort(503)
             data: bytes | None = self._event_store.read_image(event_id, name)
             mime: str | None = EventStore.detect_image_type(data) if data else None
             if data is None or mime is None:

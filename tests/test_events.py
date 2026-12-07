@@ -10,6 +10,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from unittest.mock import MagicMock
@@ -1201,6 +1202,52 @@ class SkipDateTests(_EventsServerCase):
         self._skip(all_day["id"], "2027-01-05")
         text = self.client.get(f"/events/{all_day['id']}/calendar.ics").get_data(as_text=True)
         self.assertIn("EXDATE;VALUE=DATE:20270105\r\n", text)
+
+
+class EventStoreExternalMediaTests(unittest.TestCase):
+    """Images live on an external drive; they must move there and fail clearly when it is missing."""
+
+    def setUp(self) -> None:
+        self.dir: str = tempfile.mkdtemp()
+        self.drive: str = os.path.join(self.dir, "drive")
+        self.images: str = os.path.join(self.drive, "media", "events")
+        self.events: str = os.path.join(self.dir, "Events")
+        os.makedirs(self.drive)
+        self.mounted: bool = False
+        patcher = mock.patch("os.path.ismount", side_effect=lambda p: self.mounted and os.path.abspath(p) == os.path.abspath(self.drive))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def _store(self) -> EventStore:
+        return EventStore(self.events, None, images_dir=self.images, media_mount=self.drive)
+
+    def test_offline_refuses_writes_and_hides_reads(self) -> None:
+        store: EventStore = self._store()
+        self.assertFalse(store.media_available())
+        self.assertFalse(os.path.exists(self.images), "must not create folders on the unmounted mount point")
+        with self.assertRaises(EventStoreError):
+            store.save_image("a" * 16, "cover", PNG)
+        self.assertIsNone(store.read_image("a" * 16, "cover"))
+
+    def test_images_go_to_the_drive_once_mounted(self) -> None:
+        self.mounted = True
+        store: EventStore = self._store()
+        store.save_image("a" * 16, "cover", PNG)
+        self.assertTrue(os.path.isfile(os.path.join(self.images, "a" * 16, "cover.png")))
+        self.assertEqual(store.read_image("a" * 16, "cover"), PNG)
+
+    def test_legacy_images_move_to_the_drive(self) -> None:
+        legacy: str = os.path.join(self.events, "images", "b" * 16)
+        os.makedirs(legacy)
+        with open(os.path.join(legacy, "cover.png"), "wb") as f:
+            f.write(PNG)
+        store: EventStore = self._store()
+        self.assertTrue(os.path.isfile(os.path.join(legacy, "cover.png")), "stays put while the drive is away")
+        self.mounted = True
+        self.assertEqual(store.read_image("b" * 16, "cover"), PNG)
+        self.assertFalse(os.path.exists(legacy))
+        self.assertTrue(os.path.isfile(os.path.join(self.images, "b" * 16, "cover.png")))
 
 
 if __name__ == "__main__":

@@ -48,6 +48,11 @@ def default_drives() -> tuple[tuple[str, str], ...]:
     return tuple((label, os.path.join(_STORAGE_DRIVE_MOUNT_ROOT, user, label)) for label in _STORAGE_EXTERNAL_DRIVES)
 
 
+def drive_mount_path(label: str) -> str:
+    """Where the drive with volume *label* is mounted for the user running the bot."""
+    return dict(default_drives()).get(label) or os.path.join(_STORAGE_DRIVE_MOUNT_ROOT, label)
+
+
 def category_of(ext: str) -> str:
     return _EXT_TO_CATEGORY.get(ext, _STORAGE_OTHER_CATEGORY)
 

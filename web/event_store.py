@@ -25,6 +25,7 @@ from common.constants import (
     _EVENTS_IMAGES_SUBDIR,
     _EVENTS_LOCATION_ONLINE,
     _EVENTS_LOCATION_PHYSICAL,
+    _EVENTS_MEDIA_OFFLINE,
     _EVENTS_NAME_MAX_LEN,
     _EVENTS_RECURRENCE_LABELS,
     _EVENTS_STATUS_ACTIVE,
@@ -356,12 +357,14 @@ class EventStore:
     # region Protected Variables
     _events_dir: str
     _images_dir: str
+    _legacy_images_dir: str
+    _media_mount: str | None
     _fernet: Fernet | None
     _lock: threading.RLock
     # endregion Protected Variables
 
     # region Constructor
-    def __init__(self, events_dir: str, key: bytes | None = None) -> None:
+    def __init__(self, events_dir: str, key: bytes | None = None, images_dir: str | None = None, media_mount: str | None = None) -> None:
         """Initialises the store.
 
         Args:
@@ -370,15 +373,37 @@ class EventStore:
             key: Fernet key used to encrypt the two event files at rest, or
                  ``None`` to store them as plain JSON. Images and their EXIF
                  are always stored as plain files.
+            images_dir: Directory holding the per-event image folders, or
+                        ``None`` for ``images/`` inside *events_dir*.
+            media_mount: Mount point that must be mounted before images can be
+                         read or written (the external drive), or ``None`` if
+                         the images folder is always available. Image folders
+                         left in the old ``images/`` under *events_dir* are
+                         moved into *images_dir* once the mount is available.
         """
         self._events_dir = events_dir
-        self._images_dir = os.path.join(events_dir, _EVENTS_IMAGES_SUBDIR)
+        self._legacy_images_dir = os.path.join(events_dir, _EVENTS_IMAGES_SUBDIR)
+        self._images_dir = images_dir or self._legacy_images_dir
+        self._media_mount = media_mount
         self._fernet = Fernet(key) if key else None
         self._lock = threading.RLock()
-        os.makedirs(self._images_dir, exist_ok=True)
+        self.media_available()
     # endregion Constructor
 
     # region Public Functions
+    def media_available(self) -> bool:
+        """True when images can be read and written (the external drive is mounted).
+
+        Also creates the images folder and moves any images still kept in the
+        old location onto it the first time it is called with the drive present.
+        """
+        available: bool = self._media_mount is None or os.path.ismount(self._media_mount)
+        if available:
+            with self._lock:
+                os.makedirs(self._images_dir, exist_ok=True)
+                self._migrate_legacy_images()
+        return available
+
     @staticmethod
     def is_valid_id(value: str) -> bool:
         """Returns True if *value* looks like an event or photo ID."""
@@ -797,6 +822,8 @@ class EventStore:
         """
         result: dict | None = None
         with self._lock:
+            if not self.media_available():
+                raise EventStoreError(_EVENTS_MEDIA_OFFLINE)
             events: list[dict] = self._load_all()
             for event in events:
                 if event.get("id") == event_id:
@@ -839,6 +866,7 @@ class EventStore:
 
         Raises:
             ValueError: The path is invalid or *data* is not a supported image.
+            EventStoreError: The external drive holding the images is not connected.
         """
         if not (EventStore.is_valid_id(event_id) and EventStore.is_valid_image_name(name)):
             raise ValueError("Invalid image path")
@@ -846,6 +874,8 @@ class EventStore:
         if mime is None:
             raise ValueError("Not a JPEG, PNG, GIF or WebP image")
         with self._lock:
+            if not self.media_available():
+                raise EventStoreError(_EVENTS_MEDIA_OFFLINE)
             os.makedirs(self._event_image_dir(event_id), exist_ok=True)
             path: str = self._image_path(event_id, name, mime)
             self._write_atomic(path, data)
@@ -858,7 +888,7 @@ class EventStore:
         result: bytes | None = None
         if EventStore.is_valid_id(event_id) and EventStore.is_valid_image_name(name):
             with self._lock:
-                for path in self._existing_image_paths(event_id, name):
+                for path in self._existing_image_paths(event_id, name) if self.media_available() else []:
                     result = self._read_image_file(path)
                     if result is not None:
                         break
@@ -870,7 +900,7 @@ class EventStore:
         if EventStore.is_valid_id(event_id) and EventStore.is_valid_id(photo_id):
             path: str = self._exif_path(event_id, photo_id)
             with self._lock:
-                if os.path.isfile(path):
+                if self.media_available() and os.path.isfile(path):
                     with open(path, "rb") as f:
                         raw: bytes = f.read()
                     result = EventStore.clean_exif(raw.decode("utf-8", errors="replace"), limit_input=False)
@@ -878,6 +908,35 @@ class EventStore:
     # endregion Public Functions
 
     # region Protected Functions
+    def _migrate_legacy_images(self) -> None:
+        """Moves image folders from the old ``images/`` under the events folder onto the images folder.
+
+        Each file is copied, checked by size, and only then removed from the old
+        place, so a failure part way never loses a picture. Files already present
+        at the destination are left alone, and anything that cannot be moved
+        stays where it is to be retried next time.
+        """
+        legacy: str = self._legacy_images_dir
+        if os.path.abspath(legacy) == os.path.abspath(self._images_dir) or not os.path.isdir(legacy):
+            return
+        for folder in os.listdir(legacy):
+            source_dir: str = os.path.join(legacy, folder)
+            dest_dir: str = os.path.join(self._images_dir, folder)
+            if not os.path.isdir(source_dir):
+                continue
+            try:
+                os.makedirs(dest_dir, exist_ok=True)
+                for filename in os.listdir(source_dir):
+                    source: str = os.path.join(source_dir, filename)
+                    dest: str = os.path.join(dest_dir, filename)
+                    if not os.path.exists(dest):
+                        shutil.copyfile(source, dest)
+                    if os.path.getsize(dest) == os.path.getsize(source):
+                        os.remove(source)
+                os.rmdir(source_dir)
+            except OSError:
+                continue
+
     def _event_image_dir(self, event_id: str) -> str:
         return os.path.join(self._images_dir, event_id)
 
