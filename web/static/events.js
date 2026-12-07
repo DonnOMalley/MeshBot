@@ -223,7 +223,8 @@ async function _evLoad() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load events.");
     _evEvents = (data.events || []).map((e) => Object.assign(e, _evEventTimes(e)));
-    errorBox.hidden = true;
+    errorBox.textContent = "⚠ " + (data.media_message || "");
+    errorBox.hidden = data.media_available !== false;
     _evRenderReviewBar();
   } catch (err) {
     errorBox.textContent = "⚠ " + (err.message || "Could not load events.");

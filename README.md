@@ -470,6 +470,12 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.18 — 2026-12-06
+
+- **Events** pictures (the event's own picture and participant photos, with their thumbnails and EXIF) are now stored on the 1 TB external drive in `media/events/<event id>/`, so the event history always loads from the drive. `media/photos` and `media/videos` are created beside it for general use. The drive is named by `_EVENTS_MEDIA_DRIVE_LABEL` in `common/constants.py`.
+- Pictures already kept in `data/Events/images` are moved onto the drive the first time the drive is available (each file is copied and checked before the original is removed).
+- If the drive is unplugged, the Events page shows a "drive not connected" warning, pictures do not load, and uploads are refused with a clear message instead of being saved somewhere else. Deleting an event, and removing its picture, are also refused while the drive is away, so no picture is ever left behind on the drive.
+
 ### v0.13.17 — 2026-12-06
 
 - **Storage** page: the top is now two panels. **Drives** keeps the size, free space and usage bar of every disk together (the system disk and the two external drives), and **Storage overview** keeps what MeshBot itself stores (total stored, largest folder, data and log sizes, last change, and the file-type bar).

@@ -579,6 +579,13 @@ _EVENTS_SUBDIR: str = "Events"
 _EVENTS_FILE: str = "events.json"
 _EVENTS_HISTORY_FILE: str = "events_history.json"
 _EVENTS_IMAGES_SUBDIR: str = "images"
+# Event pictures live on an external drive so the history always loads from it.
+# Layout: <drive mount>/media/events/<event id>/..., plus media/photos and media/videos for general use.
+_EVENTS_MEDIA_DRIVE_LABEL: str = "1TB_1"
+_EVENTS_MEDIA_ROOT_SUBDIR: str = "media"
+_EVENTS_MEDIA_EVENTS_SUBDIR: str = "events"
+_EVENTS_MEDIA_SUBDIRS: tuple[str, ...] = ("events", "photos", "videos")
+_EVENTS_MEDIA_OFFLINE: str = "The external drive that stores event pictures is not connected. Plug it in and try again."
 _EVENTS_COVER_NAME: str = "cover"
 _EVENTS_THUMB_SUFFIX: str = "_thumb"
 # File extension for each accepted image type, picked from the image's own bytes.
