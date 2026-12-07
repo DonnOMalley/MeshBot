@@ -11,7 +11,7 @@ from unittest.mock import MagicMock
 from meshtastic import channel_pb2
 
 from web.web_server import WebServer  # first: it reloads web.storage_scanner on import
-from web.storage_scanner import StorageScanner, file_ext
+from web.storage_scanner import StorageScanner, default_drives, file_ext
 
 USERNAME: str = "donn"
 PASSWORD: str = "admin only"
@@ -107,12 +107,28 @@ class StorageScannerTests(unittest.TestCase):
     def test_disk_usage_skips_symlinked_root(self) -> None:
         linked_log: str = os.path.join(self.dir, "log_link")
         os.symlink(self.outside, linked_log)
-        scanner: StorageScanner = StorageScanner({"log": linked_log, "data": os.path.join(self.dir, "data")}, cache_seconds=0)
+        scanner: StorageScanner = StorageScanner({"log": linked_log, "data": os.path.join(self.dir, "data")}, cache_seconds=0, drives=())
         with mock.patch("web.storage_scanner.shutil.disk_usage", wraps=shutil.disk_usage) as usage:
             scanner.summary()
         consulted: list[str] = [c.args[0] for c in usage.call_args_list]
         self.assertNotIn(linked_log, consulted)
         self.assertEqual(consulted, [os.path.join(self.dir, "data")])
+
+    def test_drives_reports_mounted_and_missing(self) -> None:
+        scanner: StorageScanner = StorageScanner({}, cache_seconds=0, drives=(("A", "/"), ("B", os.path.join(self.dir, "nope"))))
+        found: list[dict] = scanner.drives()
+        a: dict = found[0]
+        b: dict = found[1]
+        self.assertTrue(a["connected"])
+        self.assertGreater(a["total"], 0)
+        self.assertFalse(b["connected"])
+        self.assertEqual(b["total"], 0)
+        self.assertEqual([d["name"] for d in scanner.summary()["drives"]], ["A", "B"])
+
+    def test_default_drives_use_the_running_user(self) -> None:
+        with mock.patch("web.storage_scanner.getpass.getuser", return_value="pi"):
+            drives: tuple[tuple[str, str], ...] = default_drives()
+        self.assertEqual(drives[0], ("1TB_1", "/run/media/pi/1TB_1"))
 
     def test_disk_usage_none_when_no_root_accepted(self) -> None:
         linked_log: str = os.path.join(self.dir, "log_link")

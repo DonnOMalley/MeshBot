@@ -470,10 +470,14 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
-### v0.13.15 — 2026-12-06
+### v0.13.16 — 2026-12-06
 
 - The **Claude** panel on the admin dashboard and a new **Plan usage** panel on the Claude page now show how much of your plan is used: the **session** (5 hour) and **weekly** percentages, each with the date and time it resets (in your browser's time zone) and a bar that turns amber at 75% and red at 90%.
 - The numbers come from the same account usage endpoint Claude Code's `/usage` uses, read by the server through the new `web/claude_usage.py` and served at `/api/claude/usage` (admin only). The sign-in token never leaves the server, the reading is cached for a minute, and an expired or missing sign-in shows "unavailable" with the reason instead of breaking the page.
+
+### v0.13.15 — 2026-12-06
+
+- **Storage** page and the admin overview's Storage panel now show the two external drives (`1TB_1` and `500GB_M2_1`): free space, size and percent in use, or **Not connected** if one is unplugged. Files and pictures will move onto them later. The drives are listed in `_STORAGE_EXTERNAL_DRIVES` in `common/constants.py`.
 
 ### v0.13.14 — 2026-12-06
 
