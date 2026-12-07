@@ -928,6 +928,11 @@ class WebServer:
             if detail is None or not detail["session"].get("cwd"):
                 raise ClaudeRunError(_CLAUDE_RUN_ERR_SESSION)
             cwd = str(detail["session"]["cwd"])
+        else:
+            try:
+                os.makedirs(cwd, exist_ok=True)  # a fresh install has no ~/claude yet
+            except OSError as exc:
+                raise ClaudeRunError(_CLAUDE_RUN_ERR_FOLDER) from exc
         run: ClaudeRun = self._claude_runner.start(
             self._claude_executable(), str(body.get("prompt") or ""), cwd,
             str(body.get("mode") or ""), self._claude_allowed_modes(), resume_id,

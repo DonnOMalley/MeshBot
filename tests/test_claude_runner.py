@@ -273,6 +273,15 @@ class ClaudeRunApiTests(_FakeClaudeMixin, unittest.TestCase):
         _wait_until_finished(self.server._claude_runner.get(res.get_json()["id"]))
         self.assertEqual(os.path.realpath(self._call()["cwd"]), os.path.realpath(self.tmp))
 
+    def test_missing_claude_folder_is_created(self) -> None:
+        self._sign_in()
+        fresh: str = os.path.join(self.tmp, "fresh", "claude")
+        self.server._claude_default_folder = MagicMock(return_value=fresh)
+        res = self._post({"prompt": "hi", "mode": "dontAsk"})
+        self.assertEqual(res.status_code, 201)
+        _wait_until_finished(self.server._claude_runner.get(res.get_json()["id"]))
+        self.assertTrue(os.path.isdir(fresh))
+
     def test_default_folder_is_claude_in_the_home_directory(self) -> None:
         self.assertEqual(WebServer._claude_default_folder(), os.path.expanduser("~/claude"))
 
