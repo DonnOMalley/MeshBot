@@ -29,12 +29,17 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("cl-back").addEventListener("click", () => document.body.classList.remove("cl-reading"));
   _clLoadList();
-  _clTimer = setInterval(_clLoadList, _CL_REFRESH_MS);
+  _clLoadUsage();
+  _clTimer = setInterval(() => {
+    _clLoadList();
+    _clLoadUsage();
+  }, _CL_REFRESH_MS);
 });
 
 // Header "Refresh" button.
 function refreshAll() {
   _clLoadList();
+  _clLoadUsage();
   if (_clSelected) _clOpen(_clSelected, true);
 }
 
@@ -61,6 +66,45 @@ async function _clLoadList() {
   } catch (ex) {
     document.getElementById("cl-list").replaceChildren(_clEl("li", "cl-error", ex.message));
   }
+}
+
+// Plan usage: percent used and reset time of the session (5 hour) and weekly limits.
+async function _clLoadUsage() {
+  const grid = document.getElementById("cl-usage-grid");
+  const note = document.getElementById("cl-usage-note");
+  try {
+    const u = await _clFetch("/api/claude/usage");
+    if (!u.available) {
+      note.textContent = "unavailable";
+      grid.replaceChildren(_clEl("p", "cl-muted", u.error || "Usage is unavailable."));
+      return;
+    }
+    note.textContent = "";
+    grid.replaceChildren(_clUsageTile("Session", u.session), _clUsageTile("Week", u.week));
+  } catch (ex) {
+    note.textContent = "";
+    grid.replaceChildren(_clEl("p", "cl-error", ex.message));
+  }
+}
+
+function _clUsageTile(label, limit) {
+  if (!limit) return _clTile(label, "—", "not reported", "");
+  const pct = Math.round(limit.percent);
+  const tile = _clTile(label, `${pct}% used`, limit.resets_at ? `resets ${_clResetText(limit.resets_at)}` : "reset time unknown", `${limit.percent.toFixed(1)}% used`);
+  const meter = _clEl("div", "cl-meter");
+  const used = _clEl("div", "cl-meter-used" + (limit.percent >= 90 ? " cl-meter-hot" : limit.percent >= 75 ? " cl-meter-warn" : ""));
+  used.style.width = `${Math.min(100, Math.max(0, limit.percent))}%`;
+  meter.append(used);
+  tile.append(meter);
+  return tile;
+}
+
+// "Mon, Dec 7, 3:50 AM (in 2 h 10 min)" in the browser's time zone.
+function _clResetText(iso) {
+  const at = new Date(iso);
+  const mins = Math.max(0, Math.round((at - Date.now()) / 60000));
+  const left = mins >= 1440 ? `${Math.floor(mins / 1440)} d ${Math.floor((mins % 1440) / 60)} h` : mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`;
+  return `${at.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (in ${left})`;
 }
 
 // Sets the date pickers' limits to the first and last day in the history. Until

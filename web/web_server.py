@@ -165,6 +165,7 @@ from web.tile_cache import TileCache
 import web.event_store as _event_store_module
 import web.claude_sessions as _claude_sessions_module
 import web.claude_stream_parser as _claude_stream_parser_module
+import web.claude_usage as _claude_usage_module
 import web.claude_run_error as _claude_run_error_module
 import web.claude_run as _claude_run_module
 import web.claude_runner as _claude_runner_module
@@ -177,6 +178,7 @@ import web.pihole_client as _pihole_client_module
 importlib.reload(_event_store_module)
 importlib.reload(_claude_sessions_module)
 importlib.reload(_claude_stream_parser_module)
+importlib.reload(_claude_usage_module)
 importlib.reload(_claude_run_error_module)
 importlib.reload(_claude_run_module)
 importlib.reload(_claude_runner_module)
@@ -185,6 +187,7 @@ importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
+from web.claude_usage import ClaudeUsage  # noqa: E402  (after the reload on purpose)
 from web.claude_run import ClaudeRun  # noqa: E402  (after the reload on purpose)
 from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload on purpose)
 from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on purpose)
@@ -351,6 +354,7 @@ class WebServer:
     _mfa_submissions: dict[str, list[float]]
     _mfa_sessions: MfaSessions
     _claude_runner: ClaudeRunner
+    _claude_usage: ClaudeUsage
     _pihole: PiholeClient
     _submissions: dict[str, list[float]]
     _auth_lock: threading.Lock
@@ -443,6 +447,7 @@ class WebServer:
         self._mfa_submissions = {}
         self._mfa_sessions = MfaSessions()
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
+        self._claude_usage = ClaudeUsage(_CLAUDE_HOME_DIR)
         self._claude_runner = ClaudeRunner()
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
@@ -1647,6 +1652,12 @@ class WebServer:
             if detail is None:
                 return self._no_store(jsonify({"error": "No such Claude session."})), 404
             return self._no_store(jsonify(detail))
+
+        @self._app.route("/api/claude/usage", methods=["GET"])
+        def api_claude_usage():
+            if not self._is_admin():
+                return self._admin_auth_error()
+            return self._no_store(jsonify(self._claude_usage.get()))
 
         @self._app.route("/api/claude/run-options", methods=["GET"])
         def api_claude_run_options():
