@@ -470,6 +470,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.15 — 2026-12-06
+
+- **Storage** page and the admin overview's Storage panel now show the two external drives (`1TB_1` and `500GB_M2_1`): free space, size and percent in use, or **Not connected** if one is unplugged. Files and pictures will move onto them later. The drives are listed in `_STORAGE_EXTERNAL_DRIVES` in `common/constants.py`.
+
 ### v0.13.14 — 2026-12-06
 
 - **Ask Claude** panel on the Claude page: the folder box is gone. Every new request runs in the `claude` folder in the home directory (`~/claude`), set by `_CLAUDE_RUN_DEFAULT_FOLDER` in `common/constants.py`. Continuing a session still runs in that session's own folder. The permission mode is still picked on the page.

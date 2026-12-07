@@ -86,13 +86,14 @@ async function _adLoadStorage() {
       const tile = _adTile("Disk free", _adSize(s.disk.free), `of ${_adSize(s.disk.total)} · ${_adPct(s.disk.used, s.disk.total)} in use`);
       const meter = _adEl("div", "st-meter");
       const used = _adEl("div", "st-meter-used");
-      used.style.width = _adPct(s.disk.used, s.disk.total);
+      used.style.width = _adWidth(s.disk.used, s.disk.total);
       meter.append(used);
       tile.append(meter);
       tiles.push(tile);
     } else {
       tiles.push(_adTile("Disk free", "—", "disk size unavailable"));
     }
+    (s.drives || []).forEach((d) => tiles.push(_adDriveTile(d)));
     const biggest = [...(s.categories || [])].sort((a, b) => b.size - a.size)[0];
     tiles.push(_adTile("Largest type", biggest ? biggest.name : "—", biggest ? `${_adSize(biggest.size)} · ${_adPct(biggest.size, s.total.size)}` : ""));
     const nf = s.total.newest_file;
@@ -105,6 +106,17 @@ async function _adLoadStorage() {
   } catch (ex) {
     _adShowError("storage", ex.message);
   }
+}
+
+function _adDriveTile(d) {
+  if (!d.connected) return _adTile(`Drive ${d.name}`, "Not connected", d.path);
+  const tile = _adTile(`Drive ${d.name}`, _adSize(d.free) + " free", `of ${_adSize(d.total)} · ${_adPct(d.used, d.total)} in use`);
+  const meter = _adEl("div", "st-meter");
+  const used = _adEl("div", "st-meter-used");
+  used.style.width = _adWidth(d.used, d.total);
+  meter.append(used);
+  tile.append(meter);
+  return tile;
 }
 
 // ── Pi-hole ──
@@ -160,6 +172,11 @@ function _adSize(n) {
     i++;
   }
   return (i === 0 ? String(v) : v >= 100 ? v.toFixed(0) : v.toFixed(1)) + " " + units[i];
+}
+
+// A valid CSS width (never "<0.1%"), for meters.
+function _adWidth(part, whole) {
+  return (whole ? Math.min(100, (100 * part) / whole) : 0).toFixed(2) + "%";
 }
 
 function _adPct(part, whole) {
