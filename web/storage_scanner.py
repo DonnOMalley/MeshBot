@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from common.constants import (
     _STORAGE_CACHE_SECONDS,
     _STORAGE_CATEGORIES,
+    _STORAGE_EXTERNAL_DRIVES,
     _STORAGE_FOLDER_FILES_MAX,
     _STORAGE_LABELS,
     _STORAGE_OTHER_CATEGORY,
@@ -43,7 +44,13 @@ def category_of(ext: str) -> str:
 class StorageScanner:
     """Scans *roots* (display name -> folder) and answers summary/folder/type questions."""
 
-    def __init__(self, roots: dict[str, str], cache_seconds: float = _STORAGE_CACHE_SECONDS) -> None:
+    def __init__(
+        self,
+        roots: dict[str, str],
+        cache_seconds: float = _STORAGE_CACHE_SECONDS,
+        drives: tuple[tuple[str, str], ...] = _STORAGE_EXTERNAL_DRIVES,
+    ) -> None:
+        self._drives: tuple[tuple[str, str], ...] = drives
         self._roots: dict[str, str] = {name: os.path.abspath(path) for name, path in roots.items()}
         self._cache_seconds = cache_seconds
         self._lock = threading.Lock()
@@ -61,6 +68,7 @@ class StorageScanner:
             "scanned_at": _iso(snap["time"]),
             "scan_ms": snap["scan_ms"],
             "disk": snap["disk"],
+            "drives": self.drives(),
             "total": {
                 "size": sum(folders[r]["size"] for r in snap["roots"]),
                 "files": len(files),
@@ -70,6 +78,20 @@ class StorageScanner:
             "tree": [self._tree(folders, r) for r in snap["roots"]],
             "categories": self._categories(files),
         }
+
+    def drives(self) -> list[dict]:
+        """Space on each external drive; one that is not mounted is ``connected: False``."""
+        result: list[dict] = []
+        for name, path in self._drives:
+            entry: dict = {"name": name, "path": path, "connected": False, "total": 0, "used": 0, "free": 0}
+            if os.path.ismount(path):
+                try:
+                    usage = shutil.disk_usage(path)
+                    entry.update(connected=True, total=usage.total, used=usage.used, free=usage.free)
+                except OSError:
+                    pass
+            result.append(entry)
+        return result
 
     def folder(self, path: str) -> dict | None:
         """One folder: its stats, subfolders, own files, and largest/newest files below it."""

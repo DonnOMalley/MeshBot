@@ -98,6 +98,19 @@ function _stRenderSummary() {
     tile.append(meter);
     tiles.push(tile);
   }
+  (s.drives || []).forEach((d) => {
+    if (!d.connected) {
+      tiles.push(_stTile(`Drive ${d.name}`, "Not connected", d.path, ""));
+      return;
+    }
+    const tile = _stTile(`Drive ${d.name}`, _stSize(d.free) + " free", `of ${_stSize(d.total)} · ${_stPct(d.used, d.total)} in use · ${d.path}`, `${_stPct(d.used, d.total)} in use`);
+    const meter = _stEl("div", "st-meter");
+    const used = _stEl("div", "st-meter-used");
+    used.style.width = _stPct(d.used, d.total);
+    meter.append(used);
+    tile.append(meter);
+    tiles.push(tile);
+  });
   const nf = s.total.newest_file;
   tiles.push(_stTile("Last change", nf ? _stAgo(nf.modified) : "—", nf ? nf.path : "", nf ? _stDate(nf.modified) : ""));
   grid.replaceChildren(...tiles);

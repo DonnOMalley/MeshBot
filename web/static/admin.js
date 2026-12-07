@@ -93,6 +93,7 @@ async function _adLoadStorage() {
     } else {
       tiles.push(_adTile("Disk free", "—", "disk size unavailable"));
     }
+    (s.drives || []).forEach((d) => tiles.push(_adDriveTile(d)));
     const biggest = [...(s.categories || [])].sort((a, b) => b.size - a.size)[0];
     tiles.push(_adTile("Largest type", biggest ? biggest.name : "—", biggest ? `${_adSize(biggest.size)} · ${_adPct(biggest.size, s.total.size)}` : ""));
     const nf = s.total.newest_file;
@@ -105,6 +106,17 @@ async function _adLoadStorage() {
   } catch (ex) {
     _adShowError("storage", ex.message);
   }
+}
+
+function _adDriveTile(d) {
+  if (!d.connected) return _adTile(`Drive ${d.name}`, "Not connected", d.path);
+  const tile = _adTile(`Drive ${d.name}`, _adSize(d.free) + " free", `of ${_adSize(d.total)} · ${_adPct(d.used, d.total)} in use`);
+  const meter = _adEl("div", "st-meter");
+  const used = _adEl("div", "st-meter-used");
+  used.style.width = _adPct(d.used, d.total);
+  meter.append(used);
+  tile.append(meter);
+  return tile;
 }
 
 // ── Pi-hole ──
