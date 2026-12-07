@@ -670,13 +670,12 @@ _STORAGE_CATEGORIES: dict[str, tuple[str, ...]] = {
     "Runtime": ("pid", "lock", "tmp"),
 }
 _STORAGE_OTHER_CATEGORY: str = "Other"
-# External drives shown on the Storage page and the admin overview: (name, mount point).
-# A drive that is not mounted is listed as "not connected". Uploaded files and
-# pictures will move onto these drives later.
-_STORAGE_EXTERNAL_DRIVES: tuple[tuple[str, str], ...] = (
-    ("1TB_1", "/run/media/me/1TB_1"),
-    ("500GB_M2_1", "/run/media/me/500GB_M2_1"),
-)
+# External drives shown on the Storage page and the admin overview, by volume label.
+# Each is looked for at <_STORAGE_DRIVE_MOUNT_ROOT>/<user running the bot>/<label>, where
+# the desktop auto-mounts it. A drive that is not mounted is listed as "not connected".
+# Uploaded files and pictures will move onto these drives later.
+_STORAGE_DRIVE_MOUNT_ROOT: str = "/run/media"
+_STORAGE_EXTERNAL_DRIVES: tuple[str, ...] = ("1TB_1", "500GB_M2_1")
 # Plain-English labels for known folders and files, keyed by path under the bot folder.
 _STORAGE_LABELS: dict[str, str] = {
     "data": "Bot data",

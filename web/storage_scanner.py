@@ -6,6 +6,7 @@ a request can never name a path outside the scanned folders.
 """
 from __future__ import annotations
 
+import getpass
 import os
 import shutil
 import threading
@@ -15,6 +16,7 @@ from datetime import datetime, timezone
 from common.constants import (
     _STORAGE_CACHE_SECONDS,
     _STORAGE_CATEGORIES,
+    _STORAGE_DRIVE_MOUNT_ROOT,
     _STORAGE_EXTERNAL_DRIVES,
     _STORAGE_FOLDER_FILES_MAX,
     _STORAGE_LABELS,
@@ -37,6 +39,15 @@ def file_ext(name: str) -> str:
     return ext.lower() if dot and stem else _NO_EXT
 
 
+def default_drives() -> tuple[tuple[str, str], ...]:
+    """The configured drives as (label, mount point) for the user running the bot."""
+    try:
+        user: str = getpass.getuser()
+    except (KeyError, OSError):
+        user = ""
+    return tuple((label, os.path.join(_STORAGE_DRIVE_MOUNT_ROOT, user, label)) for label in _STORAGE_EXTERNAL_DRIVES)
+
+
 def category_of(ext: str) -> str:
     return _EXT_TO_CATEGORY.get(ext, _STORAGE_OTHER_CATEGORY)
 
@@ -44,13 +55,15 @@ def category_of(ext: str) -> str:
 class StorageScanner:
     """Scans *roots* (display name -> folder) and answers summary/folder/type questions."""
 
+    _drives: tuple[tuple[str, str], ...]
+
     def __init__(
         self,
         roots: dict[str, str],
         cache_seconds: float = _STORAGE_CACHE_SECONDS,
-        drives: tuple[tuple[str, str], ...] = _STORAGE_EXTERNAL_DRIVES,
+        drives: tuple[tuple[str, str], ...] | None = None,
     ) -> None:
-        self._drives: tuple[tuple[str, str], ...] = drives
+        self._drives = default_drives() if drives is None else drives
         self._roots: dict[str, str] = {name: os.path.abspath(path) for name, path in roots.items()}
         self._cache_seconds = cache_seconds
         self._lock = threading.Lock()
@@ -86,7 +99,7 @@ class StorageScanner:
             entry: dict = {"name": name, "path": path, "connected": False, "total": 0, "used": 0, "free": 0}
             if os.path.ismount(path):
                 try:
-                    usage = shutil.disk_usage(path)
+                    usage: tuple[int, int, int] = shutil.disk_usage(path)
                     entry.update(connected=True, total=usage.total, used=usage.used, free=usage.free)
                 except OSError:
                     pass

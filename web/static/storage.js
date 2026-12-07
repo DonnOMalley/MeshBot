@@ -78,7 +78,7 @@ function _stRenderSummary() {
   const grid = document.getElementById("st-summary-grid");
   document.getElementById("st-scanned").textContent = s.scanned_at ? `scanned ${_stTime(s.scanned_at)}` : "";
   if (!s.tree.length) {
-    grid.replaceChildren(_stEl("p", "cl-muted", "No data or log folders found."));
+    grid.replaceChildren(_stEl("p", "cl-muted", "No data or log folders found."), ..._stDriveTiles(s.drives));
     document.getElementById("st-mix").hidden = true;
     return;
   }
@@ -93,24 +93,12 @@ function _stRenderSummary() {
     const tile = _stTile("Disk free", _stSize(s.disk.free), `of ${_stSize(s.disk.total)} · MeshBot uses ${_stPct(total, s.disk.total)}`, `${_stPct(s.disk.used, s.disk.total)} of the disk is in use`);
     const meter = _stEl("div", "st-meter");
     const used = _stEl("div", "st-meter-used");
-    used.style.width = _stPct(s.disk.used, s.disk.total);
+    used.style.width = _stWidth(s.disk.used, s.disk.total);
     meter.append(used);
     tile.append(meter);
     tiles.push(tile);
   }
-  (s.drives || []).forEach((d) => {
-    if (!d.connected) {
-      tiles.push(_stTile(`Drive ${d.name}`, "Not connected", d.path, ""));
-      return;
-    }
-    const tile = _stTile(`Drive ${d.name}`, _stSize(d.free) + " free", `of ${_stSize(d.total)} · ${_stPct(d.used, d.total)} in use · ${d.path}`, `${_stPct(d.used, d.total)} in use`);
-    const meter = _stEl("div", "st-meter");
-    const used = _stEl("div", "st-meter-used");
-    used.style.width = _stPct(d.used, d.total);
-    meter.append(used);
-    tile.append(meter);
-    tiles.push(tile);
-  });
+  tiles.push(..._stDriveTiles(s.drives));
   const nf = s.total.newest_file;
   tiles.push(_stTile("Last change", nf ? _stAgo(nf.modified) : "—", nf ? nf.path : "", nf ? _stDate(nf.modified) : ""));
   grid.replaceChildren(...tiles);
@@ -118,6 +106,20 @@ function _stRenderSummary() {
   const mix = document.getElementById("st-mix");
   mix.hidden = false;
   mix.replaceChildren(_stEl("div", "cl-tile-label", "By file type"), _stStack(s.categories, total, true));
+}
+
+// One tile per external drive: free space and a usage bar, or "Not connected".
+function _stDriveTiles(drives) {
+  return (drives || []).map((d) => {
+    if (!d.connected) return _stTile(`Drive ${d.name}`, "Not connected", d.path, "");
+    const tile = _stTile(`Drive ${d.name}`, _stSize(d.free) + " free", `of ${_stSize(d.total)} · ${_stPct(d.used, d.total)} in use · ${d.path}`, `${_stPct(d.used, d.total)} in use`);
+    const meter = _stEl("div", "st-meter");
+    const used = _stEl("div", "st-meter-used");
+    used.style.width = _stWidth(d.used, d.total);
+    meter.append(used);
+    tile.append(meter);
+    return tile;
+  });
 }
 
 // Stacked bar of file-type groups + a legend (names, sizes) so colour is never the only cue.
@@ -475,6 +477,11 @@ function _stSize(n) {
     i++;
   }
   return (i === 0 ? String(v) : v >= 100 ? v.toFixed(0) : v.toFixed(1)) + " " + units[i];
+}
+
+// A valid CSS width (never "<0.1%"), for meters.
+function _stWidth(part, whole) {
+  return (whole ? Math.min(100, (100 * part) / whole) : 0).toFixed(2) + "%";
 }
 
 function _stPct(part, whole) {
