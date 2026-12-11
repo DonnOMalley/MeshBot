@@ -105,7 +105,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("fl-preview-close").addEventListener("click", _flClosePreview);
   const preview = document.getElementById("fl-preview");
   document.getElementById("fl-preview-expand").addEventListener("click", () => _flSetExpanded(!preview.classList.contains("fl-expanded")));
-  _flSetExpanded(_flLoadExpanded());
+  _flSetExpanded(_flLoadExpanded(), false); // applying the saved choice must not overwrite it
   preview.addEventListener("close", _flClearPreview);
   preview.addEventListener("click", (e) => {
     if (e.target === preview) _flClosePreview(); // click on the backdrop
@@ -983,11 +983,12 @@ function _flMarkdownUrlAllowed(value, schemes) {
 }
 
 // Makes the preview dialog fill the browser window (or puts it back) and remembers the choice.
-function _flSetExpanded(expanded) {
+function _flSetExpanded(expanded, remember = true) {
   document.getElementById("fl-preview").classList.toggle("fl-expanded", expanded);
   const button = document.getElementById("fl-preview-expand");
   button.setAttribute("aria-pressed", String(expanded));
   button.innerHTML = expanded ? "&#9974; Shrink" : "&#9974; Expand";
+  if (!remember) return;
   try {
     localStorage.setItem(FL_EXPAND_KEY, expanded ? "1" : "0");
   } catch (_) {
