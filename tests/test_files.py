@@ -354,6 +354,22 @@ class FileManagerTests(unittest.TestCase):
         self.assertEqual(self._status(lambda: self.manager.save_text("missing.md", "x")), 404)
         self.assertEqual(self._status(lambda: self.manager.save_text("../x.md", "x")), 404)
         self.assertEqual(self._status(lambda: self.manager.save_text("notes.md", "x" * 1_000_001)), 413)
+        big: str = os.path.join(self.root, "big.txt")
+        _write(big, b"x" * 1_000_001)
+        self.assertEqual(self._status(lambda: self.manager.save_text("big.txt", "small")), 413, "an existing big file is refused too")
+
+    def test_save_text_leaves_lookalike_files_alone(self) -> None:
+        for name in ("notes.md.edit.tmp", "notes.md.tmp"):
+            _write(os.path.join(self.root, name), b"keep me")
+        outside: str = os.path.join(self.outside, "target.txt")
+        _write(outside, b"untouched")
+        os.symlink(outside, os.path.join(self.root, "notes.md.edit.tmp.lnk"))
+        self.manager.save_text("notes.md", "new")
+        for name in ("notes.md.edit.tmp", "notes.md.tmp"):
+            with open(os.path.join(self.root, name), "rb") as f:
+                self.assertEqual(f.read(), b"keep me", name)
+        with open(outside, "rb") as f:
+            self.assertEqual(f.read(), b"untouched")
 
     def test_delete_moves_to_trash(self) -> None:
         where: str = self.manager.delete("Archive/Soccer")

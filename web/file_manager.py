@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import tempfile
 import threading
 import time
 from collections import OrderedDict
@@ -354,17 +355,21 @@ class FileManager:
         if os.path.splitext(path)[1].lower() not in _FILES_EDITABLE_EXTENSIONS:
             raise FileActionError(_FILES_ERR_NOT_EDITABLE, HTTPStatus.BAD_REQUEST)
         data: bytes = text.encode(_FILES_EDIT_ENCODING)
-        if len(data) > _FILES_EDIT_MAX_BYTES:
+        if len(data) > _FILES_EDIT_MAX_BYTES or os.path.getsize(path) > _FILES_EDIT_MAX_BYTES:
             raise FileActionError(_FILES_ERR_EDIT_TOO_BIG, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-        temp: str = path + _FILES_EDIT_TEMP_SUFFIX
         with self._lock:
+            temp: str = ""
             try:
-                with open(temp, "wb") as handle:
-                    handle.write(data)
+                # mkstemp makes a new, uniquely named file (created exclusively, never following a link),
+                # so no existing file or symlink next to the target can be overwritten or followed.
+                handle: int
+                handle, temp = tempfile.mkstemp(suffix=_FILES_EDIT_TEMP_SUFFIX, dir=os.path.dirname(path))
+                with os.fdopen(handle, "wb") as stream:
+                    stream.write(data)
                 shutil.copymode(path, temp)
                 os.replace(temp, path)
             except OSError as exc:
-                if os.path.lexists(temp):
+                if temp and os.path.lexists(temp):
                     os.remove(temp)
                 raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
         self._browser.invalidate()
