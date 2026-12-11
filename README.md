@@ -504,6 +504,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.27 — 2026-12-11
+
+- **Nodes** page: the filter works again. A node whose hardware model the radio library has no name for (shown as a number, e.g. `129`) made every search fail, so nothing filtered.
+- The node list now always stores role and hardware model as text.
+
 ### v0.13.26 — 2026-12-11
 
 - New **mesh admin** login (`MeshAdminUsername` / `MeshAdminPassword`), separate from the site admin, for managing the mesh. Sign in from the **Mesh** menu. A site admin counts as a mesh admin.

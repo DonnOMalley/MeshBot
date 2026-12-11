@@ -69,8 +69,8 @@ class NodeRecord:
         long_name: str,
         short_name: str,
         last_seen: datetime,
-        role: str = "",
-        hardware_model: str = "",
+        role: str | int | None = "",
+        hardware_model: str | int | None = "",
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
         hops_away: Optional[int] = None,
@@ -92,14 +92,30 @@ class NodeRecord:
         self.long_name = long_name
         self.short_name = short_name
         self.last_seen = last_seen
-        self.role = role
-        self.hardware_model = hardware_model
+        self.role = NodeRecord.as_text(role)
+        self.hardware_model = NodeRecord.as_text(hardware_model)
         self.latitude = latitude
         self.longitude = longitude
         self.hops_away = hops_away
     # endregion Constructor
 
     # region Public Functions
+    @staticmethod
+    def as_text(value: object) -> str:
+        """Returns *value* as text; "" for None.
+
+        The radio library gives a plain number instead of a name for a role or
+        hardware model it doesn't know yet (e.g. a device newer than the library),
+        and the web pages expect text.
+
+        Args:
+            value: A role or hardware model as received (text, number or None).
+
+        Returns:
+            The value as a string, or "" when it is None.
+        """
+        return "" if value is None else str(value)
+
     def to_dict(self) -> dict:
         """Serialises this record to a JSON-compatible dictionary.
 
@@ -394,8 +410,8 @@ class NodeDatabase:
         node_id: str,
         long_name: str = "",
         short_name: str = "",
-        role: str = "",
-        hardware_model: str = "",
+        role: str | int | None = "",
+        hardware_model: str | int | None = "",
         latitude: float | None = None,
         longitude: float | None = None,
         hops_away: int | None = None,
@@ -427,6 +443,8 @@ class NodeDatabase:
         """
         now: datetime = datetime.now(tz=timezone.utc)
         seen: datetime = NodeDatabase._sanitize_heard_at(heard_at, now)
+        role = NodeRecord.as_text(role)
+        hardware_model = NodeRecord.as_text(hardware_model)
         with self._lock:
             existing: NodeRecord | None = self._nodes.get(node_id)
             if existing is None:
