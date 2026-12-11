@@ -102,7 +102,9 @@ from common.constants import (
     _MESH_ADMIN_AUTH_DISABLED,
     _MESH_ADMIN_AUTH_REQUIRED,
     _MESH_ADMIN_DEFAULT_NEXT,
+    _MESH_ADMIN_ERR_BOT_UNKNOWN,
     _MESH_ADMIN_ERR_NO_NODE,
+    _BOT_NODE_ID_FORMAT,
     _MESH_ADMIN_ERR_OWN_NODE,
     _MESH_ADMIN_ERR_WRITE_HEADER,
     _MESH_ADMIN_FINGERPRINT_PURPOSE,
@@ -935,7 +937,7 @@ class WebServer:
         signed_in: bool = login is not None and bool(stored) and hmac.compare_digest(stored, self._mesh_admin_fingerprint(login))
         return signed_in or self._is_admin()
 
-    def _mesh_admin_auth_error(self):
+    def _mesh_admin_auth_error(self) -> tuple[Response, int]:
         """The 403 returned when a mesh admin API request is not signed in."""
         message: str = _MESH_ADMIN_AUTH_REQUIRED if self._mesh_admin_login() or self._admin_login() else _MESH_ADMIN_AUTH_DISABLED
         return self._no_store(jsonify({"error": message, "auth_required": True})), 403
@@ -963,11 +965,26 @@ class WebServer:
             pass
         return result
 
+    def _bot_id_for_purge(self) -> str:
+        """The bot's own node ID, from its node info or else the radio's node number; "" when neither is known."""
+        result: str = self._bot_node_id()
+        if not result:
+            try:
+                my_node_num: int = int(self._iface.myInfo.my_node_num) if self._iface.myInfo is not None else 0
+                if my_node_num:
+                    result = _BOT_NODE_ID_FORMAT.format(num=my_node_num)
+            except Exception:
+                pass
+        return result
+
     def _remove_from_radio(self, node_id: str) -> str:
         """Asks the bot's radio to forget *node_id* and drops it from the interface's node table.
 
+        The bot's own radio sends no ack for this admin request, so success means
+        the request was sent, not that the radio confirmed it.
+
         Returns:
-            A short result for the log and the API: removed, or failed with the reason.
+            A short result for the log and the API: sent, or failed with the reason.
         """
         result: str = _MESH_ADMIN_RADIO_REMOVED
         try:
@@ -987,9 +1004,12 @@ class WebServer:
         """Removes one node from the bot's node list and the radio's NodeDB (mesh admin only)."""
         response: tuple[Response, int]
         refusal: tuple[Response, int] | None = self._mesh_admin_change_refusal()
+        bot_id: str = self._bot_id_for_purge()
         if refusal is not None:
             response = refusal
-        elif node_id == self._bot_node_id():
+        elif not bot_id:
+            response = self._no_store(jsonify({"error": _MESH_ADMIN_ERR_BOT_UNKNOWN})), 503
+        elif node_id == bot_id:
             response = self._no_store(jsonify({"error": _MESH_ADMIN_ERR_OWN_NODE})), 400
         else:
             removed: NodeRecord | None = self._node_db.remove(node_id)

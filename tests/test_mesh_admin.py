@@ -89,7 +89,7 @@ class MeshAdminTests(unittest.TestCase):
         self._mesh_sign_in()
         res = self.client.post(PURGE_URL, headers=HEADERS)
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.get_json()["radio"], "removed")
+        self.assertEqual(res.get_json()["radio"], "sent")
         self.assertNotIn(NODE_ID, self._ids())
         self.iface.localNode.removeNode.assert_called_once_with(NODE_NUM)
         self.assertNotIn(NODE_ID, self.iface.nodes)
@@ -106,6 +106,23 @@ class MeshAdminTests(unittest.TestCase):
 
     def test_bot_node_refused(self) -> None:
         self._mesh_sign_in()
+        res = self.client.post(f"/api/mesh-admin/nodes/{BOT_ID}/purge", headers=HEADERS)
+        self.assertEqual(res.status_code, 400)
+        self.assertIn(BOT_ID, self._ids())
+
+    def test_unknown_bot_identity_refused(self) -> None:
+        self._mesh_sign_in()
+        self.iface.getMyNodeInfo.return_value = None
+        self.iface.myInfo = None
+        res = self.client.post(PURGE_URL, headers=HEADERS)
+        self.assertEqual(res.status_code, 503)
+        self.assertIn(NODE_ID, self._ids())
+        self.iface.localNode.removeNode.assert_not_called()
+
+    def test_bot_identity_from_node_number(self) -> None:
+        self._mesh_sign_in()
+        self.iface.getMyNodeInfo.return_value = None
+        self.iface.myInfo.my_node_num = 0xABCD
         res = self.client.post(f"/api/mesh-admin/nodes/{BOT_ID}/purge", headers=HEADERS)
         self.assertEqual(res.status_code, 400)
         self.assertIn(BOT_ID, self._ids())

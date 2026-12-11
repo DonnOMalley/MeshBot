@@ -664,9 +664,12 @@ _MESH_ADMIN_WRITE_HEADER: str = "X-MeshBot-Mesh"
 _MESH_ADMIN_WRITE_HEADER_VALUE: str = "1"
 _MESH_ADMIN_ERR_WRITE_HEADER: str = "This change must come from the Nodes page."
 _MESH_ADMIN_ERR_NO_NODE: str = "That node is not in the node list."
+_MESH_ADMIN_ERR_BOT_UNKNOWN: str = "The bot's radio isn't ready, so nodes can't be purged right now. Try again shortly."
+_BOT_NODE_ID_FORMAT: str = "!{num:08x}"
 _MESH_ADMIN_ERR_OWN_NODE: str = "The bot's own node can't be purged."
-_MESH_ADMIN_PURGE_LOG: str = "[MESH ADMIN] Purged node {node_id} ({name}); radio NodeDB: {radio}"
-_MESH_ADMIN_RADIO_REMOVED: str = "removed"
+_MESH_ADMIN_PURGE_LOG: str = "[MESH ADMIN] Purged node {node_id} ({name}); radio NodeDB remove request: {radio}"
+# The bot's own radio sends no ack for a remove request, so "sent" is all the bot can know.
+_MESH_ADMIN_RADIO_REMOVED: str = "sent"
 _MESH_ADMIN_RADIO_FAILED: str = "failed ({error})"
 # endregion Mesh admin
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit

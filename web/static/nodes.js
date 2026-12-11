@@ -26,7 +26,7 @@ async function purgeNode(nodeId) {
       if (body.auth_required) location.reload();
       return;
     }
-    if (body.radio && body.radio !== "removed") alert(`Removed from the node list, but the radio could not remove it: ${body.radio}`);
+    if (body.radio && body.radio !== "sent") alert(`Removed from the node list, but the radio could not remove it: ${body.radio}`);
     fetchNodes();
   } catch (_) {
     alert("Network error — the node was not purged.");
