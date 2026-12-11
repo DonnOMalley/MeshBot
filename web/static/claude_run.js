@@ -61,6 +61,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function clAskContinue(id, title, cwd) {
   _clRunSetResume({ id, title, cwd });
   _clAskSetOpen(true);
+  _clSetExpanded(false); // the expanded conversation would cover the Ask Claude form
   document.body.classList.remove("cl-reading");
   document.getElementById("cl-ask").scrollIntoView({ behavior: "smooth", block: "start" });
   document.getElementById("cl-prompt").focus();

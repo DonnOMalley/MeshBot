@@ -248,6 +248,9 @@ class DriveLoginTests(unittest.TestCase):
         self.assertIn('src="/static/files.js"', html)
         self.assertIn('href="/drive/logout"', html)
         self.assertNotIn('href="/admin/logout"', html)
+        # Drive is a plain nav link to /files, not a dropdown.
+        self.assertRegex(html, r'<a href="/files" class="nav-link[^"]*">[^<]*Drive</a>')
+        self.assertNotRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*Drive')
         self.assertEqual(self.client.get("/api/files?path=Archive").status_code, 200)
         res = self.client.post("/api/files/folder", json={"path": "", "name": "Taxes"}, headers=WRITE_HEADERS)
         self.assertEqual(res.get_json(), {"path": "Taxes"})

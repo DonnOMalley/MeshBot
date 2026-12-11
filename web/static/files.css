@@ -192,9 +192,36 @@
 
 .fl-preview-title {
   margin: 0;
-  padding-right: 36px;
+  padding-right: 120px; /* room for Expand and the close button */
   font-size: 16px;
   word-break: break-word;
+}
+
+/* Sits in the dialog header, just left of the close button */
+.fl-preview-expand {
+  position: absolute;
+  top: 10px;
+  right: 46px;
+  z-index: 1;
+  padding: 3px 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fl-preview-expand:hover {
+  border-color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  /* The dialog already fills a phone; the close button is pinned differently there */
+  .fl-preview-expand {
+    display: none;
+  }
 }
 
 .fl-preview-body {
@@ -308,8 +335,53 @@
   }
 }
 
+/* Expanded: the dialog fills the browser window and the content grows to use it.
+   Not on phones, where there is no Expand button and the dialog keeps its safe-area margins. */
+@media (min-width: 641px) {
+  .fl-preview.fl-expanded {
+    width: calc(100vw - 16px);
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+    max-width: none;
+    max-height: none;
+    margin: 8px;
+  }
+
+  .fl-preview.fl-expanded .ev-dialog-inner {
+    height: 100%;
+    box-sizing: border-box;
+  }
+
+  .fl-preview.fl-expanded .fl-preview-body {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .fl-preview.fl-expanded .fl-preview-body iframe,
+  .fl-preview.fl-expanded .fl-preview-body pre,
+  .fl-preview.fl-expanded .fl-edit-pane,
+  .fl-preview.fl-expanded .fl-editor {
+    height: 100%;
+    max-height: none;
+  }
+
+  .fl-preview.fl-expanded .fl-preview-body img,
+  .fl-preview.fl-expanded .fl-preview-body video {
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .fl-preview.fl-expanded .fl-edit-split,
+  .fl-preview.fl-expanded .fl-edit-live {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+  }
+}
+
 .fl-preview-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }

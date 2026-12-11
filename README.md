@@ -515,6 +515,26 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.34 — 2026-12-11
+
+- Review fixes for the Expand / Drive changes (v0.13.30–33): browser storage failures no longer break the Files page; the Files preview actions wrap on narrow screens; a saved Expand choice is ignored on phones; **Continue this session** and **Back** leave the expanded conversation so the Ask Claude form is not covered; Continue and Expand no longer spread apart in the header; and a test now guards the plain Drive link.
+
+### v0.13.33 — 2026-12-11
+
+- **Expand button placement.** On the Claude page the conversation header now reads: session name, **Continue this session**, then **Expand** / **Shrink** pinned to the right. On the Files page the **Expand** button moved up into the preview header, just left of the close button.
+
+### v0.13.32 — 2026-12-11
+
+- **Drive menu is now a single link.** **Drive** goes straight to the Files page instead of opening a one-item dropdown. The Drive **Sign out** link (for visitors not signed in as admin) moved to the Files page header.
+
+### v0.13.31 — 2026-12-11
+
+- **Claude page: Expand button on the conversation.** Pick a session, then press **Expand** to read the conversation filling the whole browser window (**Shrink** or Esc puts it back).
+
+### v0.13.30 — 2026-12-11
+
+- **Files page: Expand button.** The file preview and editor now have an **Expand** button that makes the window fill the whole browser page, so you can view and edit files full size without opening a new tab (**Shrink** puts it back). The choice is remembered.
+
 ### v0.13.29 — 2026-12-11
 
 - **Files page: edit text files.** Opening a `.md`, `.txt`, `.csv`, `.log` or `.json` file now has an **Edit** button. Markdown files get a formatting toolbar (bold, italic, heading, lists, checkbox, quote, link, code; Ctrl/Cmd+B, I, K and S work too) and a live formatted preview beside the text, and the Markdown is written for you. **Save** replaces the file safely (new text is written to a temp file, then swapped in); Cancel discards. Files up to 1 MB; new endpoint `POST /api/files/save`.

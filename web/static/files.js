@@ -92,6 +92,8 @@ let _flSearchTimer = null;
 let _flSearchSeq = 0;
 let _flNavSeq = 0; // the newest folder request; older replies are ignored
 let _flResults = null; // search results while a search is showing, else null
+const FL_EXPAND_KEY = "fl-preview-expanded"; // localStorage: "1" when the preview fills the window
+const FL_PHONE_QUERY = "(max-width: 640px)"; // keep in step with the Expand button rule in files.css
 const _flUploadQueue = []; // {file, folder, name, report} waiting to upload, one at a time
 let _flUploading = false;
 
@@ -102,6 +104,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".fl-sort").forEach((btn) => btn.addEventListener("click", () => _flSetSort(btn.dataset.sort)));
   document.getElementById("fl-preview-close").addEventListener("click", _flClosePreview);
   const preview = document.getElementById("fl-preview");
+  document.getElementById("fl-preview-expand").addEventListener("click", () => _flSetExpanded(!preview.classList.contains("fl-expanded")));
+  _flSetExpanded(_flLoadExpanded(), false); // applying the saved choice must not overwrite it
   preview.addEventListener("close", _flClearPreview);
   preview.addEventListener("click", (e) => {
     if (e.target === preview) _flClosePreview(); // click on the backdrop
@@ -976,6 +980,31 @@ function _flMarkdownUrlAllowed(value, schemes) {
     allowed = false; // relative or malformed
   }
   return allowed;
+}
+
+// Makes the preview dialog fill the browser window (or puts it back) and remembers the choice.
+function _flSetExpanded(expanded, remember = true) {
+  document.getElementById("fl-preview").classList.toggle("fl-expanded", expanded);
+  const button = document.getElementById("fl-preview-expand");
+  button.setAttribute("aria-pressed", String(expanded));
+  button.innerHTML = expanded ? "&#9974; Shrink" : "&#9974; Expand";
+  if (!remember) return;
+  try {
+    localStorage.setItem(FL_EXPAND_KEY, expanded ? "1" : "0");
+  } catch (_) {
+    /* storage unavailable: the choice just isn't remembered */
+  }
+}
+
+// The remembered Expand choice; off when storage is unavailable or on a phone (no Expand button there).
+function _flLoadExpanded() {
+  let expanded = false;
+  try {
+    expanded = localStorage.getItem(FL_EXPAND_KEY) === "1" && !window.matchMedia(FL_PHONE_QUERY).matches;
+  } catch (_) {
+    /* storage unavailable */
+  }
+  return expanded;
 }
 
 function _flClosePreview() {

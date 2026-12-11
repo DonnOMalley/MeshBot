@@ -286,6 +286,15 @@ body.claude-page main.cl-main {
   padding: 0 6px 0 0;
 }
 
+/* Pinned to the right end of the conversation header, also when expanded */
+#cl-continue {
+  margin-left: 0; /* sits right after the session name */
+}
+
+.cl-expand-btn {
+  margin-left: auto;
+}
+
 .cl-detail-meta {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -678,6 +687,23 @@ body.claude-page main.cl-main {
 
 .cl-run-denied li .cl-tool-text {
   margin-left: 8px;
+}
+
+/* Expanded: the conversation panel covers the whole browser window */
+body.claude-page.cl-expanded .cl-detail-panel {
+  position: fixed;
+  inset: 8px;
+  z-index: 200;
+  display: flex;
+  max-height: none;
+  background: var(--surface);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+
+body.claude-page.cl-expanded .cl-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* Phones: one column; picking a session swaps the list for the conversation. */

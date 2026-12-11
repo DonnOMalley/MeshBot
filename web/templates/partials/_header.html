@@ -52,15 +52,7 @@
   <a href="/events" class="nav-link{% if active_page == 'events' %} active{% endif %}">&#127881; Events</a>
   {% set _drive_active = active_page in ['files', 'drive_login'] %}
   {% if has_file_access %}
-  <div class="nav-dropdown nav-dropdown-left">
-    <button class="nav-dropdown-trigger{% if _drive_active %} active{% endif %}" aria-haspopup="true">&#9729;&#65039; Drive <span class="nav-caret">&#9662;</span></button>
-    <div class="nav-dropdown-menu" role="menu">
-      <a href="/files" class="nav-dropdown-item{% if active_page == 'files' %} active{% endif %}" role="menuitem">&#128193; Files</a>
-      {% if not is_admin %}
-      <a href="/drive/logout" class="nav-dropdown-item" role="menuitem">&#128682; Sign out</a>
-      {% endif %}
-    </div>
-  </div>
+  <a href="/files" class="nav-link{% if _drive_active %} active{% endif %}">&#9729;&#65039; Drive</a>
   {% elif file_access_enabled %}
   <a href="/drive/login?next=/files" class="nav-link{% if _drive_active %} active{% endif %}" title="Sign in to the Drive">&#128274; Drive</a>
   {% endif %}
