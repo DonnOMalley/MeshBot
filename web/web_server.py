@@ -177,6 +177,7 @@ from common.constants import (
     _FILES_SEARCH_MIN_CHARS,
     _FILES_SEARCH_TOO_SHORT,
     _FILES_UNSANDBOXED_TYPES,
+    _FILES_ERR_BAD_REQUEST,
     _FILES_ERR_BAD_UPLOAD,
     _FILES_ERR_UPLOAD_OFFSET,
     _FILES_ERR_WRITE_HEADER,
@@ -1232,11 +1233,14 @@ class WebServer:
         """
         result: Response | tuple[Response, int] | None = self._files_change_refusal()
         if result is None:
-            body: dict = request.get_json(force=True, silent=True) or {}
-            try:
-                result = self._no_store(jsonify(action(body)))
-            except FileActionError as exc:
-                result = self._no_store(jsonify({"error": str(exc)})), exc.status
+            body: object = request.get_json(force=True, silent=True)
+            if not isinstance(body, dict):
+                result = self._no_store(jsonify({"error": _FILES_ERR_BAD_REQUEST})), 400
+            else:
+                try:
+                    result = self._no_store(jsonify(action(body)))
+                except FileActionError as exc:
+                    result = self._no_store(jsonify({"error": str(exc)})), exc.status
         return result
 
     def _files_upload_chunk(self) -> Response | tuple[Response, int]:

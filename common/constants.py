@@ -869,6 +869,11 @@ _FILES_UPLOAD_ID_PATTERN: str = r"[0-9a-f]{32}"
 _FILES_UNIQUE_NAME_FORMAT: str = "{stem} ({n}){ext}"
 _FILES_UNIQUE_NAME_TRIES: int = 1000
 _FILES_NAME_MAX_BYTES: int = 255
+# First code point that is not a control character; names may not contain anything below it.
+_FILES_NAME_FIRST_PRINTABLE: int = 32
+# How many finished uploads are remembered, so a retried last chunk (reply lost) is answered
+# with the saved file instead of being uploaded again as "name (1).ext".
+_FILES_COMPLETED_UPLOADS_KEPT: int = 200
 # Characters Windows can't use in a name, so the drive stays readable on any computer.
 _FILES_NAME_FORBIDDEN_CHARS: str = '<>:"/\\|?*'
 # Sent by the page with every change. Other sites can't add it to a request without the browser
@@ -889,6 +894,7 @@ _FILES_ERR_EXISTS: str = "Something called \"{name}\" is already in this folder.
 _FILES_ERR_NOT_FOLDER: str = "That folder doesn't exist."
 _FILES_ERR_ROOT: str = "The Files folder itself can't be renamed or deleted."
 _FILES_ERR_BAD_UPLOAD: str = "That upload request is not valid."
+_FILES_ERR_BAD_REQUEST: str = "That request is not valid."
 _FILES_ERR_UPLOAD_OFFSET: str = "The upload got out of step; it will continue from where the server is."
 _FILES_ERR_UPLOAD_SIZE: str = "The upload sent more data than the file's size."
 _FILES_ERR_NO_SPACE: str = "There isn't enough free space on the drive for that file."

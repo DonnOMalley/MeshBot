@@ -6,11 +6,13 @@ import re
 import shutil
 import threading
 import time
+from collections import OrderedDict
 from datetime import datetime
 from http import HTTPStatus
 from typing import BinaryIO
 
 from common.constants import (
+    _FILES_COMPLETED_UPLOADS_KEPT,
     _FILES_ERR_BAD_UPLOAD,
     _FILES_ERR_EXISTS,
     _FILES_ERR_NAME_CHARS,
@@ -25,6 +27,7 @@ from common.constants import (
     _FILES_ERR_UNIQUE,
     _FILES_ERR_UPLOAD_OFFSET,
     _FILES_ERR_UPLOAD_SIZE,
+    _FILES_NAME_FIRST_PRINTABLE,
     _FILES_NAME_FORBIDDEN_CHARS,
     _FILES_NAME_MAX_BYTES,
     _FILES_NOT_FOUND,
@@ -41,9 +44,6 @@ from common.constants import (
 from web.file_action_error import FileActionError
 from web.file_browser import FileBrowser
 
-# First code point that is not a control character.
-_FIRST_PRINTABLE: int = 32
-
 
 class FileManager:
     """Makes the changes the Files page asks for, always inside the browser's root.
@@ -53,7 +53,9 @@ class FileManager:
     page can't see it) but on the same drive (so the move is instant). Uploads
     arrive in chunks into ``<uploads dir>/<upload id>.part``; when the last chunk
     lands the file is moved into its folder, getting a ``name (1).ext`` style name
-    if the name is taken, so nothing is ever overwritten.
+    if the name is taken, so nothing is ever overwritten. Chunks of one upload are
+    handled one at a time, and a finished upload is remembered so a retried last
+    chunk gets the saved file back instead of a second copy.
 
     Every method raises ``FileActionError`` with a plain-English message when the
     change can't be made.
@@ -64,6 +66,8 @@ class FileManager:
     _trash_dir: str
     _uploads_dir: str
     _lock: threading.Lock
+    _upload_locks: dict[str, threading.Lock]
+    _completed: OrderedDict[str, tuple[int, str]]
     # endregion Protected Variables
 
     # region Constructor
@@ -79,6 +83,8 @@ class FileManager:
         self._trash_dir = trash_dir
         self._uploads_dir = uploads_dir
         self._lock = threading.Lock()
+        self._upload_locks = {}
+        self._completed = OrderedDict()
     # endregion Constructor
 
     # region Protected Functions
@@ -120,6 +126,53 @@ class FileManager:
                         os.remove(item.path)
         except OSError:
             pass
+
+    def _upload_lock(self, upload_id: str) -> threading.Lock:
+        """The lock that keeps chunks of one upload from being written at the same time."""
+        with self._lock:
+            lock: threading.Lock = self._upload_locks.setdefault(upload_id, threading.Lock())
+        return lock
+
+    def _finish_upload(self, upload_id: str, part: str, folder: str, name: str, size: int) -> dict:
+        """Moves a complete upload into its folder under a free name and remembers it."""
+        with self._lock:
+            target: str = self._unique_path(folder, name)
+            try:
+                os.rename(part, target)
+            except OSError as exc:
+                raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
+            rel: str = self._browser.relative(target)
+            self._completed[upload_id] = (size, rel)
+            while len(self._completed) > _FILES_COMPLETED_UPLOADS_KEPT:
+                self._completed.popitem(last=False)
+            self._upload_locks.pop(upload_id, None)
+        self._browser.invalidate()
+        return {"received": size, "done": True, "path": rel}
+
+    def _store_chunk(self, upload_id: str, folder: str, name: str, offset: int, size: int, stream: BinaryIO) -> dict:
+        """Checks where a chunk starts, appends it, and finishes the upload when it is complete.
+
+        The caller holds this upload's lock.
+        """
+        finished: tuple[int, str] | None = self._completed.get(upload_id)
+        result: dict
+        if finished is not None and finished[0] == size:
+            result = {"received": size, "done": True, "path": finished[1]}
+        else:
+            os.makedirs(self._uploads_dir, exist_ok=True)
+            part: str = os.path.join(self._uploads_dir, upload_id + _FILES_PART_SUFFIX)
+            if offset == 0:
+                self._remove_stale_parts()
+                self._check_space(size)
+                open(part, "wb").close()
+            if not os.path.isfile(part) or os.path.getsize(part) != offset:
+                raise FileActionError(_FILES_ERR_UPLOAD_OFFSET, HTTPStatus.CONFLICT)
+            stored: int = offset + self._append(part, stream, size - offset)
+            if stored > size:
+                os.remove(part)
+                raise FileActionError(_FILES_ERR_UPLOAD_SIZE, HTTPStatus.BAD_REQUEST)
+            result = self._finish_upload(upload_id, part, folder, name, size) if stored == size else {"received": stored}
+        return result
 
     def _check_space(self, needed: int) -> None:
         """Refuses an upload that would leave less than the reserve free on the drive."""
@@ -167,7 +220,7 @@ class FileManager:
             raise FileActionError(_FILES_ERR_NAME_EMPTY, HTTPStatus.BAD_REQUEST)
         if set(cleaned) == {"."}:
             raise FileActionError(_FILES_ERR_NAME_DOTS, HTTPStatus.BAD_REQUEST)
-        if any(ch in _FILES_NAME_FORBIDDEN_CHARS or ord(ch) < _FIRST_PRINTABLE for ch in cleaned):
+        if any(ch in _FILES_NAME_FORBIDDEN_CHARS or ord(ch) < _FILES_NAME_FIRST_PRINTABLE for ch in cleaned):
             raise FileActionError(_FILES_ERR_NAME_CHARS, HTTPStatus.BAD_REQUEST)
         if cleaned.endswith("."):
             raise FileActionError(_FILES_ERR_NAME_END, HTTPStatus.BAD_REQUEST)
@@ -242,14 +295,20 @@ class FileManager:
         return os.path.relpath(target, self._trash_dir).replace(os.sep, "/")
 
     def received(self, upload_id: str) -> int:
-        """How many bytes of an unfinished upload the server has (0 if it has none).
+        """How many bytes of an upload the server has: all of them once it has finished, 0 if it has none.
 
         Args:
             upload_id: The upload's id.
         """
         part: str = os.path.join(self._uploads_dir, upload_id + _FILES_PART_SUFFIX)
         valid: bool = re.fullmatch(_FILES_UPLOAD_ID_PATTERN, upload_id) is not None
-        return os.path.getsize(part) if valid and os.path.isfile(part) else 0
+        finished: tuple[int, str] | None = self._completed.get(upload_id)
+        count: int = 0
+        if finished is not None:
+            count = finished[0]
+        elif valid and os.path.isfile(part):
+            count = os.path.getsize(part)
+        return count
 
     def receive_chunk(self, folder_rel: str, name: str, upload_id: str, offset: int, size: int, stream: BinaryIO, length: int) -> dict:
         """Stores one chunk of an upload, and files the upload away once it is complete.
@@ -257,6 +316,8 @@ class FileManager:
         A chunk at offset 0 starts (or restarts) the upload. Later chunks must start
         exactly where the stored data ends; if not, nothing is written and the
         error tells the page how much the server has, so it can carry on from there.
+        Chunks of the same upload are handled one at a time, and any chunk of an
+        upload that has already finished gets the finished reply again.
 
         Args:
             folder_rel: Root-relative folder the file goes in.
@@ -284,29 +345,7 @@ class FileManager:
             or length > _FILES_UPLOAD_CHUNK_BYTES or offset + length > size
         ):
             raise FileActionError(_FILES_ERR_BAD_UPLOAD, HTTPStatus.BAD_REQUEST)
-        os.makedirs(self._uploads_dir, exist_ok=True)
-        part: str = os.path.join(self._uploads_dir, upload_id + _FILES_PART_SUFFIX)
-        if offset == 0:
-            self._remove_stale_parts()
-            self._check_space(size)
-            open(part, "wb").close()
-        stored: int = os.path.getsize(part) if os.path.isfile(part) else 0
-        if not os.path.isfile(part) or stored != offset:
-            raise FileActionError(_FILES_ERR_UPLOAD_OFFSET, HTTPStatus.CONFLICT)
-        written: int = self._append(part, stream, size - offset)
-        stored += written
-        if stored > size:
-            os.remove(part)
-            raise FileActionError(_FILES_ERR_UPLOAD_SIZE, HTTPStatus.BAD_REQUEST)
-        result: dict = {"received": stored}
-        if stored == size:
-            with self._lock:
-                target: str = self._unique_path(folder, clean)
-                try:
-                    os.rename(part, target)
-                except OSError as exc:
-                    raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
-            self._browser.invalidate()
-            result = {"received": stored, "done": True, "path": self._browser.relative(target)}
+        with self._upload_lock(upload_id):
+            result: dict = self._store_chunk(upload_id, folder, clean, offset, size, stream)
         return result
     # endregion Public Functions

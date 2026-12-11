@@ -5,6 +5,7 @@ import io
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 from unittest.mock import MagicMock
 
@@ -273,12 +274,57 @@ class FileManagerTests(unittest.TestCase):
         self.assertEqual(self._status(lambda: self._chunk(b"ef", 4, 6)), 409, "gap")
         self.assertEqual(self.manager.received(UPLOAD_ID), 3)
         self.assertTrue(self._chunk(b"def", 3, 6)["done"])
-        self.assertEqual(self._status(lambda: self._chunk(b"x", 5, 6)), 409, "no part file any more")
+        self.assertTrue(self._chunk(b"x", 5, 6)["done"], "a late chunk of a finished upload changes nothing")
+        with open(os.path.join(self.root, "clip.bin"), "rb") as f:
+            self.assertEqual(f.read(), b"abcdef")
+        other: str = "f" * 32
+        self.assertEqual(self._status(lambda: self.manager.receive_chunk("", "a.bin", other, 3, 6, io.BytesIO(b"def"), 3)), 409, "no part file")
         self.assertEqual(self._status(lambda: self._chunk(b"toolong", 0, 3)), 400)
         self.assertEqual(self._status(lambda: self.manager.receive_chunk("", "a.txt", "../../evil", 0, 1, io.BytesIO(b"x"), 1)), 400)
         self.assertEqual(self._status(lambda: self._chunk(b"x", 0, 1, folder="../secret")), 404)
         self.assertEqual(self._status(lambda: self._chunk(b"x", 0, 1, name="../x")), 400)
         self.assertEqual(self.manager.received("../../etc/passwd"), 0)
+
+    def test_retried_last_chunk_is_not_saved_twice(self) -> None:
+        self._chunk(b"abc", 0, 6)
+        first: dict = self._chunk(b"def", 3, 6)
+        again: dict = self._chunk(b"def", 3, 6)  # the reply to the first was lost
+        self.assertEqual(again, first)
+        self.assertEqual(self.manager.received(UPLOAD_ID), 6, "a finished upload reports all its bytes")
+        self.assertEqual(self._chunk(b"", 6, 6), first, "what the page sends after a 409 saying all bytes arrived")
+        self.assertFalse(os.path.exists(os.path.join(self.root, "clip (1).bin")))
+
+    def test_same_chunk_twice_at_once(self) -> None:
+        self._chunk(b"abc", 0, 6)
+        started: threading.Event = threading.Event()
+        release: threading.Event = threading.Event()
+
+        class SlowStream(io.BytesIO):
+            def read(self, n: int = -1) -> bytes:
+                started.set()
+                release.wait(5)
+                return super().read(n)
+
+        outcomes: list[object] = []
+
+        def send(stream: io.BytesIO) -> None:
+            try:
+                outcomes.append(self.manager.receive_chunk("", "clip.bin", UPLOAD_ID, 3, 6, stream, 3))
+            except FileActionError as exc:
+                outcomes.append(exc.status)
+
+        first: threading.Thread = threading.Thread(target=send, args=(SlowStream(b"def"),))
+        first.start()
+        started.wait(5)
+        second: threading.Thread = threading.Thread(target=send, args=(io.BytesIO(b"def"),))
+        second.start()
+        release.set()
+        first.join(5)
+        second.join(5)
+        self.assertEqual(len(outcomes), 2)
+        self.assertTrue(all(isinstance(o, dict) and o["path"] == "clip.bin" for o in outcomes), outcomes)
+        with open(os.path.join(self.root, "clip.bin"), "rb") as f:
+            self.assertEqual(f.read(), b"abcdef", "the chunk was written once")
 
     def test_empty_file(self) -> None:
         self.assertEqual(self._chunk(b"", 0, 0, name="empty.txt")["path"], "empty.txt")
@@ -317,6 +363,10 @@ class FilesChangeRouteTests(FilesPageTests):
         self.assertEqual(res.status_code, 200)
         self.assertTrue(res.get_json()["trash"].endswith("/Taxes 2026"))
         self.assertNotIn("Taxes 2026", [e["name"] for e in self.client.get("/api/files").get_json()["entries"]])
+        for body in ([], "text", 5, None):
+            res = self.client.post("/api/files/folder", json=body, headers=WRITE_HEADERS)
+            self.assertEqual(res.status_code, 400, repr(body))
+        self.assertEqual(self.client.post("/api/files/rename", data=b"not json", headers=WRITE_HEADERS).status_code, 400)
 
     def test_upload_route(self) -> None:
         self._sign_in()
