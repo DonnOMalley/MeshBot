@@ -121,6 +121,18 @@ from common.constants import (
     _MESH_ADMIN_USERNAME_CONFIG_KEY,
     _MESH_ADMIN_WRITE_HEADER,
     _MESH_ADMIN_WRITE_HEADER_VALUE,
+    _FILE_ACCESS_AUTH_DISABLED,
+    _FILE_ACCESS_AUTH_REQUIRED,
+    _FILE_ACCESS_DEFAULT_NEXT,
+    _FILE_ACCESS_FINGERPRINT_PURPOSE,
+    _FILE_ACCESS_LOGIN_PAGE_ID,
+    _FILE_ACCESS_LOGIN_PATH,
+    _FILE_ACCESS_LOGIN_TEXT,
+    _FILE_ACCESS_LOGIN_TITLE,
+    _FILE_ACCESS_LOGOUT_PATH,
+    _FILE_ACCESS_PASSWORD_CONFIG_KEY,
+    _FILE_ACCESS_SESSION_KEY,
+    _FILE_ACCESS_USERNAME_CONFIG_KEY,
     _CLAUDE_ALLOW_BYPASS_CONFIG_KEY,
     _CLAUDE_HOME_DIR,
     _CLAUDE_MODE_BYPASS,
@@ -955,6 +967,33 @@ class WebServer:
             refusal = self._no_store(jsonify({"error": _MESH_ADMIN_ERR_WRITE_HEADER})), 403
         return refusal
 
+    def _file_access_login(self) -> tuple[str, str] | None:
+        """Reads ``FileAccessUsername``/``FileAccessPassword`` from the config file; None unless both are set."""
+        username: str | None = self._config_passcode(_FILE_ACCESS_USERNAME_CONFIG_KEY)
+        password: str | None = self._config_passcode(_FILE_ACCESS_PASSWORD_CONFIG_KEY)
+        return (username, password) if username and password else None
+
+    def _file_access_fingerprint(self, login: tuple[str, str]) -> str:
+        """Value kept in the session cookie for a browser signed in to the Drive."""
+        return self._passcode_fingerprint(login[0] + "\n" + login[1], _FILE_ACCESS_FINGERPRINT_PURPOSE)
+
+    def _has_file_access(self) -> bool:
+        """True when this browser session may use the Drive (the Files page and its API).
+
+        A signed-in site admin always may. Otherwise the session must have signed
+        in with the current Drive login, which is read from the config file on
+        every check, so changing it signs everyone out of the Drive.
+        """
+        login: tuple[str, str] | None = self._file_access_login()
+        stored: str = str(session.get(_FILE_ACCESS_SESSION_KEY, ""))
+        signed_in: bool = login is not None and bool(stored) and hmac.compare_digest(stored, self._file_access_fingerprint(login))
+        return signed_in or self._is_admin()
+
+    def _file_access_auth_error(self) -> tuple[Response, int]:
+        """The 403 returned when a Drive API request is not signed in."""
+        message: str = _FILE_ACCESS_AUTH_REQUIRED if self._file_access_login() or self._admin_login() else _FILE_ACCESS_AUTH_DISABLED
+        return self._no_store(jsonify({"error": message, "auth_required": True})), 403
+
     def _bot_node_id(self) -> str:
         """The bot's own node ID (e.g. ``'!deadbeef'``), or "" when the radio can't say."""
         result: str = ""
@@ -1135,6 +1174,8 @@ class WebServer:
             "is_admin": self._is_admin(),
             "is_mesh_admin": self._is_mesh_admin(),
             "mesh_admin_enabled": self._mesh_admin_login() is not None,
+            "has_file_access": self._has_file_access(),
+            "file_access_enabled": self._file_access_login() is not None,
             "pihole_admin_url": pihole_url,
         }
         return context
@@ -1218,6 +1259,7 @@ class WebServer:
         ok: bool = (
             value.startswith("/") and not value.startswith("//") and "\\" not in value
             and not value.startswith("/admin/") and not value.startswith("/mesh-admin/")
+            and not value.startswith("/drive/")
         )
         return value if ok else default
 
@@ -1403,13 +1445,13 @@ class WebServer:
     def _files_change_refusal(self) -> Response | tuple[Response, int] | None:
         """Why a change on the Files page must be refused, or None when it may go ahead.
 
-        A change needs the admin sign-in, the page's own ``X-MeshBot-Files`` header
+        A change needs the Drive (or site admin) sign-in, the page's own ``X-MeshBot-Files`` header
         (another site can't send it without the browser asking this server first, so
         forged cross-site changes are stopped), and the drive to be plugged in.
         """
         refusal: Response | tuple[Response, int] | None = None
-        if not self._is_admin():
-            refusal = self._admin_auth_error()
+        if not self._has_file_access():
+            refusal = self._file_access_auth_error()
         elif request.headers.get(_FILES_WRITE_HEADER) != _FILES_WRITE_HEADER_VALUE:
             refusal = self._no_store(jsonify({"error": _FILES_ERR_WRITE_HEADER})), 403
         elif not self._files.available:
@@ -1717,6 +1759,25 @@ class WebServer:
         def mesh_admin_logout():
             session.pop(_MESH_ADMIN_SESSION_KEY, None)
             return redirect(_MESH_ADMIN_DEFAULT_NEXT)
+
+        @self._app.route(_FILE_ACCESS_LOGIN_PATH, methods=["GET", "POST"])
+        def drive_login():
+            target: str = self._safe_next(request.values.get("next"), _FILE_ACCESS_DEFAULT_NEXT)
+            if self._has_file_access():
+                return redirect(target)
+
+            def sign_in(login: tuple[str, str]) -> None:
+                session[_FILE_ACCESS_SESSION_KEY] = self._file_access_fingerprint(login)
+
+            return self._login_page(
+                self._file_access_login(), self._admin_auth_failures, sign_in, target, _FILE_ACCESS_AUTH_DISABLED,
+                {"login_title": _FILE_ACCESS_LOGIN_TITLE, "login_text": _FILE_ACCESS_LOGIN_TEXT, "login_action": _FILE_ACCESS_LOGIN_PATH, "login_page": _FILE_ACCESS_LOGIN_PAGE_ID},
+            )
+
+        @self._app.route(_FILE_ACCESS_LOGOUT_PATH)
+        def drive_logout():
+            session.pop(_FILE_ACCESS_SESSION_KEY, None)
+            return redirect("/")
 
         @self._app.route("/api/mesh-admin/nodes/<string:node_id>/purge", methods=["POST"])
         def api_mesh_admin_purge(node_id: str):
@@ -2103,8 +2164,8 @@ class WebServer:
         @self._app.route("/files")
         def files_page() -> Response | str:
             page: Response | str
-            if not self._is_admin():
-                page = self._admin_login_redirect()
+            if not self._has_file_access():
+                page = redirect(_FILE_ACCESS_LOGIN_PATH + "?next=" + quote(request.path, safe="/"))
             else:
                 page = render_template("files.html", bot_name=self._bot_name, bot_description=self._bot_description)
             return page
@@ -2112,8 +2173,8 @@ class WebServer:
         @self._app.route("/api/files", methods=["GET"])
         def api_files() -> Response | tuple[Response, int]:
             result: Response | tuple[Response, int]
-            if not self._is_admin():
-                result = self._admin_auth_error()
+            if not self._has_file_access():
+                result = self._file_access_auth_error()
             elif not self._files.available:
                 result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:
@@ -2128,8 +2189,8 @@ class WebServer:
         def api_files_search() -> Response | tuple[Response, int]:
             result: Response | tuple[Response, int]
             query: str = request.args.get(_FILES_QUERY_SEARCH, "").strip()
-            if not self._is_admin():
-                result = self._admin_auth_error()
+            if not self._has_file_access():
+                result = self._file_access_auth_error()
             elif not self._files.available:
                 result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             elif len(query) < _FILES_SEARCH_MIN_CHARS:
@@ -2141,8 +2202,8 @@ class WebServer:
         @self._app.route("/api/files/download", methods=["GET"])
         def api_files_download() -> Response | tuple[Response, int]:
             result: Response | tuple[Response, int]
-            if not self._is_admin():
-                result = self._admin_auth_error()
+            if not self._has_file_access():
+                result = self._file_access_auth_error()
             elif not self._files.available:
                 result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:

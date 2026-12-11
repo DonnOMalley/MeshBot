@@ -71,6 +71,12 @@ AdminPassword    =
 MeshAdminUsername =
 MeshAdminPassword =
 
+; Drive login, for the Drive menu's Files page (the personal cloud files on the
+; external drive). Opens no Administration pages; a signed-in admin can use the
+; Drive too. Leave either blank so only the admin can open the Drive.
+FileAccessUsername =
+FileAccessPassword =
+
 ; Ask Claude (Claude page): admins can run Claude Code requests on this computer.
 ; ClaudePath: where the `claude` command is, if it is not on the bot's PATH
 ; (~/.local/bin/claude is found on its own). Leave blank to search.

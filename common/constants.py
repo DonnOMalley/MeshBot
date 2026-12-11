@@ -643,7 +643,7 @@ _ADMIN_AUTH_WRONG: str = "That username or password is not right."
 _ADMIN_LOGIN_PATH: str = "/admin/login"
 _ADMIN_LOGIN_PAGE_ID: str = "admin_login"
 _ADMIN_LOGIN_TITLE: str = "Administration"
-_ADMIN_LOGIN_TEXT: str = "Sign in as admin to use the Console, Claude and Storage pages."
+_ADMIN_LOGIN_TEXT: str = "Sign in as admin to use the Console, Claude and Storage pages and the Drive."
 # region Mesh admin
 # A second, narrower login for managing the mesh (e.g. purging a node). It opens
 # no Administration pages; a signed-in site admin counts as a mesh admin too.
@@ -672,6 +672,23 @@ _MESH_ADMIN_PURGE_LOG: str = "[MESH ADMIN] Purged node {node_id} ({name}); radio
 _MESH_ADMIN_RADIO_REMOVED: str = "sent"
 _MESH_ADMIN_RADIO_FAILED: str = "failed ({error})"
 # endregion Mesh admin
+# region Drive login
+# A login just for the Drive (the Files page and its API), so the cloud files
+# don't need the site admin. It opens no Administration pages; a signed-in site
+# admin can use the Drive too.
+_FILE_ACCESS_USERNAME_CONFIG_KEY: str = "FileAccessUsername"
+_FILE_ACCESS_PASSWORD_CONFIG_KEY: str = "FileAccessPassword"
+_FILE_ACCESS_SESSION_KEY: str = "file_access"
+_FILE_ACCESS_FINGERPRINT_PURPOSE: str = "meshbot-file-access:"
+_FILE_ACCESS_LOGIN_PATH: str = "/drive/login"
+_FILE_ACCESS_LOGOUT_PATH: str = "/drive/logout"
+_FILE_ACCESS_DEFAULT_NEXT: str = "/files"
+_FILE_ACCESS_LOGIN_PAGE_ID: str = "drive_login"
+_FILE_ACCESS_LOGIN_TITLE: str = "Drive"
+_FILE_ACCESS_LOGIN_TEXT: str = "Sign in to browse, download and upload files on the Drive."
+_FILE_ACCESS_AUTH_REQUIRED: str = "Sign in to the Drive to see this."
+_FILE_ACCESS_AUTH_DISABLED: str = "The Drive login is turned off. Set FileAccessUsername and FileAccessPassword in meshbot.config to turn it on."
+# endregion Drive login
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same
 # code at the same time on bots that share EncryptionKey, which is mixed into
