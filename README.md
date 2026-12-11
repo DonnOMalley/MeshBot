@@ -504,10 +504,15 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
-### v0.13.24 — 2026-12-11
+### v0.13.26 — 2026-12-11
 
 - New **mesh admin** login (`MeshAdminUsername` / `MeshAdminPassword`), separate from the site admin, for managing the mesh. Sign in from the **Mesh** menu. A site admin counts as a mesh admin.
 - First mesh admin tool: **Purge** a node from the **Nodes** page. It removes the node from the bot's node list and the bot radio's NodeDB; it comes back if heard again.
+
+### v0.13.25 — 2026-12-11
+
+- **Files** page: Markdown (`.md`) files now preview formatted (headings, lists, tables, code, links) instead of as plain text. **Show source** switches to the raw text and back.
+- The formatted view is drawn in a sandboxed frame with scripts off, so HTML inside a Markdown file can't run on the page. Links open in a new tab.
 
 ### v0.13.23 — 2026-12-11
 
