@@ -165,18 +165,15 @@ nav {
   background: rgba(255, 255, 255, 0.04);
 }
 
-/* Settings: a gear on its own at the right end of the nav bar. */
-.nav-settings {
+/* About: a plain icon link on its own at the right end of the nav bar. */
+.nav-about {
   margin-left: auto;
 }
-.nav-settings .nav-dropdown-trigger {
-  gap: 4px;
-}
-.nav-settings-icon {
+.nav-about-icon {
   font-size: 16px;
   line-height: 1;
 }
-.nav-settings-label {
+.nav-about-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1798,14 +1795,14 @@ main > section:last-child #chat-messages {
   body.nav-open .nav-caret {
     display: none;
   }
-  /* Phone menu: Settings is a normal section, with its name shown. */
-  body.nav-open .nav-settings {
+  /* Phone menu: About is a normal link, with its name shown. */
+  body.nav-open .nav-about {
     margin-left: 0;
   }
-  body.nav-open .nav-settings-icon {
+  body.nav-open .nav-about-icon {
     font-size: inherit;
   }
-  body.nav-open .nav-settings-label {
+  body.nav-open .nav-about-label {
     position: static;
     width: auto;
     height: auto;
