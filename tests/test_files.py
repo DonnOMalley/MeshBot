@@ -1,16 +1,20 @@
 """Tests for the Files page (/files): the folder browser and the admin-only API."""
 from __future__ import annotations
 
+import io
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 from unittest.mock import MagicMock
 
 from meshtastic import channel_pb2
 
 from web.web_server import WebServer  # first: it reloads web.file_browser on import
+from web.file_action_error import FileActionError
 from web.file_browser import FileBrowser
+from web.file_manager import FileManager
 
 USERNAME: str = "donn"
 PASSWORD: str = "admin only"
@@ -187,6 +191,200 @@ class FilesPageTests(unittest.TestCase):
             res = self.client.get(url)
             self.assertEqual(res.status_code, 503, url)
             self.assertTrue(res.get_json()["offline"])
+
+
+UPLOAD_ID: str = "0123456789abcdef0123456789abcdef"
+WRITE_HEADERS: dict[str, str] = {"X-MeshBot-Files": "1"}
+
+
+class FileManagerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir: str = tempfile.mkdtemp()
+        self.root, self.outside = _make_tree(self.dir)
+        self.browser: FileBrowser = FileBrowser(self.root, cache_seconds=3600)
+        self.trash: str = os.path.join(self.dir, ".files-trash")
+        self.uploads: str = os.path.join(self.dir, ".files-uploads")
+        self.manager: FileManager = FileManager(self.browser, self.trash, self.uploads)
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _status(self, call) -> int:
+        with self.assertRaises(FileActionError) as caught:
+            call()
+        return caught.exception.status
+
+    def test_clean_name(self) -> None:
+        self.assertEqual(FileManager.clean_name("  Report.pdf "), "Report.pdf")
+        for bad in ("", "   ", ".", "..", "a/b", "a\\b", "what?", "a:b", "tab\tname", "ends.", "x" * 256):
+            self.assertEqual(self._status(lambda b=bad: FileManager.clean_name(b)), 400, repr(bad))
+
+    def test_create_folder(self) -> None:
+        self.assertEqual(self.browser.search("Taxes")["total"], 0)
+        self.assertEqual(self.manager.create_folder("Archive", "Taxes"), "Archive/Taxes")
+        self.assertTrue(os.path.isdir(os.path.join(self.root, "Archive", "Taxes")))
+        self.assertEqual(self.browser.search("Taxes")["total"], 1, "the search cache is dropped after a change")
+        self.assertEqual(self._status(lambda: self.manager.create_folder("Archive", "Taxes")), 409)
+        self.assertEqual(self._status(lambda: self.manager.create_folder("../secret", "x")), 404)
+        self.assertEqual(self._status(lambda: self.manager.create_folder("photo.png", "x")), 404)
+
+    def test_rename(self) -> None:
+        self.assertEqual(self.manager.rename("Archive/Budget.ods", "Budget 2024.ods"), "Archive/Budget 2024.ods")
+        self.assertTrue(os.path.isfile(os.path.join(self.root, "Archive", "Budget 2024.ods")))
+        self.assertEqual(self.manager.rename("Archive/Soccer", "soccer"), "Archive/soccer", "case-only rename")
+        self.assertEqual(self._status(lambda: self.manager.rename("photo.png", "notes.md")), 409)
+        self.assertEqual(self._status(lambda: self.manager.rename("", "x")), 400, "root")
+        self.assertEqual(self._status(lambda: self.manager.rename("missing.txt", "x")), 404)
+        self.assertEqual(self._status(lambda: self.manager.rename("../secret/secret.txt", "x")), 404)
+        self.assertEqual(self._status(lambda: self.manager.rename("photo.png", "../escape.png")), 400)
+        self.assertTrue(os.path.isfile(os.path.join(self.outside, "secret.txt")))
+
+    def test_delete_moves_to_trash(self) -> None:
+        where: str = self.manager.delete("Archive/Soccer")
+        self.assertFalse(os.path.exists(os.path.join(self.root, "Archive", "Soccer")))
+        self.assertTrue(where.endswith("/Archive/Soccer"))
+        self.assertTrue(os.path.isfile(os.path.join(self.trash, where, "Roster 2024.pdf")))
+        second: str = self.manager.delete("photo.png")
+        self.assertNotEqual(second.split("/")[0], where.split("/")[0], "each delete gets its own trash folder")
+        self.assertEqual(self._status(lambda: self.manager.delete("")), 400)
+        self.assertEqual(self._status(lambda: self.manager.delete("/")), 400)
+        self.assertEqual(self._status(lambda: self.manager.delete("../secret")), 404)
+        self.assertTrue(os.path.isfile(os.path.join(self.outside, "secret.txt")))
+
+    def _chunk(self, data: bytes, offset: int, size: int, name: str = "clip.bin", folder: str = "") -> dict:
+        return self.manager.receive_chunk(folder, name, UPLOAD_ID, offset, size, io.BytesIO(data), len(data))
+
+    def test_upload_in_chunks(self) -> None:
+        self.assertEqual(self._chunk(b"hello ", 0, 11), {"received": 6})
+        self.assertFalse(os.path.exists(os.path.join(self.root, "clip.bin")), "not visible until complete")
+        done: dict = self._chunk(b"world", 6, 11)
+        self.assertEqual(done, {"received": 11, "done": True, "path": "clip.bin"})
+        with open(os.path.join(self.root, "clip.bin"), "rb") as f:
+            self.assertEqual(f.read(), b"hello world")
+        self.assertEqual(os.listdir(self.uploads), [])
+
+    def test_upload_never_overwrites(self) -> None:
+        done: dict = self.manager.receive_chunk("", "photo.png", UPLOAD_ID, 0, 3, io.BytesIO(b"new"), 3)
+        self.assertEqual(done["path"], "photo (1).png")
+        with open(os.path.join(self.root, "photo.png"), "rb") as f:
+            self.assertEqual(f.read(), b"\x89PNG fake")
+
+    def test_upload_resume_and_refusals(self) -> None:
+        self._chunk(b"abc", 0, 6)
+        self.assertEqual(self._status(lambda: self._chunk(b"ef", 4, 6)), 409, "gap")
+        self.assertEqual(self.manager.received(UPLOAD_ID), 3)
+        self.assertTrue(self._chunk(b"def", 3, 6)["done"])
+        self.assertTrue(self._chunk(b"x", 5, 6)["done"], "a late chunk of a finished upload changes nothing")
+        with open(os.path.join(self.root, "clip.bin"), "rb") as f:
+            self.assertEqual(f.read(), b"abcdef")
+        other: str = "f" * 32
+        self.assertEqual(self._status(lambda: self.manager.receive_chunk("", "a.bin", other, 3, 6, io.BytesIO(b"def"), 3)), 409, "no part file")
+        self.assertEqual(self._status(lambda: self._chunk(b"toolong", 0, 3)), 400)
+        self.assertEqual(self._status(lambda: self.manager.receive_chunk("", "a.txt", "../../evil", 0, 1, io.BytesIO(b"x"), 1)), 400)
+        self.assertEqual(self._status(lambda: self._chunk(b"x", 0, 1, folder="../secret")), 404)
+        self.assertEqual(self._status(lambda: self._chunk(b"x", 0, 1, name="../x")), 400)
+        self.assertEqual(self.manager.received("../../etc/passwd"), 0)
+
+    def test_retried_last_chunk_is_not_saved_twice(self) -> None:
+        self._chunk(b"abc", 0, 6)
+        first: dict = self._chunk(b"def", 3, 6)
+        again: dict = self._chunk(b"def", 3, 6)  # the reply to the first was lost
+        self.assertEqual(again, first)
+        self.assertEqual(self.manager.received(UPLOAD_ID), 6, "a finished upload reports all its bytes")
+        self.assertEqual(self._chunk(b"", 6, 6), first, "what the page sends after a 409 saying all bytes arrived")
+        self.assertFalse(os.path.exists(os.path.join(self.root, "clip (1).bin")))
+
+    def test_same_chunk_twice_at_once(self) -> None:
+        self._chunk(b"abc", 0, 6)
+        started: threading.Event = threading.Event()
+        release: threading.Event = threading.Event()
+
+        class SlowStream(io.BytesIO):
+            def read(self, n: int = -1) -> bytes:
+                started.set()
+                release.wait(5)
+                return super().read(n)
+
+        outcomes: list[object] = []
+
+        def send(stream: io.BytesIO) -> None:
+            try:
+                outcomes.append(self.manager.receive_chunk("", "clip.bin", UPLOAD_ID, 3, 6, stream, 3))
+            except FileActionError as exc:
+                outcomes.append(exc.status)
+
+        first: threading.Thread = threading.Thread(target=send, args=(SlowStream(b"def"),))
+        first.start()
+        started.wait(5)
+        second: threading.Thread = threading.Thread(target=send, args=(io.BytesIO(b"def"),))
+        second.start()
+        release.set()
+        first.join(5)
+        second.join(5)
+        self.assertEqual(len(outcomes), 2)
+        self.assertTrue(all(isinstance(o, dict) and o["path"] == "clip.bin" for o in outcomes), outcomes)
+        with open(os.path.join(self.root, "clip.bin"), "rb") as f:
+            self.assertEqual(f.read(), b"abcdef", "the chunk was written once")
+
+    def test_empty_file(self) -> None:
+        self.assertEqual(self._chunk(b"", 0, 0, name="empty.txt")["path"], "empty.txt")
+        self.assertEqual(os.path.getsize(os.path.join(self.root, "empty.txt")), 0)
+
+
+class FilesChangeRouteTests(FilesPageTests):
+    """Runs the page tests' setup; adds the change routes."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.server._file_manager = FileManager(
+            self.server._files, os.path.join(self.dir, ".files-trash"), os.path.join(self.dir, ".files-uploads")
+        )
+
+    def test_changes_need_admin_and_header(self) -> None:
+        for url in ("/api/files/folder", "/api/files/rename", "/api/files/delete"):
+            self.assertEqual(self.client.post(url, json={"path": "photo.png", "name": "x"}, headers=WRITE_HEADERS).status_code, 403, url)
+        self._sign_in()
+        res = self.client.post("/api/files/delete", json={"path": "photo.png"})
+        self.assertEqual(res.status_code, 403, "a forged form post has no X-MeshBot-Files header")
+        self.assertTrue(os.path.isfile(os.path.join(self.root, "photo.png")))
+        res = self.client.post("/api/files/upload?path=&name=x.txt&id=" + UPLOAD_ID + "&offset=0&size=1", data=b"x")
+        self.assertEqual(res.status_code, 403)
+
+    def test_folder_rename_delete(self) -> None:
+        self._sign_in()
+        res = self.client.post("/api/files/folder", json={"path": "", "name": "Taxes"}, headers=WRITE_HEADERS)
+        self.assertEqual(res.get_json(), {"path": "Taxes"})
+        res = self.client.post("/api/files/rename", json={"path": "Taxes", "name": "Taxes 2026"}, headers=WRITE_HEADERS)
+        self.assertEqual(res.get_json(), {"path": "Taxes 2026"})
+        res = self.client.post("/api/files/rename", json={"path": "notes.md", "name": "photo.png"}, headers=WRITE_HEADERS)
+        self.assertEqual(res.status_code, 409)
+        self.assertIn("already", res.get_json()["error"])
+        res = self.client.post("/api/files/delete", json={"path": "Taxes 2026"}, headers=WRITE_HEADERS)
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.get_json()["trash"].endswith("/Taxes 2026"))
+        self.assertNotIn("Taxes 2026", [e["name"] for e in self.client.get("/api/files").get_json()["entries"]])
+        for body in ([], "text", 5, None):
+            res = self.client.post("/api/files/folder", json=body, headers=WRITE_HEADERS)
+            self.assertEqual(res.status_code, 400, repr(body))
+        self.assertEqual(self.client.post("/api/files/rename", data=b"not json", headers=WRITE_HEADERS).status_code, 400)
+
+    def test_upload_route(self) -> None:
+        self._sign_in()
+        base: str = "/api/files/upload?path=Archive&name=up.txt&id=" + UPLOAD_ID + "&size=6&offset="
+        res = self.client.post(base + "0", data=b"abc", headers=WRITE_HEADERS)
+        self.assertEqual(res.get_json(), {"received": 3})
+        res = self.client.post(base + "1", data=b"bcd", headers=WRITE_HEADERS)
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.get_json()["received"], 3, "tells the page where to carry on")
+        res = self.client.post(base + "3", data=b"def", headers=WRITE_HEADERS)
+        self.assertEqual(res.get_json()["path"], "Archive/up.txt")
+        self.assertEqual(self.client.post(base + "x", data=b"a", headers=WRITE_HEADERS).status_code, 400)
+
+    def test_changes_while_unplugged(self) -> None:
+        self._sign_in()
+        self.server._files = FileBrowser(os.path.join(self.dir, "unplugged"))
+        res = self.client.post("/api/files/folder", json={"path": "", "name": "x"}, headers=WRITE_HEADERS)
+        self.assertEqual(res.status_code, 503)
 
 
 if __name__ == "__main__":

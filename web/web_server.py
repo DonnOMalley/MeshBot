@@ -15,6 +15,8 @@ import time
 import zipfile
 from urllib.parse import quote
 from datetime import datetime, timezone
+from collections.abc import Callable
+from http import HTTPStatus
 from typing import cast
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, send_file, send_from_directory, session
@@ -175,6 +177,18 @@ from common.constants import (
     _FILES_SEARCH_MIN_CHARS,
     _FILES_SEARCH_TOO_SHORT,
     _FILES_UNSANDBOXED_TYPES,
+    _FILES_ERR_BAD_REQUEST,
+    _FILES_ERR_BAD_UPLOAD,
+    _FILES_ERR_UPLOAD_OFFSET,
+    _FILES_ERR_WRITE_HEADER,
+    _FILES_QUERY_ID,
+    _FILES_QUERY_NAME,
+    _FILES_QUERY_OFFSET,
+    _FILES_QUERY_SIZE,
+    _FILES_TRASH_SUBDIR,
+    _FILES_UPLOADS_SUBDIR,
+    _FILES_WRITE_HEADER,
+    _FILES_WRITE_HEADER_VALUE,
 )
 from common.encryption_helper import EncryptionHelper
 from common.meshtastic_helper import MeshtasticHelper
@@ -191,6 +205,8 @@ import web.claude_run as _claude_run_module
 import web.claude_runner as _claude_runner_module
 import web.storage_scanner as _storage_scanner_module
 import web.file_browser as _file_browser_module
+import web.file_action_error as _file_action_error_module
+import web.file_manager as _file_manager_module
 import web.mfa_code as _mfa_code_module
 import web.mfa_sessions as _mfa_sessions_module
 import web.pihole_client as _pihole_client_module
@@ -205,6 +221,8 @@ importlib.reload(_claude_run_module)
 importlib.reload(_claude_runner_module)
 importlib.reload(_storage_scanner_module)
 importlib.reload(_file_browser_module)
+importlib.reload(_file_action_error_module)
+importlib.reload(_file_manager_module)
 importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
@@ -215,6 +233,8 @@ from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload
 from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on purpose)
 from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  (after the reload on purpose)
 from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
+from web.file_action_error import FileActionError  # noqa: E402  (after the reload on purpose)
+from web.file_manager import FileManager  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
 from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
@@ -380,6 +400,7 @@ class WebServer:
     _claude_usage: ClaudeUsage
     _pihole: PiholeClient
     _files: FileBrowser
+    _file_manager: FileManager
     _submissions: dict[str, list[float]]
     _auth_lock: threading.Lock
     _pending_web_traces: dict[str, tuple[dict, float]]
@@ -487,7 +508,11 @@ class WebServer:
         self._claude_runner = ClaudeRunner()
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
-        self._files = FileBrowser(os.path.join(drive_mount_path(_FILES_DRIVE_LABEL), _FILES_ROOT_SUBDIR))
+        files_drive: str = drive_mount_path(_FILES_DRIVE_LABEL)
+        self._files = FileBrowser(os.path.join(files_drive, _FILES_ROOT_SUBDIR))
+        self._file_manager = FileManager(
+            self._files, os.path.join(files_drive, _FILES_TRASH_SUBDIR), os.path.join(files_drive, _FILES_UPLOADS_SUBDIR)
+        )
         self._pihole = PiholeClient()
         self._submissions = {}
         self._auth_lock = threading.Lock()
@@ -1180,6 +1205,68 @@ class WebServer:
             response.headers["Content-Security-Policy"] = _FILES_SANDBOX_CSP
         return response
 
+    def _files_change_refusal(self) -> Response | tuple[Response, int] | None:
+        """Why a change on the Files page must be refused, or None when it may go ahead.
+
+        A change needs the admin sign-in, the page's own ``X-MeshBot-Files`` header
+        (another site can't send it without the browser asking this server first, so
+        forged cross-site changes are stopped), and the drive to be plugged in.
+        """
+        refusal: Response | tuple[Response, int] | None = None
+        if not self._is_admin():
+            refusal = self._admin_auth_error()
+        elif request.headers.get(_FILES_WRITE_HEADER) != _FILES_WRITE_HEADER_VALUE:
+            refusal = self._no_store(jsonify({"error": _FILES_ERR_WRITE_HEADER})), 403
+        elif not self._files.available:
+            refusal = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
+        return refusal
+
+    def _files_change(self, action: Callable[[dict], dict]) -> Response | tuple[Response, int]:
+        """Runs one JSON change from the Files page (new folder, rename, delete) after the checks.
+
+        Args:
+            action: Gets the request's JSON body and returns the reply; raises
+                ``FileActionError`` to refuse.
+
+        Returns:
+            The JSON reply, or the error with its status.
+        """
+        result: Response | tuple[Response, int] | None = self._files_change_refusal()
+        if result is None:
+            body: object = request.get_json(force=True, silent=True)
+            if not isinstance(body, dict):
+                result = self._no_store(jsonify({"error": _FILES_ERR_BAD_REQUEST})), 400
+            else:
+                try:
+                    result = self._no_store(jsonify(action(body)))
+                except FileActionError as exc:
+                    result = self._no_store(jsonify({"error": str(exc)})), exc.status
+        return result
+
+    def _files_upload_chunk(self) -> Response | tuple[Response, int]:
+        """Stores one chunk of an upload from the Files page (query string says where it goes)."""
+        result: Response | tuple[Response, int] | None = self._files_change_refusal()
+        upload_id: str = request.args.get(_FILES_QUERY_ID, "")
+        if result is None:
+            try:
+                offset: int = int(request.args.get(_FILES_QUERY_OFFSET, ""))
+                size: int = int(request.args.get(_FILES_QUERY_SIZE, ""))
+                if request.content_length is None:
+                    raise FileActionError(_FILES_ERR_BAD_UPLOAD, HTTPStatus.LENGTH_REQUIRED)
+                reply: dict = self._file_manager.receive_chunk(
+                    request.args.get(_FILES_QUERY_PATH, ""), request.args.get(_FILES_QUERY_NAME, ""),
+                    upload_id, offset, size, request.stream, request.content_length,
+                )
+                result = self._no_store(jsonify(reply))
+            except ValueError:
+                result = self._no_store(jsonify({"error": _FILES_ERR_BAD_UPLOAD})), 400
+            except FileActionError as exc:
+                error: dict = {"error": str(exc)}
+                if str(exc) == _FILES_ERR_UPLOAD_OFFSET:
+                    error["received"] = self._file_manager.received(upload_id)
+                result = self._no_store(jsonify(error)), exc.status
+        return result
+
     def _register_routes(self) -> None:
         """Registers all URL routes on the Flask application."""
 
@@ -1871,6 +1958,26 @@ class WebServer:
                 else:
                     result = self._file_response(path, request.args.get(_FILES_QUERY_INLINE) == _FILES_QUERY_TRUE)
             return result
+
+        @self._app.route("/api/files/folder", methods=["POST"])
+        def api_files_folder() -> Response | tuple[Response, int]:
+            return self._files_change(lambda body: {
+                "path": self._file_manager.create_folder(str(body.get("path", "")), str(body.get("name", "")))
+            })
+
+        @self._app.route("/api/files/rename", methods=["POST"])
+        def api_files_rename() -> Response | tuple[Response, int]:
+            return self._files_change(lambda body: {
+                "path": self._file_manager.rename(str(body.get("path", "")), str(body.get("name", "")))
+            })
+
+        @self._app.route("/api/files/delete", methods=["POST"])
+        def api_files_delete() -> Response | tuple[Response, int]:
+            return self._files_change(lambda body: {"trash": self._file_manager.delete(str(body.get("path", "")))})
+
+        @self._app.route("/api/files/upload", methods=["POST"])
+        def api_files_upload() -> Response | tuple[Response, int]:
+            return self._files_upload_chunk()
 
         @self._app.route("/api/events/auth", methods=["GET"])
         def api_events_auth_status():

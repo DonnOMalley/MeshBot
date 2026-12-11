@@ -263,6 +263,134 @@
   color: var(--accent);
 }
 
+/* Upload, new folder, rename, delete */
+.fl-actions {
+  display: flex;
+  gap: 8px;
+}
+
+button.fl-button {
+  background: var(--surface2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button.fl-button.fl-button-primary {
+  background: var(--accent-dim);
+}
+
+.fl-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.fl-icon-button {
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fl-panel {
+  position: relative;
+}
+
+.fl-drop-hint {
+  display: none;
+}
+
+.fl-panel.fl-dragging .fl-drop-hint {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--accent);
+  border-radius: 6px;
+  background: rgba(13, 17, 23, 0.85);
+  color: var(--accent);
+  font-size: 18px;
+  pointer-events: none;
+}
+
+.fl-uploads {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.fl-uploads-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.fl-link-button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+.fl-upload-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fl-upload-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.fl-upload-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fl-upload-status {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.fl-upload-item.fl-upload-failed .fl-upload-status {
+  color: var(--error);
+}
+
+.fl-upload-item.fl-upload-done .fl-upload-status {
+  color: var(--success);
+}
+
+.fl-upload-bar {
+  height: 5px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: var(--surface2);
+  overflow: hidden;
+}
+
+.fl-upload-fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
 @media (max-width: 640px) {
   .fl-col-date {
     display: none;
