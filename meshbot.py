@@ -32,7 +32,6 @@ from common.constants import (
     _MSG_DM_MONITOR_STOPPING,
     _MSG_NODE_MONITOR_STOPPING,
     _MSG_CONNECTION_MONITOR_STOPPING,
-    _WEB_DASHBOARD_URL,
     _RECONNECT_DELAY_SECONDS,
     _MSG_RECONNECT_ATTEMPT,
     _MSG_RECONNECT_SUCCESS,
@@ -48,6 +47,7 @@ from common.node_initializer import NodeInitializer
 from common.chat_history import ChatHistory
 from common.today_in_history_api import TodayInHistoryApi
 from common.zen_quotes_api import ZenQuotesApi
+from common.web_dashboard_url import build_web_dashboard_url
 from configuration.node_configuration import NodeConfiguration
 from messaging.bot_broadcaster import BotBroadcaster
 from messaging.monitors.channel_monitor import ChannelMonitor
@@ -390,8 +390,8 @@ def main() -> None:
             
                 if(secondary_channel is not None):
                     chat_history = ChatHistory(channel_name=secondary_channel_name, passphrase=args.encryption_key)
-                    secondary_channel_monitor = _build_channel_monitor(iface, config, secondary_channel, args, chat_history, web_url=_WEB_DASHBOARD_URL.format(host=args.web_url, port=args.web_port))
-                    dm_monitor = _build_dm_monitor(iface, config, secondary_channel, args, web_url=_WEB_DASHBOARD_URL.format(host=args.web_url, port=args.web_port))
+                    secondary_channel_monitor = _build_channel_monitor(iface, config, secondary_channel, args, chat_history, web_url=build_web_dashboard_url(args.web_url, args.web_port))
+                    dm_monitor = _build_dm_monitor(iface, config, secondary_channel, args, web_url=build_web_dashboard_url(args.web_url, args.web_port))
 
                     secondary_channel_monitor.start()
                     dm_monitor.start()
@@ -401,7 +401,7 @@ def main() -> None:
                         config,
                         bot_name=args.bot_name,
                         verbose=args.verbose,
-                        web_url=_WEB_DASHBOARD_URL.format(host=args.web_url, port=args.web_port),
+                        web_url=build_web_dashboard_url(args.web_url, args.web_port),
                         chat_history=chat_history,
                     )
                     bot_broadcaster.send_welcome_message(secondary_channel)
@@ -510,11 +510,11 @@ def main() -> None:
                                 config,
                                 bot_name=args.bot_name,
                                 verbose=args.verbose,
-                                web_url=_WEB_DASHBOARD_URL.format(host=args.web_url, port=args.web_port),
+                                web_url=build_web_dashboard_url(args.web_url, args.web_port),
                                 chat_history=chat_history,
                             )
-                            secondary_channel_monitor = _build_channel_monitor(iface, config, secondary_channel, args, chat_history, web_url=_WEB_DASHBOARD_URL.format(host=args.web_url, port=args.web_port) )
-                            dm_monitor = _build_dm_monitor(iface, config, secondary_channel, args)
+                            secondary_channel_monitor = _build_channel_monitor(iface, config, secondary_channel, args, chat_history, web_url=build_web_dashboard_url(args.web_url, args.web_port))
+                            dm_monitor = _build_dm_monitor(iface, config, secondary_channel, args, web_url=build_web_dashboard_url(args.web_url, args.web_port))
                             node_monitor = NodeMonitor(iface=iface, db=node_db, verbose=args.verbose)
 
                             secondary_channel_monitor.start()
