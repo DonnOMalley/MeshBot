@@ -15,7 +15,8 @@
 
     <main class="cl-main">
       <!-- Admin only: the server sends signed-out visitors to /admin/login -->
-      <section class="panel fl-panel" aria-label="Files">
+      <section class="panel fl-panel" id="fl-panel" aria-label="Files">
+        <div class="fl-drop-hint" aria-hidden="true">Drop files to upload them here</div>
         <div class="panel-header">
           <span class="panel-header-text">&#128193; Files</span>
           <span class="cl-count" id="fl-count"></span>
@@ -23,6 +24,18 @@
         <div class="fl-tools">
           <nav class="fl-crumbs" id="fl-crumbs" aria-label="Folder path"></nav>
           <input type="search" id="fl-search" placeholder="Search all files by name" aria-label="Search all files by name" />
+          <div class="fl-actions">
+            <button type="button" class="fl-button" id="fl-new-folder">&#128193;&#65039; New folder</button>
+            <button type="button" class="fl-button fl-button-primary" id="fl-upload">&#11014;&#65039; Upload</button>
+            <input type="file" id="fl-upload-input" multiple hidden />
+          </div>
+        </div>
+        <div class="fl-uploads" id="fl-uploads" hidden>
+          <div class="fl-uploads-head">
+            <span id="fl-uploads-title">Uploads</span>
+            <button type="button" class="fl-link-button" id="fl-uploads-clear">Clear finished</button>
+          </div>
+          <ul class="fl-upload-list" id="fl-upload-list"></ul>
         </div>
         <p class="fl-message" id="fl-message" hidden></p>
         <div class="fl-table-wrap">
@@ -32,7 +45,7 @@
                 <th scope="col"><button type="button" class="fl-sort" data-sort="name">Name</button></th>
                 <th scope="col" class="fl-col-size"><button type="button" class="fl-sort" data-sort="size">Size</button></th>
                 <th scope="col" class="fl-col-date"><button type="button" class="fl-sort" data-sort="modified">Modified</button></th>
-                <th scope="col" class="fl-col-act"><span class="fl-sr-only">Download</span></th>
+                <th scope="col" class="fl-col-act"><span class="fl-sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody id="fl-rows">

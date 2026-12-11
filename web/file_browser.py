@@ -55,16 +55,6 @@ class FileBrowser:
     # endregion Constructor
 
     # region Protected Functions
-    def _resolve(self, rel: str) -> str | None:
-        """Absolute path for *rel* inside the root, or None when it would point outside it."""
-        cleaned: str = rel.strip("/")
-        resolved: str | None = None
-        if "\x00" not in cleaned:
-            candidate: str = os.path.realpath(os.path.join(self._root, cleaned))
-            if candidate == self._root or candidate.startswith(self._root + os.sep):
-                resolved = candidate
-        return resolved
-
     def _relative(self, path: str) -> str:
         """Root-relative form of an absolute *path* inside the root ("" for the root itself)."""
         rel: str = os.path.relpath(path, self._root)
@@ -126,6 +116,39 @@ class FileBrowser:
     # endregion Protected Functions
 
     # region Public Functions
+    def resolve(self, rel: str) -> str | None:
+        """Absolute path for a root-relative path, or None when it would point outside the root.
+
+        Symlinks are resolved first, so one that leads out of the root is refused too.
+        The path does not have to exist.
+
+        Args:
+            rel: Root-relative path; "" is the root.
+
+        Returns:
+            The absolute path inside the root, or None.
+        """
+        cleaned: str = rel.strip("/")
+        resolved: str | None = None
+        if "\x00" not in cleaned:
+            candidate: str = os.path.realpath(os.path.join(self._root, cleaned))
+            if candidate == self._root or candidate.startswith(self._root + os.sep):
+                resolved = candidate
+        return resolved
+
+    def relative(self, path: str) -> str:
+        """Root-relative form of an absolute *path* inside the root ("" for the root itself).
+
+        Args:
+            path: Absolute path inside the root.
+        """
+        return self._relative(path)
+
+    def invalidate(self) -> None:
+        """Forgets the search index so the next search sees changes made through the page."""
+        with self._lock:
+            self._index, self._index_time = [], 0.0
+
     def listing(self, rel: str) -> dict | None:
         """Contents of one folder.
 
@@ -136,7 +159,7 @@ class FileBrowser:
             ``{"path": <root-relative path>, "entries": [...]}``, or None when the
             folder does not exist, cannot be read, or lies outside the root.
         """
-        folder: str | None = self._resolve(rel)
+        folder: str | None = self.resolve(rel)
         result: dict | None = None
         if folder is not None and os.path.isdir(folder):
             entries: list[dict] | None = self._scan(folder)
@@ -150,7 +173,7 @@ class FileBrowser:
         Args:
             rel: Root-relative file path.
         """
-        path: str | None = self._resolve(rel)
+        path: str | None = self.resolve(rel)
         return path if path is not None and os.path.isfile(path) else None
 
     def search(self, query: str) -> dict:

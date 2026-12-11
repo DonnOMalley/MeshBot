@@ -1,4 +1,4 @@
-// ── Files page — browse and download the personal files kept on the external drive ──
+// ── Files page — browse, upload, rename, delete and download the personal files on the external drive ──
 // Admin only: the server returns 403 to anyone not signed in as admin.
 // Every name shown here comes from the file system, so it is set as text, never HTML.
 
@@ -7,6 +7,11 @@
 const _FL_SEARCH_DELAY_MS = 300;
 const _FL_SEARCH_MIN_CHARS = 2;
 const _FL_TEXT_PREVIEW_MAX_BYTES = 1_000_000;
+// Must match _FILES_UPLOAD_CHUNK_BYTES and _FILES_WRITE_HEADER on the server.
+const _FL_CHUNK_BYTES = 16 * 1024 * 1024;
+const _FL_WRITE_HEADER = "X-MeshBot-Files";
+const _FL_UPLOAD_RETRIES = 5;
+const _FL_RETRY_DELAY_MS = 2000;
 // Must match _FILES_INLINE_TYPES on the server: only these may open in the browser.
 const _FL_PREVIEW_KINDS = {
   jpg: "image", jpeg: "image", png: "image", gif: "image", webp: "image", bmp: "image",
@@ -33,6 +38,8 @@ let _flSearchTimer = null;
 let _flSearchSeq = 0;
 let _flNavSeq = 0; // the newest folder request; older replies are ignored
 let _flResults = null; // search results while a search is showing, else null
+const _flUploadQueue = []; // {file, folder, item} waiting to upload, one at a time
+let _flUploading = false;
 
 document.addEventListener("DOMContentLoaded", () => {
   const label = document.getElementById("refresh-label");
@@ -46,6 +53,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target === preview) _flClosePreview(); // click on the backdrop
   });
   window.addEventListener("popstate", () => _flOpenFolder(_flPathFromUrl(), false));
+  document.getElementById("fl-new-folder").addEventListener("click", _flNewFolder);
+  const input = document.getElementById("fl-upload-input");
+  document.getElementById("fl-upload").addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    _flQueueUploads([...input.files]);
+    input.value = "";
+  });
+  document.getElementById("fl-uploads-clear").addEventListener("click", _flClearFinishedUploads);
+  _flSetUpDrop();
+  window.addEventListener("beforeunload", (e) => {
+    if (_flUploading) e.preventDefault(); // ask before leaving mid-upload
+  });
   _flOpenFolder(_flPathFromUrl(), false);
 });
 
@@ -235,6 +254,8 @@ function _flRow(entry) {
 
   const act = row.insertCell();
   act.className = "fl-col-act";
+  const actions = document.createElement("div");
+  actions.className = "fl-row-actions";
   if (!entry.dir) {
     const dl = document.createElement("a");
     dl.className = "fl-dl";
@@ -242,9 +263,226 @@ function _flRow(entry) {
     dl.title = "Download";
     dl.setAttribute("aria-label", "Download " + entry.name);
     dl.textContent = "⬇️";
-    act.append(dl);
+    actions.append(dl);
   }
+  actions.append(
+    _flRowButton("✏️", "Rename " + entry.name, () => _flRename(entry)),
+    _flRowButton("🗑️", "Delete " + entry.name, () => _flDelete(entry)),
+  );
+  act.append(actions);
   return row;
+}
+
+function _flRowButton(icon, label, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "fl-dl fl-icon-button";
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+  btn.textContent = icon;
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+// ── Changes: new folder, rename, delete ──
+
+async function _flChange(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", [_FL_WRITE_HEADER]: "1" },
+    body: JSON.stringify(body),
+  });
+  const result = await res.json();
+  if (res.status === 403 && result.auth_required) {
+    window.location.href = "/admin/login?next=" + encodeURIComponent("/files");
+    throw new Error(result.error);
+  }
+  if (!res.ok) throw new Error(result.error || "Request failed.");
+  return result;
+}
+
+// Shows the current folder (or search) again after a change.
+function _flReload() {
+  if (_flResults) _flRunSearch();
+  else _flOpenFolder(_flPath, false);
+}
+
+async function _flNewFolder() {
+  const name = window.prompt("Name for the new folder:");
+  if (name === null || !name.trim()) return;
+  try {
+    await _flChange("/api/files/folder", { path: _flPath, name });
+    _flReload();
+  } catch (err) {
+    _flShowMessage(err.message, true);
+  }
+}
+
+async function _flRename(entry) {
+  const name = window.prompt(`New name for “${entry.name}”:`, entry.name);
+  if (name === null || name.trim() === entry.name) return;
+  try {
+    await _flChange("/api/files/rename", { path: entry.path, name });
+    _flReload();
+  } catch (err) {
+    _flShowMessage(err.message, true);
+  }
+}
+
+async function _flDelete(entry) {
+  const what = entry.dir ? `the folder “${entry.name}” and everything in it` : `“${entry.name}”`;
+  if (!window.confirm(`Delete ${what}?\n\nIt is moved to the drive's .files-trash folder, so it can still be put back by hand.`)) return;
+  try {
+    await _flChange("/api/files/delete", { path: entry.path });
+    _flReload();
+    _flShowMessage(`Deleted “${entry.name}”. It is in .files-trash on the drive if you need it back.`);
+  } catch (err) {
+    _flShowMessage(err.message, true);
+  }
+}
+
+// ── Uploads (in chunks, one file at a time, resumable after a dropped connection) ──
+
+function _flSetUpDrop() {
+  const panel = document.getElementById("fl-panel");
+  let depth = 0; // dragenter/dragleave fire for every child element
+  panel.addEventListener("dragenter", (e) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    depth++;
+    panel.classList.add("fl-dragging");
+  });
+  panel.addEventListener("dragover", (e) => {
+    if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+  });
+  panel.addEventListener("dragleave", () => {
+    depth = Math.max(0, depth - 1);
+    if (!depth) panel.classList.remove("fl-dragging");
+  });
+  panel.addEventListener("drop", (e) => {
+    e.preventDefault();
+    depth = 0;
+    panel.classList.remove("fl-dragging");
+    const files = [];
+    let skipped = 0;
+    for (const item of e.dataTransfer.items) {
+      const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+      if (entry && entry.isDirectory) skipped++;
+      else if (item.kind === "file") files.push(item.getAsFile());
+    }
+    if (skipped) _flShowMessage("Folders can't be uploaded yet. Make the folder with New folder, open it, and drop its files there.", true);
+    _flQueueUploads(files);
+  });
+}
+
+function _flQueueUploads(files) {
+  if (!files.length) return;
+  document.getElementById("fl-uploads").hidden = false;
+  for (const file of files) {
+    _flUploadQueue.push({ file, folder: _flPath, item: _flUploadItem(file, _flPath) });
+  }
+  _flUpdateUploadTitle();
+  if (!_flUploading) _flRunUploads();
+}
+
+function _flUploadItem(file, folder) {
+  const li = document.createElement("li");
+  li.className = "fl-upload-item";
+  const line = document.createElement("div");
+  line.className = "fl-upload-line";
+  const name = document.createElement("span");
+  name.className = "fl-upload-name";
+  name.textContent = file.name;
+  name.title = (folder ? "Files/" + folder : "Files") + "/" + file.name;
+  const status = document.createElement("span");
+  status.className = "fl-upload-status";
+  status.textContent = "Waiting · " + _flSize(file.size);
+  line.append(name, status);
+  const bar = document.createElement("div");
+  bar.className = "fl-upload-bar";
+  const fill = document.createElement("div");
+  fill.className = "fl-upload-fill";
+  bar.append(fill);
+  li.append(line, bar);
+  document.getElementById("fl-upload-list").append(li);
+  return { li, status, fill };
+}
+
+async function _flRunUploads() {
+  _flUploading = true;
+  while (_flUploadQueue.length) {
+    const job = _flUploadQueue.shift();
+    _flUpdateUploadTitle();
+    try {
+      const path = await _flUploadFile(job);
+      job.item.li.classList.add("fl-upload-done");
+      const saved = path.split("/").pop();
+      job.item.status.textContent = saved === job.file.name ? "✓ Done" : `✓ Saved as “${saved}”`;
+      if (!_flResults && job.folder === _flPath) _flOpenFolder(_flPath, false);
+    } catch (err) {
+      job.item.li.classList.add("fl-upload-failed");
+      job.item.status.textContent = err.message;
+    }
+  }
+  _flUploading = false;
+  _flUpdateUploadTitle();
+}
+
+function _flUpdateUploadTitle() {
+  const waiting = _flUploadQueue.length + (_flUploading ? 1 : 0);
+  document.getElementById("fl-uploads-title").textContent = waiting ? `Uploading · ${waiting} left` : "Uploads";
+}
+
+function _flUploadId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16)); // works on plain http too, unlike randomUUID
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function _flUploadFile(job) {
+  const { file, folder, item } = job;
+  const id = _flUploadId();
+  let offset = 0;
+  let failures = 0;
+  for (;;) {
+    const end = Math.min(offset + _FL_CHUNK_BYTES, file.size);
+    const url = "/api/files/upload?" + new URLSearchParams({ path: folder, name: file.name, id, offset, size: file.size });
+    let res;
+    let result;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", [_FL_WRITE_HEADER]: "1" },
+        body: file.slice(offset, end),
+      });
+      result = await res.json();
+    } catch {
+      if (++failures > _FL_UPLOAD_RETRIES) throw new Error("Upload failed: the connection kept dropping.");
+      item.status.textContent = "Connection lost, retrying…";
+      await new Promise((resolve) => setTimeout(resolve, _FL_RETRY_DELAY_MS * failures));
+      continue; // the server says where to carry on from (409 with "received")
+    }
+    if (res.status === 403 && result.auth_required) {
+      window.location.href = "/admin/login?next=" + encodeURIComponent("/files");
+      throw new Error(result.error);
+    }
+    if (res.status === 409 && typeof result.received === "number") {
+      if (++failures > _FL_UPLOAD_RETRIES) throw new Error(result.error);
+      offset = result.received;
+      continue;
+    }
+    if (!res.ok) throw new Error(result.error || "Upload failed.");
+    failures = 0;
+    offset = result.received;
+    const percent = file.size ? (100 * offset) / file.size : 100;
+    item.fill.style.width = percent.toFixed(1) + "%";
+    item.status.textContent = `${_flSize(offset)} of ${_flSize(file.size)}`;
+    if (result.done) return result.path;
+  }
+}
+
+function _flClearFinishedUploads() {
+  document.querySelectorAll(".fl-upload-done, .fl-upload-failed").forEach((li) => li.remove());
+  if (!document.querySelector(".fl-upload-item")) document.getElementById("fl-uploads").hidden = true;
 }
 
 // ── Preview ──

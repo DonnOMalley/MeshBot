@@ -851,4 +851,47 @@ _FILES_UNSANDBOXED_TYPES: frozenset[str] = frozenset({"application/pdf"})
 _FILES_CACHE_CONTROL: str = "private, no-store"
 _FILES_SANDBOX_CSP: str = "sandbox"
 _FILES_NOSNIFF: str = "nosniff"
+# Changing files: uploads, new folders, renames and deletes (admin only).
+# Deleted items go to <drive mount>/.files-trash/<time>/<their old path>, outside Files/, so they can be put back by hand.
+# Uploads arrive in chunks into <drive mount>/.files-uploads/<upload id>.part and are moved into place when complete.
+_FILES_TRASH_SUBDIR: str = ".files-trash"
+_FILES_UPLOADS_SUBDIR: str = ".files-uploads"
+_FILES_TRASH_STAMP_FORMAT: str = "%Y-%m-%d_%H%M%S"
+_FILES_PART_SUFFIX: str = ".part"
+# Unfinished uploads older than this are removed when a new upload starts.
+_FILES_PART_MAX_AGE_SECONDS: float = 24 * 3600.0
+# Each upload request carries one chunk; it must stay under MAX_CONTENT_LENGTH and Cloudflare's 100 MB request limit.
+_FILES_UPLOAD_CHUNK_BYTES: int = 16 * 1024 * 1024
+_FILES_UPLOAD_COPY_BYTES: int = 1024 * 1024
+# Space always left free on the drive after an upload.
+_FILES_UPLOAD_RESERVE_BYTES: int = 1024 * 1024 * 1024
+_FILES_UPLOAD_ID_PATTERN: str = r"[0-9a-f]{32}"
+_FILES_UNIQUE_NAME_FORMAT: str = "{stem} ({n}){ext}"
+_FILES_UNIQUE_NAME_TRIES: int = 1000
+_FILES_NAME_MAX_BYTES: int = 255
+# Characters Windows can't use in a name, so the drive stays readable on any computer.
+_FILES_NAME_FORBIDDEN_CHARS: str = '<>:"/\\|?*'
+# Sent by the page with every change. Other sites can't add it to a request without the browser
+# asking this server first (and it never agrees), so it stops cross-site forged changes.
+_FILES_WRITE_HEADER: str = "X-MeshBot-Files"
+_FILES_WRITE_HEADER_VALUE: str = "1"
+_FILES_QUERY_NAME: str = "name"
+_FILES_QUERY_ID: str = "id"
+_FILES_QUERY_OFFSET: str = "offset"
+_FILES_QUERY_SIZE: str = "size"
+_FILES_ERR_WRITE_HEADER: str = "This change must come from the Files page."
+_FILES_ERR_NAME_EMPTY: str = "Type a name."
+_FILES_ERR_NAME_DOTS: str = "A name can't be just dots."
+_FILES_ERR_NAME_CHARS: str = 'A name can\'t contain any of these: < > : " / \\ | ? * or control characters.'
+_FILES_ERR_NAME_END: str = "A name can't end with a space or a dot."
+_FILES_ERR_NAME_LONG: str = "That name is too long."
+_FILES_ERR_EXISTS: str = "Something called \"{name}\" is already in this folder."
+_FILES_ERR_NOT_FOLDER: str = "That folder doesn't exist."
+_FILES_ERR_ROOT: str = "The Files folder itself can't be renamed or deleted."
+_FILES_ERR_BAD_UPLOAD: str = "That upload request is not valid."
+_FILES_ERR_UPLOAD_OFFSET: str = "The upload got out of step; it will continue from where the server is."
+_FILES_ERR_UPLOAD_SIZE: str = "The upload sent more data than the file's size."
+_FILES_ERR_NO_SPACE: str = "There isn't enough free space on the drive for that file."
+_FILES_ERR_UNIQUE: str = "Couldn't find a free name for \"{name}\" in this folder."
+_FILES_ERR_OS: str = "The drive refused that change: {error}"
 # endregion Files
