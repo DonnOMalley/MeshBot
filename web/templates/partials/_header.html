@@ -43,7 +43,7 @@
   <a href="/joy" class="nav-link{% if active_page == 'joy' %} active{% endif %}">&#10024; Joy</a>
   <a href="/history" class="nav-link{% if active_page == 'history' %} active{% endif %}">&#128197; History</a>
   <a href="/events" class="nav-link{% if active_page == 'events' %} active{% endif %}">&#127881; Events</a>
-  {% set _admin_active = active_page in ['admin', 'console', 'claude', 'storage', 'piholeAdmin', 'admin_login'] %}
+  {% set _admin_active = active_page in ['admin', 'console', 'claude', 'storage', 'files', 'piholeAdmin', 'admin_login'] %}
   {% if is_admin %}
   <div class="nav-dropdown{% if _admin_active %} admin-active{% endif %}">
     <button class="nav-dropdown-trigger{% if _admin_active %} active{% endif %}" aria-haspopup="true">&#128737;&#65039; Administration <span class="nav-caret">&#9662;</span></button>
@@ -55,6 +55,7 @@
       <a href="/console" class="nav-dropdown-item{% if active_page == 'console' %} active{% endif %}" role="menuitem">&#x276F;&#x005F; Console</a>
       <a href="/claude" class="nav-dropdown-item{% if active_page == 'claude' %} active{% endif %}" role="menuitem">&#129302; Claude</a>
       <a href="/storage" class="nav-dropdown-item{% if active_page == 'storage' %} active{% endif %}" role="menuitem">&#128452;&#65039; Storage</a>
+      <a href="/files" class="nav-dropdown-item{% if active_page == 'files' %} active{% endif %}" role="menuitem">&#128193; Files</a>
       {% if pihole_admin_url %}
       <a href="{{ pihole_admin_url }}" target="piholeAdmin" class="nav-dropdown-item{% if active_page == 'piholeAdmin' %} active{% endif %}" role="menuitem">&#129383; Pi-Hole Admin</a>
       {% endif %}

@@ -805,3 +805,50 @@ _EVENTS_DECRYPTION_ERROR: str = (
     "Verify that --EncryptionKey matches the value used when the file was created."
 )
 # endregion Events
+
+# region Files
+# The Files page (/files, admin only) browses <drive mount>/Files on this drive and serves its files.
+_FILES_DRIVE_LABEL: str = "1TB_1"
+_FILES_ROOT_SUBDIR: str = "Files"
+_FILES_OFFLINE: str = "The external drive that holds your files is not connected. Plug it in and try again."
+_FILES_NOT_FOUND: str = "No such file or folder."
+_FILES_SEARCH_MIN_CHARS: int = 2
+_FILES_SEARCH_TOO_SHORT: str = "Type at least 2 characters to search."
+_FILES_SEARCH_MAX_RESULTS: int = 200
+# How long the name index used by search is kept before the drive is walked again.
+_FILES_INDEX_CACHE_SECONDS: float = 120.0
+_FILES_QUERY_PATH: str = "path"
+_FILES_QUERY_SEARCH: str = "q"
+_FILES_QUERY_INLINE: str = "inline"
+_FILES_QUERY_TRUE: str = "1"
+# Files of these types may open in the browser; everything else always downloads.
+# Text-like files are sent as plain text so the browser never runs them as a page.
+_FILES_INLINE_TYPES: dict[str, str] = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".bmp": "image/bmp",
+    ".pdf": "application/pdf",
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg",
+    ".wav": "audio/wav",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/plain; charset=utf-8",
+    ".csv": "text/plain; charset=utf-8",
+    ".log": "text/plain; charset=utf-8",
+    ".json": "text/plain; charset=utf-8",
+}
+# PDFs need the browser's PDF viewer, which a sandboxed page cannot load.
+_FILES_UNSANDBOXED_TYPES: frozenset[str] = frozenset({"application/pdf"})
+# Private: Cloudflare and other proxies must never keep a copy of a signed-in download.
+_FILES_CACHE_CONTROL: str = "private, no-store"
+_FILES_SANDBOX_CSP: str = "sandbox"
+_FILES_NOSNIFF: str = "nosniff"
+# endregion Files
