@@ -124,6 +124,7 @@ from common.constants import (
     _FILE_ACCESS_AUTH_DISABLED,
     _FILE_ACCESS_AUTH_REQUIRED,
     _FILE_ACCESS_DEFAULT_NEXT,
+    _FILE_ACCESS_DISABLED_REDIRECT,
     _FILE_ACCESS_FINGERPRINT_PURPOSE,
     _FILE_ACCESS_LOGIN_PAGE_ID,
     _FILE_ACCESS_LOGIN_PATH,
@@ -980,19 +981,25 @@ class WebServer:
     def _has_file_access(self) -> bool:
         """True when this browser session may use the Drive (the Files page and its API).
 
-        A signed-in site admin always may. Otherwise the session must have signed
-        in with the current Drive login, which is read from the config file on
-        every check, so changing it signs everyone out of the Drive.
+        With ``FileAccessUsername`` or ``FileAccessPassword`` blank nobody may,
+        not even a site admin: there is no fallback to another login. Otherwise
+        a signed-in site admin may, or a session that signed in with the current
+        Drive login, which is read from the config file on every check, so
+        changing it signs everyone out of the Drive.
         """
         login: tuple[str, str] | None = self._file_access_login()
         stored: str = str(session.get(_FILE_ACCESS_SESSION_KEY, ""))
         signed_in: bool = login is not None and bool(stored) and hmac.compare_digest(stored, self._file_access_fingerprint(login))
-        return signed_in or self._is_admin()
+        return login is not None and (signed_in or self._is_admin())
 
     def _file_access_auth_error(self) -> tuple[Response, int]:
-        """The 403 returned when a Drive API request is not signed in."""
-        message: str = _FILE_ACCESS_AUTH_REQUIRED if self._file_access_login() or self._admin_login() else _FILE_ACCESS_AUTH_DISABLED
+        """The 403 returned when a Drive API request is not signed in (or the Drive is off)."""
+        message: str = _FILE_ACCESS_AUTH_REQUIRED if self._file_access_login() else _FILE_ACCESS_AUTH_DISABLED
         return self._no_store(jsonify({"error": message, "auth_required": True})), 403
+
+    def _drive_closed_redirect(self) -> Response:
+        """Sends a visitor of a Drive page home (off this site) while the Drive is turned off."""
+        return redirect(_FILE_ACCESS_DISABLED_REDIRECT)
 
     def _bot_node_id(self) -> str:
         """The bot's own node ID (e.g. ``'!deadbeef'``), or "" when the radio can't say."""
@@ -1763,6 +1770,8 @@ class WebServer:
         @self._app.route(_FILE_ACCESS_LOGIN_PATH, methods=["GET", "POST"])
         def drive_login():
             target: str = self._safe_next(request.values.get("next"), _FILE_ACCESS_DEFAULT_NEXT)
+            if self._file_access_login() is None:
+                return self._drive_closed_redirect()
             if self._has_file_access():
                 return redirect(target)
 
@@ -2164,7 +2173,9 @@ class WebServer:
         @self._app.route("/files")
         def files_page() -> Response | str:
             page: Response | str
-            if not self._has_file_access():
+            if self._file_access_login() is None:
+                page = self._drive_closed_redirect()
+            elif not self._has_file_access():
                 page = redirect(_FILE_ACCESS_LOGIN_PATH + "?next=" + quote(request.path, safe="/"))
             else:
                 page = render_template("files.html", bot_name=self._bot_name, bot_description=self._bot_description)

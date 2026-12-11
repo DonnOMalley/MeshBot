@@ -109,7 +109,10 @@ class FilesPageTests(unittest.TestCase):
         os.makedirs(data)
         config_path: str = os.path.join(self.dir, "meshbot.config")
         with open(config_path, "w", encoding="utf-8") as f:
-            f.write(f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\n")
+            f.write(
+                f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\n"
+                f"FileAccessUsername = {DRIVE_USER}\nFileAccessPassword = {DRIVE_PASSWORD}\n"
+            )
         channel = channel_pb2.Channel()
         channel.settings.name = "Test"
         self.server = WebServer(
@@ -269,6 +272,24 @@ class DriveLoginTests(unittest.TestCase):
         html: str = self.client.get("/files").get_data(as_text=True)
         self.assertIn('src="/static/files.js"', html)
         self.assertNotIn('href="/drive/logout"', html, "an admin signs out from Administration")
+
+    def test_drive_off_closes_it_to_everyone(self) -> None:
+        self._drive_sign_in()
+        self.client.post("/admin/login", data={"username": USERNAME, "password": PASSWORD})
+        self._write_config("")
+        for url in ("/files", "/drive/login"):
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 302, url)
+            self.assertEqual(res.headers["Location"], "https://www.omalleyland.com/", url)
+        res = self.client.get("/api/files")
+        self.assertEqual(res.status_code, 403, "no fallback to the admin login")
+        self.assertIn("turned off", res.get_json()["error"])
+        res = self.client.post("/api/files/folder", json={"path": "", "name": "Nope"}, headers=WRITE_HEADERS)
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self._drive_sign_in().headers["Location"], "https://www.omalleyland.com/")
+        html: str = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("/drive/login", html)
+        self.assertNotIn('href="/files"', html)
 
     def test_files_not_in_admin_menu(self) -> None:
         self.client.post("/admin/login", data={"username": USERNAME, "password": PASSWORD})

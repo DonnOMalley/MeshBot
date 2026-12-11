@@ -85,12 +85,12 @@ RangeTestDelay    = 1
 | `NodeRetentionDays`     | Days of inactivity before a node is removed from the local database. Default: `30`.                    |
 | `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text. Also the server secret for the verification code page, which is off without it. |
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
-| `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). A signed-in admin can also use the Drive. |
+| `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). While the Drive login is set, a signed-in admin can also use the Drive. |
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
 | `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
 | `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
 | `FileAccessUsername`    | Username for the Drive login (the **Drive** menu's Files page). Opens no Administration pages. |
-| `FileAccessPassword`    | Password for the Drive login. Leaving either key blank turns the Drive login off (a site admin can still use the Drive). |
+| `FileAccessPassword`    | Password for the Drive login. Leaving either key blank closes the Drive to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
 | `WebUrl`                | Hostname shown in the console and shared on the mesh. A full URL (`https://www.example.com/mesh`) is shared as given with no port. Does not change the bind address. Default: `localhost`. |
@@ -315,10 +315,10 @@ A second, narrower login for managing the mesh, set as `MeshAdminUsername` and `
 
 ### Drive login
 
-The **Drive** (the Files page) has its own login, set as `FileAccessUsername` and `FileAccessPassword` in `meshbot.config`, so you can open your files without the site admin login. It opens no Administration pages. A signed-in site admin can use the Drive too.
+The **Drive** (the Files page) has its own login, set as `FileAccessUsername` and `FileAccessPassword` in `meshbot.config`, so you can open your files without the site admin login. It opens no Administration pages. While it is set, a signed-in site admin can use the Drive too.
 
 - Click **🔒 Drive** in the menu bar to sign in (`/drive/login`); opening `/files` while signed out goes there too. Once signed in, **Drive** becomes a menu with **Files** and **Sign out**.
-- Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs everyone out of the Drive. With either key blank, only a signed-in admin sees the Drive menu.
+- Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs everyone out of the Drive. With either key blank the Drive is closed to everyone, admin included (there is no fallback to another login): the Drive menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 
 ### Claude Sessions
 
@@ -517,7 +517,7 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ### v0.13.28 — 2026-12-11
 
-- New **Drive** menu for the Files page, with its own login (`FileAccessUsername` / `FileAccessPassword` in `meshbot.config`), so your cloud files no longer need the site admin login. Files moved out of the **Administration** menu; a signed-in admin can still use it.
+- New **Drive** menu for the Files page, with its own login (`FileAccessUsername` / `FileAccessPassword` in `meshbot.config`), so your cloud files no longer need the site admin login. Files moved out of the **Administration** menu. With either key blank the Drive is closed to everyone, admin included, and its pages redirect to https://www.omalleyland.com/.
 
 ### v0.13.27 — 2026-12-11
 
