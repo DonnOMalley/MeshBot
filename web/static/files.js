@@ -93,6 +93,7 @@ let _flSearchSeq = 0;
 let _flNavSeq = 0; // the newest folder request; older replies are ignored
 let _flResults = null; // search results while a search is showing, else null
 const FL_EXPAND_KEY = "fl-preview-expanded"; // localStorage: "1" when the preview fills the window
+const FL_PHONE_QUERY = "(max-width: 640px)"; // keep in step with the Expand button rule in files.css
 const _flUploadQueue = []; // {file, folder, name, report} waiting to upload, one at a time
 let _flUploading = false;
 
@@ -104,7 +105,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("fl-preview-close").addEventListener("click", _flClosePreview);
   const preview = document.getElementById("fl-preview");
   document.getElementById("fl-preview-expand").addEventListener("click", () => _flSetExpanded(!preview.classList.contains("fl-expanded")));
-  _flSetExpanded(localStorage.getItem(FL_EXPAND_KEY) === "1");
+  _flSetExpanded(_flLoadExpanded());
   preview.addEventListener("close", _flClearPreview);
   preview.addEventListener("click", (e) => {
     if (e.target === preview) _flClosePreview(); // click on the backdrop
@@ -987,7 +988,22 @@ function _flSetExpanded(expanded) {
   const button = document.getElementById("fl-preview-expand");
   button.setAttribute("aria-pressed", String(expanded));
   button.innerHTML = expanded ? "&#9974; Shrink" : "&#9974; Expand";
-  localStorage.setItem(FL_EXPAND_KEY, expanded ? "1" : "0");
+  try {
+    localStorage.setItem(FL_EXPAND_KEY, expanded ? "1" : "0");
+  } catch (_) {
+    /* storage unavailable: the choice just isn't remembered */
+  }
+}
+
+// The remembered Expand choice; off when storage is unavailable or on a phone (no Expand button there).
+function _flLoadExpanded() {
+  let expanded = false;
+  try {
+    expanded = localStorage.getItem(FL_EXPAND_KEY) === "1" && !window.matchMedia(FL_PHONE_QUERY).matches;
+  } catch (_) {
+    /* storage unavailable */
+  }
+  return expanded;
 }
 
 function _flClosePreview() {

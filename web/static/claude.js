@@ -31,7 +31,10 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && document.body.classList.contains("cl-expanded")) _clSetExpanded(false);
   });
-  document.getElementById("cl-back").addEventListener("click", () => document.body.classList.remove("cl-reading"));
+  document.getElementById("cl-back").addEventListener("click", () => {
+    _clSetExpanded(false);
+    document.body.classList.remove("cl-reading");
+  });
   _clLoadList();
   _clLoadUsage();
   _clTimer = setInterval(() => {

@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.34 — 2026-12-11
+
+- Review fixes for the Expand / Drive changes (v0.13.30–33): browser storage failures no longer break the Files page; the Files preview actions wrap on narrow screens; a saved Expand choice is ignored on phones; **Continue this session** and **Back** leave the expanded conversation so the Ask Claude form is not covered; Continue and Expand no longer spread apart in the header; and a test now guards the plain Drive link.
+
 ### v0.13.33 — 2026-12-11
 
 - **Expand button placement.** On the Claude page the conversation header now reads: session name, **Continue this session**, then **Expand** / **Shrink** pinned to the right. On the Files page the **Expand** button moved up into the preview header, just left of the close button.

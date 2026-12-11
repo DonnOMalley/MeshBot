@@ -287,6 +287,10 @@ body.claude-page main.cl-main {
 }
 
 /* Pinned to the right end of the conversation header, also when expanded */
+#cl-continue {
+  margin-left: 0; /* sits right after the session name */
+}
+
 .cl-expand-btn {
   margin-left: auto;
 }

@@ -335,49 +335,53 @@
   }
 }
 
-/* Expanded: the dialog fills the browser window and the content grows to use it */
-.fl-preview.fl-expanded {
-  width: calc(100vw - 16px);
-  height: calc(100vh - 16px);
-  height: calc(100dvh - 16px);
-  max-width: none;
-  max-height: none;
-  margin: 8px;
-}
+/* Expanded: the dialog fills the browser window and the content grows to use it.
+   Not on phones, where there is no Expand button and the dialog keeps its safe-area margins. */
+@media (min-width: 641px) {
+  .fl-preview.fl-expanded {
+    width: calc(100vw - 16px);
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+    max-width: none;
+    max-height: none;
+    margin: 8px;
+  }
 
-.fl-preview.fl-expanded .ev-dialog-inner {
-  height: 100%;
-  box-sizing: border-box;
-}
+  .fl-preview.fl-expanded .ev-dialog-inner {
+    height: 100%;
+    box-sizing: border-box;
+  }
 
-.fl-preview.fl-expanded .fl-preview-body {
-  flex: 1 1 auto;
-  min-height: 0;
-}
+  .fl-preview.fl-expanded .fl-preview-body {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
 
-.fl-preview.fl-expanded .fl-preview-body iframe,
-.fl-preview.fl-expanded .fl-preview-body pre,
-.fl-preview.fl-expanded .fl-edit-pane,
-.fl-preview.fl-expanded .fl-editor {
-  height: 100%;
-  max-height: none;
-}
+  .fl-preview.fl-expanded .fl-preview-body iframe,
+  .fl-preview.fl-expanded .fl-preview-body pre,
+  .fl-preview.fl-expanded .fl-edit-pane,
+  .fl-preview.fl-expanded .fl-editor {
+    height: 100%;
+    max-height: none;
+  }
 
-.fl-preview.fl-expanded .fl-preview-body img,
-.fl-preview.fl-expanded .fl-preview-body video {
-  max-height: 100%;
-  object-fit: contain;
-}
+  .fl-preview.fl-expanded .fl-preview-body img,
+  .fl-preview.fl-expanded .fl-preview-body video {
+    max-height: 100%;
+    object-fit: contain;
+  }
 
-.fl-preview.fl-expanded .fl-edit-split,
-.fl-preview.fl-expanded .fl-edit-live {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 100%;
+  .fl-preview.fl-expanded .fl-edit-split,
+  .fl-preview.fl-expanded .fl-edit-live {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+  }
 }
 
 .fl-preview-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }
