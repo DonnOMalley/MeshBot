@@ -27,6 +27,10 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("cl-show-tools").addEventListener("change", (e) => {
     document.getElementById("cl-messages").classList.toggle("cl-hide-tools", !e.target.checked);
   });
+  document.getElementById("cl-expand").addEventListener("click", () => _clSetExpanded(!document.body.classList.contains("cl-expanded")));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.body.classList.contains("cl-expanded")) _clSetExpanded(false);
+  });
   document.getElementById("cl-back").addEventListener("click", () => document.body.classList.remove("cl-reading"));
   _clLoadList();
   _clLoadUsage();
@@ -327,4 +331,12 @@ function _clAgo(iso) {
   const hours = Math.round(mins / 60);
   if (hours < 24) return `${hours} h ago`;
   return `${Math.round(hours / 24)} d ago`;
+}
+
+// Makes the conversation panel fill the browser window (or puts it back).
+function _clSetExpanded(expanded) {
+  document.body.classList.toggle("cl-expanded", expanded);
+  const button = document.getElementById("cl-expand");
+  button.setAttribute("aria-pressed", String(expanded));
+  button.innerHTML = expanded ? "&#9974; Shrink" : "&#9974; Expand";
 }

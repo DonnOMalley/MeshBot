@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.31 — 2026-12-11
+
+- **Claude page: Expand button on the conversation.** Pick a session, then press **Expand** to read the conversation filling the whole browser window (**Shrink** or Esc puts it back).
+
 ### v0.13.30 — 2026-12-11
 
 - **Files page: Expand button.** The file preview and editor now have an **Expand** button that makes the window fill the whole browser page, so you can view and edit files full size without opening a new tab (**Shrink** puts it back). The choice is remembered.
