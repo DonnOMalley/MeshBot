@@ -100,7 +100,8 @@ _HELP_ENCRYPTION_KEY: str = (
     "For security, prefer setting this in the config file rather than on the command line."
 )
 _HELP_WEB_PORT: str = (
-    "Port number the web portal listens on. Defaults to 7331."
+    "Port number the web portal listens on. Defaults to 7331, also when left blank "
+    "in the config file (WebPort =)."
 )
 _HELP_HIDE_SECONDARY_CHANNELS: str = (
     "When set, secondary channels are hidden from the chat, dashboard, and settings pages "
@@ -457,7 +458,6 @@ _MSG_WEB_RELOAD_OK: str = "[WEB] Dashboard reloaded. Radio, monitors and node li
 _MSG_WEB_RELOAD_FAILED: str = "[WEB] Dashboard reload FAILED - still running the previous dashboard. Error: {error}"
 _WEB_DASHBOARD_URL: str = "http://{host}:{port}"
 _URL_SCHEME_SEPARATOR: str = "://"
-_URL_PATH_SEPARATOR: str = "/"
 _GITHUB_REPO_URL: str = "https://github.com/DonnOMalley/MeshBot"
 # endregion Web Dashboard
 

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from common.constants import (
     _URL_SCHEME_SEPARATOR,
-    _URL_PATH_SEPARATOR,
     _WEB_DASHBOARD_URL,
 )
 
@@ -20,13 +19,14 @@ def build_web_dashboard_url(host: str, port: int) -> str:
         port: The port the dashboard listens on.
 
     Returns:
-        The dashboard URL without a trailing slash.
+        The dashboard URL. A full URL is returned unchanged apart from
+        surrounding spaces, so a trailing slash a proxy path needs is kept.
     """
     result: str
     cleaned_host: str = host.strip()
 
     if _URL_SCHEME_SEPARATOR in cleaned_host:
-        result = cleaned_host.rstrip(_URL_PATH_SEPARATOR)
+        result = cleaned_host
     else:
         result = _WEB_DASHBOARD_URL.format(host=cleaned_host, port=port)
 

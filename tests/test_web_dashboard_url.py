@@ -22,10 +22,10 @@ class WebDashboardUrlTests(unittest.TestCase):
             "https://www.example.com/mesh",
         )
 
-    def test_trailing_slash_and_spaces_are_removed(self) -> None:
+    def test_spaces_are_removed_but_trailing_slash_is_kept(self) -> None:
         self.assertEqual(
             build_web_dashboard_url(" https://www.example.com/mesh/ ", DEFAULT_PORT),
-            "https://www.example.com/mesh",
+            "https://www.example.com/mesh/",
         )
 
 
