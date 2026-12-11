@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from unittest.mock import MagicMock
 from urllib.parse import quote
 
@@ -354,6 +355,28 @@ class FileManagerTests(unittest.TestCase):
         self.assertEqual(self._status(lambda: self.manager.receive_chunk("", "link_dir/escape.txt", "d" * 32, 0, 1, io.BytesIO(b"x"), 1)), 409)
         self.assertFalse(os.path.exists(os.path.join(self.outside, "escape.txt")), "never written through a symlink")
         self.assertEqual(sorted(os.listdir(self.outside)), ["secret.txt"])
+
+    def test_failed_folder_creation_leaves_nothing_behind(self) -> None:
+        real_mkdir = os.mkdir
+        calls: list[str] = []
+
+        def flaky_mkdir(path: str, *args, **kwargs) -> None:
+            calls.append(path)
+            if len(calls) == 2:
+                raise OSError(28, "No space left on device")
+            real_mkdir(path, *args, **kwargs)
+
+        with mock.patch("web.file_manager.os.mkdir", side_effect=flaky_mkdir):
+            status: int = self._status(lambda: self._chunk(b"x", 0, 1, name="New/Inner/leaf.txt"))
+        self.assertEqual(status, 500)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "New")), "the folder made before the failure is removed")
+
+    def test_blocked_chain_is_checked_before_making_folders(self) -> None:
+        os.makedirs(os.path.join(self.root, "Trip"))
+        with open(os.path.join(self.root, "Trip", "Day 1"), "wb") as f:
+            f.write(b"a file, not a folder")
+        self.assertEqual(self._status(lambda: self._chunk(b"x", 0, 1, name="Trip/Day 1/Morning/a.txt")), 409)
+        self.assertEqual(os.listdir(os.path.join(self.root, "Trip")), ["Day 1"])
 
     def test_empty_file(self) -> None:
         self.assertEqual(self._chunk(b"", 0, 0, name="empty.txt")["path"], "empty.txt")

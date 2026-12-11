@@ -382,7 +382,9 @@ function _flSetUpDrop() {
       else files.push(item.getAsFile());
     }
     _flQueueUploads(files);
-    folders.forEach(_flQueueDroppedFolder);
+    // Reading a dropped folder takes a while; remember where it was dropped in case the user moves on.
+    const target = { folder: _flPath, entries: _flEntries };
+    for (const entry of folders) _flQueueDroppedFolder(entry, target);
   });
 }
 
@@ -392,10 +394,11 @@ function _flOnFolderPicked(input) {
   input.value = "";
   if (!files.length) return;
   const top = files[0].webkitRelativePath.split("/")[0];
-  _flQueueFolder(top, files.map((file) => ({ file, rel: file.webkitRelativePath })));
+  _flQueueFolder(top, files.map((file) => ({ file, rel: file.webkitRelativePath })), { folder: _flPath, entries: _flEntries });
 }
 
-async function _flQueueDroppedFolder(entry) {
+// *target* is {folder, entries}: the folder the files go into and its listing, taken when they were chosen.
+async function _flQueueDroppedFolder(entry, target) {
   const found = [];
   try {
     await _flReadEntry(entry, "", found);
@@ -403,7 +406,7 @@ async function _flQueueDroppedFolder(entry) {
     _flShowMessage(`“${entry.name}” couldn't be read, so it wasn't uploaded.`, true);
     return;
   }
-  _flQueueFolder(entry.name, found);
+  _flQueueFolder(entry.name, found, target);
 }
 
 // Collects every file under a dropped folder as {file, rel} with rel = "Top/sub/file".
@@ -430,21 +433,22 @@ function _flQueueUploads(files) {
   _flStartUploads();
 }
 
-function _flQueueFolder(top, found) {
-  const existing = _flEntries.find((e) => e.name === top);
+function _flQueueFolder(top, found, target) {
+  const { folder, entries } = target;
+  const existing = entries.find((e) => e.name === top);
   if (existing && !existing.dir) {
     _flShowMessage(`A file called “${top}” is already here, so the folder can't be uploaded. Rename one of them first.`, true);
     return;
   }
-  const where = _flPath ? "Files/" + _flPath : "Files";
+  const where = folder ? "Files/" + folder : "Files";
   if (existing && !window.confirm(`A folder called “${top}” is already in ${where}.\n\nUpload into it? Files with the same name get a “(1)” copy; nothing is replaced.`)) return;
   const files = found.filter(({ file }) => !_FL_SKIP_NAMES.has(file.name.toLowerCase()));
   if (!files.length) {
     _flShowMessage(`“${top}” has no files to upload.`, true);
     return;
   }
-  const report = _flFolderReport(top, files, _flPath);
-  for (const { file, rel } of files) _flUploadQueue.push({ file, folder: _flPath, name: rel, report });
+  const report = _flFolderReport(top, files, folder);
+  for (const { file, rel } of files) _flUploadQueue.push({ file, folder, name: rel, report });
   _flStartUploads();
 }
 

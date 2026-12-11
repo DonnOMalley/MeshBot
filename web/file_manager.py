@@ -142,20 +142,32 @@ class FileManager:
     def _make_dirs(self, base: str, dirs: list[str]) -> str:
         """Makes each folder in *dirs* inside *base*, one level at a time, and returns the last.
 
-        Folders that already exist are reused. A name that is taken by a file, or by a
-        symlink (which could lead outside the root), is refused rather than followed.
-        The caller holds the manager lock.
+        The whole chain is checked before anything is made: folders that already exist
+        are reused, and a name taken by a file, or by a symlink (which could lead outside
+        the root), is refused rather than followed. If making a folder still fails, the
+        folders made by this call are removed again, so a failed upload leaves nothing
+        behind. The caller holds the manager lock.
         """
+        chain: list[str] = []
         current: str = base
         for name in dirs:
             current = os.path.join(current, name)
+            chain.append(current)
             if os.path.islink(current) or (os.path.lexists(current) and not os.path.isdir(current)):
                 raise FileActionError(_FILES_ERR_NOT_DIR.format(name=name), HTTPStatus.CONFLICT)
-            if not os.path.lexists(current):
+        made: list[str] = []
+        try:
+            for folder in chain:
+                if not os.path.lexists(folder):
+                    os.mkdir(folder)
+                    made.append(folder)
+        except OSError as exc:
+            for folder in reversed(made):
                 try:
-                    os.mkdir(current)
-                except OSError as exc:
-                    raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
+                    os.rmdir(folder)
+                except OSError:
+                    pass
+            raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
         return current
 
     def _finish_upload(self, upload_id: str, part: str, folder: str, path: list[str], size: int) -> dict:
