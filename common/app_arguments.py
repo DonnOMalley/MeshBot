@@ -126,11 +126,14 @@ def _get_config_bool(section: configparser.SectionProxy, key: str) -> bool | Non
 
 
 def _get_config_int(section: configparser.SectionProxy, key: str) -> int | None:
-    """Looks up an integer config value using a case-insensitive key match."""
+    """Looks up an integer config value using a case-insensitive key match.
+
+    A key left blank (``WebPort =``) counts as absent, so the default is used.
+    """
     result: int | None = None
     value: str | None = _get_config_value(section, key)
 
-    if value is not None:
+    if value is not None and value.strip():
         result = int(value)
 
     return result

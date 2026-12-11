@@ -45,6 +45,8 @@
               <p>
                 <strong>New in v0.13.23:</strong>
                 <a href="/settings">Settings</a> and <a href="/dm">Bot Test</a> moved into the Mesh menu; the gear menu is now a plain &#9432; link to About.
+                v0.13.22:
+                WebUrl can be a full https:// address, shared on the mesh without a port.
                 v0.13.21:
                 the <a href="/files">Files</a> page can upload whole folders (button or drag and drop), keeping their subfolders.
                 v0.13.20:
@@ -495,14 +497,14 @@
                     <td class="cmd-syntax">WebUrl</td>
                     <td class="cmd-syntax">--WebUrl</td>
                     <td class="cmd-syntax">localhost</td>
-                    <td class="cmd-desc">Hostname or address shown in the console and bot messages when the web portal starts. Does not change the bind address.</td>
+                    <td class="cmd-desc">Hostname or address shown in the console and bot messages when the web portal starts. A full URL (https://&hellip;) is shared as given, with no port. Does not change the bind address.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name">WebPort</td>
                     <td class="cmd-syntax">WebPort</td>
                     <td class="cmd-syntax">--WebPort</td>
                     <td class="cmd-syntax">7331</td>
-                    <td class="cmd-desc">Port number the web dashboard listens on.</td>
+                    <td class="cmd-desc">Port number the web dashboard listens on. Leave blank for the default.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name">RangeTestRequests</td>

@@ -53,7 +53,6 @@ from common.constants import (
     _TRACE_HOP_LIMIT,
     _TRACE_LABEL_BOT,
     _TRACE_SNR_SCALE,
-    _WEB_DASHBOARD_URL,
     _WEB_SERVER_DISPLAY_HOST,
     _WEB_SERVER_HOST,
     _WEB_SERVER_MAX_SEND_LENGTH,
@@ -193,6 +192,7 @@ from common.constants import (
 from common.encryption_helper import EncryptionHelper
 from common.meshtastic_helper import MeshtasticHelper
 from common.node_database import NodeDatabase
+from common.web_dashboard_url import build_web_dashboard_url
 from configuration.node_configuration import NodeConfiguration
 from messaging.command_register import CommandRegister
 from web.tile_cache import TileCache
@@ -530,7 +530,7 @@ class WebServer:
             channel=channel,
             passphrase=passphrase,
             chat_history=None,
-            web_url=_WEB_DASHBOARD_URL.format(host=host, port=port),
+            web_url=build_web_dashboard_url(host, port),
             user_defined_commands=UserCommands(iface, config, channel, verbose=self._verbose, data_dir=data_dir, passphrase=passphrase).get_commands(),
         )
         
@@ -571,7 +571,7 @@ class WebServer:
         self._http_server = make_server(_WEB_SERVER_HOST, self._port, self._app, threaded=True)
         self._server_thread = threading.Thread(target=self._http_server.serve_forever, daemon=True)
         self._server_thread.start()
-        print(_WEB_SERVER_STARTED.format(host=self._display_host, port=self._port))
+        print(_WEB_SERVER_STARTED.format(web_url=build_web_dashboard_url(self._display_host, self._port)))
 
     def stop(self) -> None:
         """Stops serving requests and releases the port. Safe to call twice."""

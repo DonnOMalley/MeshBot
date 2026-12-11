@@ -85,8 +85,8 @@ RangeTestDelay    = 1
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
-| `WebUrl`                | Hostname shown in the console startup message. Does not change the bind address. Default: `localhost`. |
-| `WebPort`               | Port the web dashboard listens on. Default: `7331`.                                                    |
+| `WebUrl`                | Hostname shown in the console and shared on the mesh. A full URL (`https://www.example.com/mesh`) is shared as given with no port. Does not change the bind address. Default: `localhost`. |
+| `WebPort`               | Port the web dashboard listens on. Blank means the default. Default: `7331`.                           |
 | `RangeTestRequests`     | Number of messages sent by `!range`. Clamped 1–10. Default: `5`.                                       |
 | `RangeTestDelay`        | Delay in minutes between `!range` messages. Clamped 1–10. Default: `1`.                                |
 
@@ -497,6 +497,12 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 - **Mesh** menu now holds **Settings** and **Bot Test**, since they are the node's settings and a test of the bot over the mesh.
 - The gear dropdown at the right of the nav bar is gone; it is now a plain ⓘ icon that links straight to **About**.
+
+### v0.13.22 — 2026-12-11
+
+- `WebUrl` can be a full URL such as `https://www.example.com/mesh` (for a reverse proxy). It is shared on the mesh (`!web`, welcome message) and shown in the console as given, with no `:port` added.
+- A blank `WebPort =` in `meshbot.config` now uses the default port instead of stopping the bot at startup.
+- After a radio reconnect, `!web` by direct message returns the dashboard address again.
 
 ### v0.13.21 — 2026-12-11
 
