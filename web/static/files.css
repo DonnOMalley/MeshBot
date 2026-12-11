@@ -222,6 +222,15 @@
   background: #fff;
 }
 
+.fl-preview-body iframe.fl-md-frame {
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.fl-preview-body [hidden] {
+  display: none;
+}
+
 .fl-preview-body pre {
   width: 100%;
   max-height: 70vh;

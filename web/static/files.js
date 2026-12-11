@@ -1,12 +1,44 @@
 // ── Files page — browse, upload, rename, delete and download the personal files on the external drive ──
 // Admin only: the server returns 403 to anyone not signed in as admin.
 // Every name shown here comes from the file system, so it is set as text, never HTML.
+// Markdown previews are the one place HTML is made, and they are drawn in a sandboxed frame with scripts off.
 
 "use strict";
 
 const _FL_SEARCH_DELAY_MS = 300;
 const _FL_SEARCH_MIN_CHARS = 2;
 const _FL_TEXT_PREVIEW_MAX_BYTES = 1_000_000;
+const _FL_TOO_BIG_TEXT = "This file is too big to show here. Use Download or Open in new tab.";
+// Markdown is drawn in a sandboxed frame with scripts off, so HTML inside a .md file can't touch this page.
+// Popups are allowed (and escape the sandbox) so links open normally in a new tab, so every URL is
+// checked first: only the schemes below are kept, and any other link or source is removed.
+const _FL_MD_LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
+const _FL_MD_SOURCE_SCHEMES = new Set(["https:", "data:"]);
+const _FL_MD_LINK_ATTRS = new Set(["href", "xlink:href"]);
+const _FL_MD_URL_ATTRS = ["href", "xlink:href", "src", "action", "formaction", "poster", "background", "cite"];
+// srcset holds several URLs; it is always removed rather than parsed.
+const _FL_MD_DROP_ATTRS = ["srcset"];
+const _FL_MD_SANDBOX = "allow-popups allow-popups-to-escape-sandbox";
+const _FL_MD_CSP = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'";
+const _FL_MD_STYLE = `
+  body { margin: 0; padding: 16px 20px; background: #0d1117; color: #e6edf3;
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; word-wrap: break-word; }
+  h1, h2, h3, h4, h5, h6 { margin: 1.2em 0 0.5em; line-height: 1.25; }
+  h1, h2 { padding-bottom: 0.3em; border-bottom: 1px solid #30363d; }
+  body > :first-child { margin-top: 0; }
+  p, ul, ol, blockquote, pre, table { margin: 0 0 1em; }
+  a { color: #39d0d8; }
+  code { font-family: "Cascadia Mono", Consolas, "Courier New", monospace; font-size: 0.9em;
+    background: #1c2128; padding: 0.15em 0.35em; border-radius: 4px; }
+  pre { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 12px; overflow: auto; }
+  pre code { background: none; padding: 0; }
+  blockquote { margin-left: 0; padding: 0 1em; color: #7d8590; border-left: 4px solid #30363d; }
+  table { border-collapse: collapse; display: block; overflow: auto; }
+  th, td { border: 1px solid #30363d; padding: 6px 12px; }
+  th { background: #161b22; }
+  img { max-width: 100%; }
+  hr { border: 0; border-top: 1px solid #30363d; margin: 1.5em 0; }
+`;
 // Must match _FILES_UPLOAD_CHUNK_BYTES and _FILES_WRITE_HEADER on the server.
 const _FL_CHUNK_BYTES = 16 * 1024 * 1024;
 const _FL_WRITE_HEADER = "X-MeshBot-Files";
@@ -21,10 +53,11 @@ const _FL_PREVIEW_KINDS = {
   mp4: "video", m4v: "video", webm: "video", mov: "video",
   mp3: "audio", m4a: "audio", ogg: "audio", wav: "audio",
   pdf: "pdf",
-  txt: "text", md: "text", csv: "text", log: "text", json: "text",
+  md: "markdown",
+  txt: "text", csv: "text", log: "text", json: "text",
 };
 const _FL_ICONS = {
-  image: "🖼️", video: "🎞️", audio: "🎵", pdf: "📕", text: "📄",
+  image: "🖼️", video: "🎞️", audio: "🎵", pdf: "📕", text: "📄", markdown: "📄",
   zip: "🗜️", "7z": "🗜️", rar: "🗜️", gz: "🗜️",
   doc: "📝", docx: "📝", odt: "📝", rtf: "📝",
   xls: "📊", xlsx: "📊", ods: "📊",
@@ -673,27 +706,101 @@ function _flOpenFile(entry) {
     frame.src = inlineUrl;
     frame.title = entry.name;
     body.append(frame);
+  } else if (kind === "markdown") {
+    _flPreviewMarkdown(entry, inlineUrl, body);
   } else {
     _flPreviewText(entry, inlineUrl, body);
   }
   document.getElementById("fl-preview").showModal();
 }
 
+// Fetches a text file for the preview; throws an Error with a readable message.
+async function _flFetchText(entry, url) {
+  if (entry.size > _FL_TEXT_PREVIEW_MAX_BYTES) throw new Error(_FL_TOO_BIG_TEXT);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("The file could not be read.");
+  return await res.text();
+}
+
 async function _flPreviewText(entry, url, body) {
   const pre = document.createElement("pre");
   body.append(pre);
-  if (entry.size > _FL_TEXT_PREVIEW_MAX_BYTES) {
-    pre.textContent = "This file is too big to show here. Use Download or Open in new tab.";
-    return;
-  }
   pre.textContent = "Loading…";
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("The file could not be read.");
-    pre.textContent = await res.text();
+    pre.textContent = await _flFetchText(entry, url);
   } catch (err) {
     pre.textContent = err.message;
   }
+}
+
+// Shows a Markdown file formatted, with a button to switch to the plain source and back.
+async function _flPreviewMarkdown(entry, url, body) {
+  const pre = document.createElement("pre");
+  pre.textContent = "Loading…";
+  body.append(pre);
+  let source;
+  try {
+    source = await _flFetchText(entry, url);
+  } catch (err) {
+    pre.textContent = err.message;
+    return;
+  }
+  if (!body.contains(pre)) return; // the dialog was closed or another file opened meanwhile
+  pre.textContent = source;
+  const frame = document.createElement("iframe");
+  frame.className = "fl-md-frame";
+  frame.title = entry.name;
+  frame.setAttribute("sandbox", _FL_MD_SANDBOX);
+  frame.srcdoc = _flMarkdownPage(source);
+  const toggle = document.getElementById("fl-preview-toggle");
+  const showFormatted = (formatted) => {
+    frame.hidden = !formatted;
+    pre.hidden = formatted;
+    toggle.textContent = formatted ? "Show source" : "Show formatted";
+  };
+  toggle.onclick = () => showFormatted(frame.hidden);
+  body.append(frame);
+  showFormatted(true);
+  toggle.hidden = false;
+}
+
+// A complete HTML page for the sandboxed frame: CSP, dark styles, and safe links that open in a new tab.
+function _flMarkdownPage(source) {
+  // DOMParser documents are inert: nothing in them loads or runs while the URLs are checked.
+  const doc = new DOMParser().parseFromString(marked.parse(source, { gfm: true }), "text/html");
+  for (const el of doc.body.querySelectorAll("*")) _flMarkdownCleanUrls(el);
+  return `<!doctype html><html><head><meta charset="utf-8">`
+    + `<meta http-equiv="Content-Security-Policy" content="${_FL_MD_CSP}">`
+    + `<style>${_FL_MD_STYLE}</style></head><body>${doc.body.innerHTML}</body></html>`;
+}
+
+// Removes every URL attribute whose scheme isn't allowed (javascript:, data: links, relative paths).
+// Links to "#section" stay in the frame; other kept links open in a new tab.
+function _flMarkdownCleanUrls(el) {
+  for (const attr of _FL_MD_DROP_ATTRS) el.removeAttribute(attr);
+  for (const attr of _FL_MD_URL_ATTRS) {
+    const value = el.getAttribute(attr);
+    if (value === null) continue;
+    const isLink = _FL_MD_LINK_ATTRS.has(attr);
+    if (isLink && value.startsWith("#")) continue;
+    if (!_flMarkdownUrlAllowed(value, isLink ? _FL_MD_LINK_SCHEMES : _FL_MD_SOURCE_SCHEMES)) {
+      el.removeAttribute(attr);
+    } else if (isLink) {
+      el.setAttribute("target", "_blank");
+      el.setAttribute("rel", "noopener noreferrer");
+    }
+  }
+}
+
+// True if the value is an absolute URL with one of the given schemes; relative URLs are not allowed.
+function _flMarkdownUrlAllowed(value, schemes) {
+  let allowed = false;
+  try {
+    allowed = schemes.has(new URL(value.trim()).protocol);
+  } catch {
+    allowed = false; // relative or malformed
+  }
+  return allowed;
 }
 
 function _flClosePreview() {
@@ -703,6 +810,9 @@ function _flClosePreview() {
 // Stops videos and audio when the dialog closes (Esc, the × button, or the backdrop).
 function _flClearPreview() {
   document.getElementById("fl-preview-body").replaceChildren();
+  const toggle = document.getElementById("fl-preview-toggle");
+  toggle.hidden = true;
+  toggle.onclick = null;
 }
 
 // ── Helpers ──
