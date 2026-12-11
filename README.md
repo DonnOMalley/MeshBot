@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.30 — 2026-12-11
+
+- **Files page: Expand button.** The file preview and editor now have an **Expand** button that makes the window fill the whole browser page, so you can view and edit files full size without opening a new tab (**Shrink** puts it back). The choice is remembered.
+
 ### v0.13.29 — 2026-12-11
 
 - **Files page: edit text files.** Opening a `.md`, `.txt`, `.csv`, `.log` or `.json` file now has an **Edit** button. Markdown files get a formatting toolbar (bold, italic, heading, lists, checkbox, quote, link, code; Ctrl/Cmd+B, I, K and S work too) and a live formatted preview beside the text, and the Markdown is written for you. **Save** replaces the file safely (new text is written to a temp file, then swapped in); Cancel discards. Files up to 1 MB; new endpoint `POST /api/files/save`.
