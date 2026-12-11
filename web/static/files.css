@@ -192,9 +192,36 @@
 
 .fl-preview-title {
   margin: 0;
-  padding-right: 36px;
+  padding-right: 120px; /* room for Expand and the close button */
   font-size: 16px;
   word-break: break-word;
+}
+
+/* Sits in the dialog header, just left of the close button */
+.fl-preview-expand {
+  position: absolute;
+  top: 10px;
+  right: 46px;
+  z-index: 1;
+  padding: 3px 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fl-preview-expand:hover {
+  border-color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  /* The dialog already fills a phone; the close button is pinned differently there */
+  .fl-preview-expand {
+    display: none;
+  }
 }
 
 .fl-preview-body {

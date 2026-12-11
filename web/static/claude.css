@@ -286,6 +286,11 @@ body.claude-page main.cl-main {
   padding: 0 6px 0 0;
 }
 
+/* Pinned to the right end of the conversation header, also when expanded */
+.cl-expand-btn {
+  margin-left: auto;
+}
+
 .cl-detail-meta {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

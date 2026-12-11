@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.33 — 2026-12-11
+
+- **Expand button placement.** On the Claude page the conversation header now reads: session name, **Continue this session**, then **Expand** / **Shrink** pinned to the right. On the Files page the **Expand** button moved up into the preview header, just left of the close button.
+
 ### v0.13.32 — 2026-12-11
 
 - **Drive menu is now a single link.** **Drive** goes straight to the Files page instead of opening a one-item dropdown. The Drive **Sign out** link (for visitors not signed in as admin) moved to the Files page header.
