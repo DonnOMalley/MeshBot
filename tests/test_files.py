@@ -344,6 +344,17 @@ class FileManagerTests(unittest.TestCase):
         self.assertEqual(self._status(lambda: self.manager.rename("photo.png", "../escape.png")), 400)
         self.assertTrue(os.path.isfile(os.path.join(self.outside, "secret.txt")))
 
+    def test_save_text(self) -> None:
+        self.assertEqual(self.manager.save_text("notes.md", "new \u00e9"), 6)
+        with open(os.path.join(self.root, "notes.md"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "new \u00e9")
+        self.assertEqual([n for n in os.listdir(self.root) if n.endswith(".tmp")], [])
+        self.assertEqual(self._status(lambda: self.manager.save_text("photo.png", "x")), 400)
+        self.assertEqual(self._status(lambda: self.manager.save_text("Archive", "x")), 400)
+        self.assertEqual(self._status(lambda: self.manager.save_text("missing.md", "x")), 404)
+        self.assertEqual(self._status(lambda: self.manager.save_text("../x.md", "x")), 404)
+        self.assertEqual(self._status(lambda: self.manager.save_text("notes.md", "x" * 1_000_001)), 413)
+
     def test_delete_moves_to_trash(self) -> None:
         where: str = self.manager.delete("Archive/Soccer")
         self.assertFalse(os.path.exists(os.path.join(self.root, "Archive", "Soccer")))
@@ -522,6 +533,16 @@ class FilesChangeRouteTests(FilesPageTests):
             res = self.client.post("/api/files/folder", json=body, headers=WRITE_HEADERS)
             self.assertEqual(res.status_code, 400, repr(body))
         self.assertEqual(self.client.post("/api/files/rename", data=b"not json", headers=WRITE_HEADERS).status_code, 400)
+
+    def test_save_text_route(self) -> None:
+        self._sign_in()
+        res = self.client.post("/api/files/save", json={"path": "notes.md", "text": "# Coffee\n- Cafe"}, headers=WRITE_HEADERS)
+        self.assertEqual(res.status_code, 200)
+        with open(os.path.join(self.root, "notes.md"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "# Coffee\n- Cafe")
+        self.assertEqual(self.client.post("/api/files/save", json={"path": "photo.png", "text": "x"}, headers=WRITE_HEADERS).status_code, 400)
+        self.assertEqual(self.client.post("/api/files/save", json={"path": "nope.md", "text": "x"}, headers=WRITE_HEADERS).status_code, 404)
+        self.assertEqual(self.client.post("/api/files/save", json={"path": "notes.md", "text": "x"}).status_code, 403)
 
     def test_upload_route(self) -> None:
         self._sign_in()

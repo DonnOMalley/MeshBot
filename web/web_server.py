@@ -2237,6 +2237,12 @@ class WebServer:
                 "path": self._file_manager.rename(str(body.get("path", "")), str(body.get("name", "")))
             })
 
+        @self._app.route("/api/files/save", methods=["POST"])
+        def api_files_save() -> Response | tuple[Response, int]:
+            return self._files_change(lambda body: {
+                "size": self._file_manager.save_text(str(body.get("path", "")), str(body.get("text", "")))
+            })
+
         @self._app.route("/api/files/delete", methods=["POST"])
         def api_files_delete() -> Response | tuple[Response, int]:
             return self._files_change(lambda body: {"trash": self._file_manager.delete(str(body.get("path", "")))})

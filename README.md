@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.29 — 2026-12-11
+
+- **Files page: edit text files.** Opening a `.md`, `.txt`, `.csv`, `.log` or `.json` file now has an **Edit** button. Markdown files get a formatting toolbar (bold, italic, heading, lists, checkbox, quote, link, code; Ctrl/Cmd+B, I, K and S work too) and a live formatted preview beside the text, and the Markdown is written for you. **Save** replaces the file safely (new text is written to a temp file, then swapped in); Cancel discards. Files up to 1 MB; new endpoint `POST /api/files/save`.
+
 ### v0.13.28 — 2026-12-11
 
 - New **Drive** menu for the Files page, with its own login (`FileAccessUsername` / `FileAccessPassword` in `meshbot.config`), so your cloud files no longer need the site admin login. Files moved out of the **Administration** menu. With either key blank the Drive is closed to everyone, admin included, and its pages redirect to https://www.omalleyland.com/.

@@ -13,6 +13,11 @@ from typing import BinaryIO
 
 from common.constants import (
     _FILES_COMPLETED_UPLOADS_KEPT,
+    _FILES_EDIT_ENCODING,
+    _FILES_EDIT_MAX_BYTES,
+    _FILES_EDIT_TEMP_SUFFIX,
+    _FILES_EDITABLE_EXTENSIONS,
+    _FILES_ERR_EDIT_TOO_BIG,
     _FILES_ERR_BAD_UPLOAD,
     _FILES_ERR_EXISTS,
     _FILES_ERR_NAME_CHARS,
@@ -22,6 +27,8 @@ from common.constants import (
     _FILES_ERR_NAME_LONG,
     _FILES_ERR_NO_SPACE,
     _FILES_ERR_NOT_DIR,
+    _FILES_ERR_NOT_EDITABLE,
+    _FILES_ERR_NOT_FILE,
     _FILES_ERR_NOT_FOLDER,
     _FILES_ERR_OS,
     _FILES_ERR_ROOT,
@@ -326,6 +333,42 @@ class FileManager:
                 raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
         self._browser.invalidate()
         return self._browser.relative(target)
+
+    def save_text(self, rel: str, text: str) -> int:
+        """Replaces the contents of an existing text file.
+
+        The new text is written to a temporary file next to it and then swapped in,
+        so a failure part-way never leaves a half-written file. Only an existing
+        file of an editable type can be changed; nothing new is created.
+
+        Args:
+            rel: Root-relative path of the file.
+            text: The complete new contents.
+
+        Returns:
+            The new size in bytes.
+        """
+        path: str = self._existing(rel)
+        if not os.path.isfile(path):
+            raise FileActionError(_FILES_ERR_NOT_FILE, HTTPStatus.BAD_REQUEST)
+        if os.path.splitext(path)[1].lower() not in _FILES_EDITABLE_EXTENSIONS:
+            raise FileActionError(_FILES_ERR_NOT_EDITABLE, HTTPStatus.BAD_REQUEST)
+        data: bytes = text.encode(_FILES_EDIT_ENCODING)
+        if len(data) > _FILES_EDIT_MAX_BYTES:
+            raise FileActionError(_FILES_ERR_EDIT_TOO_BIG, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        temp: str = path + _FILES_EDIT_TEMP_SUFFIX
+        with self._lock:
+            try:
+                with open(temp, "wb") as handle:
+                    handle.write(data)
+                shutil.copymode(path, temp)
+                os.replace(temp, path)
+            except OSError as exc:
+                if os.path.lexists(temp):
+                    os.remove(temp)
+                raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
+        self._browser.invalidate()
+        return len(data)
 
     def delete(self, rel: str) -> str:
         """Moves a file or folder (with everything in it) to the trash folder.
