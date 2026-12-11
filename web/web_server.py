@@ -160,6 +160,21 @@ from common.constants import (
     _MFA_WORD_EMPTY,
     _MFA_WORD_MAX_LEN,
     _MFA_WORD_TOO_LONG,
+    _FILES_CACHE_CONTROL,
+    _FILES_DRIVE_LABEL,
+    _FILES_INLINE_TYPES,
+    _FILES_NOSNIFF,
+    _FILES_NOT_FOUND,
+    _FILES_OFFLINE,
+    _FILES_QUERY_INLINE,
+    _FILES_QUERY_PATH,
+    _FILES_QUERY_SEARCH,
+    _FILES_QUERY_TRUE,
+    _FILES_ROOT_SUBDIR,
+    _FILES_SANDBOX_CSP,
+    _FILES_SEARCH_MIN_CHARS,
+    _FILES_SEARCH_TOO_SHORT,
+    _FILES_UNSANDBOXED_TYPES,
 )
 from common.encryption_helper import EncryptionHelper
 from common.meshtastic_helper import MeshtasticHelper
@@ -175,6 +190,7 @@ import web.claude_run_error as _claude_run_error_module
 import web.claude_run as _claude_run_module
 import web.claude_runner as _claude_runner_module
 import web.storage_scanner as _storage_scanner_module
+import web.file_browser as _file_browser_module
 import web.mfa_code as _mfa_code_module
 import web.mfa_sessions as _mfa_sessions_module
 import web.pihole_client as _pihole_client_module
@@ -188,6 +204,7 @@ importlib.reload(_claude_run_error_module)
 importlib.reload(_claude_run_module)
 importlib.reload(_claude_runner_module)
 importlib.reload(_storage_scanner_module)
+importlib.reload(_file_browser_module)
 importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
@@ -197,6 +214,7 @@ from web.claude_run import ClaudeRun  # noqa: E402  (after the reload on purpose
 from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload on purpose)
 from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on purpose)
 from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  (after the reload on purpose)
+from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
 from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
@@ -361,6 +379,7 @@ class WebServer:
     _claude_runner: ClaudeRunner
     _claude_usage: ClaudeUsage
     _pihole: PiholeClient
+    _files: FileBrowser
     _submissions: dict[str, list[float]]
     _auth_lock: threading.Lock
     _pending_web_traces: dict[str, tuple[dict, float]]
@@ -468,6 +487,7 @@ class WebServer:
         self._claude_runner = ClaudeRunner()
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
+        self._files = FileBrowser(os.path.join(drive_mount_path(_FILES_DRIVE_LABEL), _FILES_ROOT_SUBDIR))
         self._pihole = PiholeClient()
         self._submissions = {}
         self._auth_lock = threading.Lock()
@@ -1129,6 +1149,37 @@ class WebServer:
         mount: str = drive_mount_path(_EVENTS_MEDIA_DRIVE_LABEL)
         return mount, os.path.join(mount, _EVENTS_MEDIA_ROOT_SUBDIR, _EVENTS_MEDIA_EVENTS_SUBDIR)
 
+    def _file_response(self, path: str, inline_requested: bool) -> Response:
+        """Sends one file from the Files page, safely.
+
+        Only the types in ``_FILES_INLINE_TYPES`` may open in the browser, and only
+        when *inline_requested*; everything else downloads. Text-like files go out as
+        plain text, every response except a PDF is sandboxed so nothing in it can run
+        as part of this site, and no proxy (Cloudflare included) may keep a copy.
+        Range requests work, so videos can be skipped through.
+
+        Args:
+            path: Absolute path of the file, already checked to be inside the Files root.
+            inline_requested: True when the browser asked to show the file rather than save it.
+
+        Returns:
+            The file response.
+        """
+        inline_type: str | None = _FILES_INLINE_TYPES.get(os.path.splitext(path)[1].lower()) if inline_requested else None
+        response: Response = send_file(
+            path,
+            mimetype=inline_type,
+            as_attachment=inline_type is None,
+            download_name=os.path.basename(path),
+            conditional=True,
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = _FILES_CACHE_CONTROL
+        response.headers["X-Content-Type-Options"] = _FILES_NOSNIFF
+        if inline_type not in _FILES_UNSANDBOXED_TYPES:
+            response.headers["Content-Security-Policy"] = _FILES_SANDBOX_CSP
+        return response
+
     def _register_routes(self) -> None:
         """Registers all URL routes on the Flask application."""
 
@@ -1767,6 +1818,59 @@ class WebServer:
             if detail is None:
                 return self._no_store(jsonify({"error": "No files of that type."})), 404
             return self._no_store(jsonify(detail))
+
+        @self._app.route("/files")
+        def files_page() -> Response | str:
+            page: Response | str
+            if not self._is_admin():
+                page = self._admin_login_redirect()
+            else:
+                page = render_template("files.html", bot_name=self._bot_name, bot_description=self._bot_description)
+            return page
+
+        @self._app.route("/api/files", methods=["GET"])
+        def api_files() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
+            if not self._is_admin():
+                result = self._admin_auth_error()
+            elif not self._files.available:
+                result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
+            else:
+                listing: dict | None = self._files.listing(request.args.get(_FILES_QUERY_PATH, ""))
+                if listing is None:
+                    result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
+                else:
+                    result = self._no_store(jsonify(listing))
+            return result
+
+        @self._app.route("/api/files/search", methods=["GET"])
+        def api_files_search() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
+            query: str = request.args.get(_FILES_QUERY_SEARCH, "").strip()
+            if not self._is_admin():
+                result = self._admin_auth_error()
+            elif not self._files.available:
+                result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
+            elif len(query) < _FILES_SEARCH_MIN_CHARS:
+                result = self._no_store(jsonify({"error": _FILES_SEARCH_TOO_SHORT})), 400
+            else:
+                result = self._no_store(jsonify(self._files.search(query)))
+            return result
+
+        @self._app.route("/api/files/download", methods=["GET"])
+        def api_files_download() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
+            if not self._is_admin():
+                result = self._admin_auth_error()
+            elif not self._files.available:
+                result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
+            else:
+                path: str | None = self._files.file_path(request.args.get(_FILES_QUERY_PATH, ""))
+                if path is None:
+                    result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
+                else:
+                    result = self._file_response(path, request.args.get(_FILES_QUERY_INLINE) == _FILES_QUERY_TRUE)
+            return result
 
         @self._app.route("/api/events/auth", methods=["GET"])
         def api_events_auth_status():

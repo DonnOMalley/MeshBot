@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>{{ bot_name }} &mdash; Files</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/claude.css" />
+    <link rel="stylesheet" href="/static/files.css" />
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+  </head>
+  <body class="tih-page claude-page files-page">
+    {% set active_page = 'files' %} {% include "partials/_header.html" %}
+
+    <main class="cl-main">
+      <!-- Admin only: the server sends signed-out visitors to /admin/login -->
+      <section class="panel fl-panel" aria-label="Files">
+        <div class="panel-header">
+          <span class="panel-header-text">&#128193; Files</span>
+          <span class="cl-count" id="fl-count"></span>
+        </div>
+        <div class="fl-tools">
+          <nav class="fl-crumbs" id="fl-crumbs" aria-label="Folder path"></nav>
+          <input type="search" id="fl-search" placeholder="Search all files by name" aria-label="Search all files by name" />
+        </div>
+        <p class="fl-message" id="fl-message" hidden></p>
+        <div class="fl-table-wrap">
+          <table class="fl-table" id="fl-table">
+            <thead>
+              <tr>
+                <th scope="col"><button type="button" class="fl-sort" data-sort="name">Name</button></th>
+                <th scope="col" class="fl-col-size"><button type="button" class="fl-sort" data-sort="size">Size</button></th>
+                <th scope="col" class="fl-col-date"><button type="button" class="fl-sort" data-sort="modified">Modified</button></th>
+                <th scope="col" class="fl-col-act"><span class="fl-sr-only">Download</span></th>
+              </tr>
+            </thead>
+            <tbody id="fl-rows">
+              <tr><td colspan="4" class="cl-muted">Loading&hellip;</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <dialog class="ev-dialog fl-preview" id="fl-preview" aria-labelledby="fl-preview-title">
+      <div class="ev-dialog-inner">
+        <button type="button" class="ev-dialog-close" id="fl-preview-close" aria-label="Close">&times;</button>
+        <h2 class="fl-preview-title" id="fl-preview-title"></h2>
+        <div class="fl-preview-body" id="fl-preview-body"></div>
+        <div class="fl-preview-actions">
+          <a class="fl-button" id="fl-preview-open" target="_blank" rel="noopener">Open in new tab</a>
+          <a class="fl-button fl-button-primary" id="fl-preview-download">&#11015;&#65039; Download</a>
+        </div>
+      </div>
+    </dialog>
+
+    <script src="/static/files.js"></script>
+  </body>
+</html>

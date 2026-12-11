@@ -81,7 +81,7 @@ RangeTestDelay    = 1
 | `NodeRetentionDays`     | Days of inactivity before a node is removed from the local database. Default: `30`.                    |
 | `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text. Also the server secret for the verification code page, which is off without it. |
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
-| `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). |
+| `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude, Storage and Files pages). |
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
@@ -219,6 +219,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
+| Files     | `/files`    | Browse, search, preview and download your personal files in `Files/` on the 1 TB external drive. Admin only. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
 | Bot Test  | `/dm`       | Interactive direct-message session with the bot; includes quick-command buttons and a live chat window.                                    |
 | Settings  | `/settings` | Read-only view of the connected device's LoRa, device, owner, and channel configuration.                                                   |
@@ -292,7 +293,7 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 
 The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat), **Joy**, **History**, **Events** and **Administration**. A gear at its right end opens **Settings**, which holds the Settings, Bot Test and About pages. On a phone they all sit in the ☰ menu.
 
-- **Administration** (Dashboard, Console, Claude and Storage pages) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
+- **Administration** (Dashboard, Console, Claude, Storage and Files pages) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude`, `/storage` or `/files` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
 - Once you're signed in, Administration becomes a menu with Console, Claude, Storage and **Sign out**. You stay signed in until the browser closes or you sign out.
 - Five wrong tries from one address lock sign-in for 15 minutes. The login is read from the config file on every request, so changing it takes effect right away and signs every admin out. With either key blank, Administration is off.
 - The admin login is separate from `EventsPasscode`: signing in to one never opens the other.
@@ -323,6 +324,18 @@ The **Storage** page (`/storage`, in the **Administration** menu) shows how much
 - **Folders / File types** (left): switch between a folder tree (click ▸ to expand; each row has a bar showing its share of its parent) and file-type groups (Images, Data, Text & chat, Logs, Runtime, Other) with their extensions. The filter box narrows either list.
 - **Details** (right): for a folder, its size, file-type mix, subfolders, its own files, and the largest and most recently changed files inside it; for a file type, its total and average size, its extensions, the folders it lives in (click one to open it) and its largest files. Known folders and files get a plain-English label (for example *Map tile cache*, *Node database*).
 - **Read-only:** the page only reads names, sizes and dates. It never opens, downloads or deletes a file, and only folders inside `data/` and `log/` can be looked up. Symlinks are skipped. Results are cached for 15 seconds and the page refreshes every minute.
+
+### Files
+
+The **Files** page (`/files`, in the **Administration** menu) is a personal file browser for the `Files/` folder on the 1 TB external drive (`<drive mount>/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
+
+- **Sign-in:** needs the admin login (see [Menus and admin sign-in](#menus-and-admin-sign-in)). Every listing, search and download checks it.
+- **Browse:** click a folder to open it; the path above the list takes you back up, and the browser's Back button works too (the folder is in the address, so a folder can be bookmarked). Sort by name, size or date by clicking a column heading. Folders always come first.
+- **Search:** the search box finds files and folders by name across the whole drive folder (case doesn't matter, up to 200 results). The name list is cached for 2 minutes, so a file added outside MeshBot may take that long to show up.
+- **Preview and download:** pictures, videos, music, PDFs and text files (`.txt`, `.md`, `.csv`, `.log`, `.json`) open in a preview with **Download** and **Open in new tab**; videos can be skipped through. Every other file downloads when clicked, and every file has a ⬇️ download link.
+- **Safety:** nothing outside `Files/` can be listed or downloaded (`..`, absolute paths and symlinks are refused, and symlinks are never shown). Files that can't be previewed always download instead of opening, text opens as plain text, and every file except a PDF is sent with a sandbox policy so nothing in it can run as part of the site. Downloads are marked `private, no-store`, so Cloudflare, Caddy and browsers never keep a copy.
+- **Read-only:** the page cannot upload, rename or delete files yet.
+- **Drive unplugged:** the page says the drive isn't connected instead of showing an empty folder.
 
 ### Network Access
 
@@ -415,6 +428,7 @@ tests/
     test_claude.py              Claude sessions reader + /claude page tests
     test_claude_runner.py       Ask Claude: stream parser, runs, /api/claude/runs
     test_storage.py             Storage scanner + /storage page tests
+    test_files.py               File browser + /files page tests
     test_linkify_js.py          Clickable chat links (linkify in app.js, needs Node)
                                 (run: .venv/bin/python -m unittest discover -s tests -t .)
 log/
@@ -428,6 +442,7 @@ web/
     claude_run_error.py         Error for a request that cannot start
     claude_runner.py            Starts, limits, keeps and stops Ask Claude requests
     storage_scanner.py          Read-only sizes of data/ and log/ for the Storage page
+    file_browser.py             Read-only browser for Files/ on the external drive (Files page)
     pihole_client.py            Reads the Pi-hole v6 API summary for the admin dashboard
     static/
         admin.js                Admin dashboard (/admin): Claude, Storage and Pi-hole panels
@@ -443,6 +458,8 @@ web/
         nodes.js                Page init for /nodes
         storage.js              Storage page (/storage): overview, folder tree, file types, details
         storage.css             Storage page styles
+        files.js                Files page (/files): browse, search, preview, download
+        files.css               Files page styles
         style.css               Dashboard styles
     templates/
         partials/
@@ -469,6 +486,12 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.19 — 2026-12-10
+
+- New **Files** page (`/files`, in the **Administration** menu, admin only): browse the personal files in `Files/` on the 1 TB external drive (the unpacked Google Drive export). Open folders, sort by name, size or date, and search every file and folder by name.
+- Pictures, videos, music, PDFs and text files open in a preview, and every file can be downloaded. Videos can be skipped through.
+- Only files inside `Files/` can be reached. Downloads are sandboxed, marked so Cloudflare and other caches never keep a copy, and file types that can't be previewed always download instead of opening in the browser. The page shows a clear message when the drive is unplugged.
 
 ### v0.13.18 — 2026-12-06
 
