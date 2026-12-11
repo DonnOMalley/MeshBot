@@ -31,6 +31,7 @@ let _flEntries = [];
 let _flSort = { key: "name", dir: 1 };
 let _flSearchTimer = null;
 let _flSearchSeq = 0;
+let _flNavSeq = 0; // the newest folder request; older replies are ignored
 let _flResults = null; // search results while a search is showing, else null
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -76,8 +77,10 @@ async function _flFetch(url) {
 // ── Folder view ──
 
 async function _flOpenFolder(path, push) {
+  const seq = ++_flNavSeq;
   try {
     const listing = await _flFetch("/api/files?path=" + encodeURIComponent(path));
+    if (seq !== _flNavSeq) return; // the user has opened another folder since
     _flPath = listing.path;
     _flEntries = listing.entries;
     _flResults = null;
@@ -87,6 +90,7 @@ async function _flOpenFolder(path, push) {
     _flRenderCrumbs();
     _flRender();
   } catch (err) {
+    if (seq !== _flNavSeq) return;
     _flPath = path;
     _flEntries = [];
     _flRenderCrumbs();
