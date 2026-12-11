@@ -493,6 +493,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.23 — 2026-12-11
+
+- **Mesh** menu now holds **Settings** and **Bot Test**, since they are the node's settings and a test of the bot over the mesh.
+- The gear dropdown at the right of the nav bar is gone; it is now a plain ⓘ icon that links straight to **About**.
+
 ### v0.13.21 — 2026-12-11
 
 - **Files** page: upload whole folders. Use the new **Upload folder** button or drop folders onto the list; subfolders are kept. Each folder shows one progress row with files done and bytes sent, and lists any files that failed.

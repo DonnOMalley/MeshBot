@@ -150,10 +150,12 @@ class AdminAndClaudePageTests(unittest.TestCase):
 
     def test_menus(self) -> None:
         html: str = self.client.get("/").get_data(as_text=True)
-        # Settings menu holds Settings, Bot Test and About.
-        settings: str = html[html.index("nav-settings"):html.index("</nav>")]
-        for href in ('href="/settings"', 'href="/dm"', 'href="/about"'):
-            self.assertIn(href, settings)
+        # Mesh menu holds Settings and Bot Test; About is a plain icon link, not a menu.
+        mesh: str = html[html.index("nav-dropdown-left"):html.index('href="/joy"')]
+        for href in ('href="/settings"', 'href="/dm"'):
+            self.assertIn(href, mesh)
+        self.assertIn('class="nav-link nav-about', html)
+        self.assertNotIn("nav-settings", html)
         # Signed out: Administration is a sign-in link and hides its pages.
         self.assertIn('href="/admin/login"', html)
         self.assertNotIn('href="/claude"', html)
