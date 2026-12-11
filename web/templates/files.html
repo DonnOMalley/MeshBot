@@ -20,6 +20,7 @@
         <div class="panel-header">
           <span class="panel-header-text">&#128193; Files</span>
           <span class="cl-count" id="fl-count"></span>
+          {% if not is_admin %}<a href="/drive/logout" class="cl-signout" title="Sign out of the Drive">Sign out</a>{% endif %}
         </div>
         <div class="fl-tools">
           <nav class="fl-crumbs" id="fl-crumbs" aria-label="Folder path"></nav>

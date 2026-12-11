@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.32 — 2026-12-11
+
+- **Drive menu is now a single link.** **Drive** goes straight to the Files page instead of opening a one-item dropdown. The Drive **Sign out** link (for visitors not signed in as admin) moved to the Files page header.
+
 ### v0.13.31 — 2026-12-11
 
 - **Claude page: Expand button on the conversation.** Pick a session, then press **Expand** to read the conversation filling the whole browser window (**Shrink** or Esc puts it back).
