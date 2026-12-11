@@ -21,9 +21,11 @@ from common.constants import (
     _FILES_ERR_NAME_END,
     _FILES_ERR_NAME_LONG,
     _FILES_ERR_NO_SPACE,
+    _FILES_ERR_NOT_DIR,
     _FILES_ERR_NOT_FOLDER,
     _FILES_ERR_OS,
     _FILES_ERR_ROOT,
+    _FILES_ERR_TOO_DEEP,
     _FILES_ERR_UNIQUE,
     _FILES_ERR_UPLOAD_OFFSET,
     _FILES_ERR_UPLOAD_SIZE,
@@ -39,6 +41,8 @@ from common.constants import (
     _FILES_UPLOAD_CHUNK_BYTES,
     _FILES_UPLOAD_COPY_BYTES,
     _FILES_UPLOAD_ID_PATTERN,
+    _FILES_UPLOAD_MAX_DEPTH,
+    _FILES_UPLOAD_PATH_SEPARATOR,
     _FILES_UPLOAD_RESERVE_BYTES,
 )
 from web.file_action_error import FileActionError
@@ -53,7 +57,9 @@ class FileManager:
     page can't see it) but on the same drive (so the move is instant). Uploads
     arrive in chunks into ``<uploads dir>/<upload id>.part``; when the last chunk
     lands the file is moved into its folder, getting a ``name (1).ext`` style name
-    if the name is taken, so nothing is ever overwritten. Chunks of one upload are
+    if the name is taken, so nothing is ever overwritten. A folder upload sends each
+    file's path inside the folder; its folders are made (one level at a time, never
+    through a symlink) only when a file in them has fully arrived. Chunks of one upload are
     handled one at a time, and a finished upload is remembered so a retried last
     chunk gets the saved file back instead of a second copy.
 
@@ -133,10 +139,29 @@ class FileManager:
             lock: threading.Lock = self._upload_locks.setdefault(upload_id, threading.Lock())
         return lock
 
-    def _finish_upload(self, upload_id: str, part: str, folder: str, name: str, size: int) -> dict:
-        """Moves a complete upload into its folder under a free name and remembers it."""
+    def _make_dirs(self, base: str, dirs: list[str]) -> str:
+        """Makes each folder in *dirs* inside *base*, one level at a time, and returns the last.
+
+        Folders that already exist are reused. A name that is taken by a file, or by a
+        symlink (which could lead outside the root), is refused rather than followed.
+        The caller holds the manager lock.
+        """
+        current: str = base
+        for name in dirs:
+            current = os.path.join(current, name)
+            if os.path.islink(current) or (os.path.lexists(current) and not os.path.isdir(current)):
+                raise FileActionError(_FILES_ERR_NOT_DIR.format(name=name), HTTPStatus.CONFLICT)
+            if not os.path.lexists(current):
+                try:
+                    os.mkdir(current)
+                except OSError as exc:
+                    raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
+        return current
+
+    def _finish_upload(self, upload_id: str, part: str, folder: str, path: list[str], size: int) -> dict:
+        """Moves a complete upload into its folder (making any folders in *path*) under a free name and remembers it."""
         with self._lock:
-            target: str = self._unique_path(folder, name)
+            target: str = self._unique_path(self._make_dirs(folder, path[:-1]), path[-1])
             try:
                 os.rename(part, target)
             except OSError as exc:
@@ -149,7 +174,7 @@ class FileManager:
         self._browser.invalidate()
         return {"received": size, "done": True, "path": rel}
 
-    def _store_chunk(self, upload_id: str, folder: str, name: str, offset: int, size: int, stream: BinaryIO) -> dict:
+    def _store_chunk(self, upload_id: str, folder: str, path: list[str], offset: int, size: int, stream: BinaryIO) -> dict:
         """Checks where a chunk starts, appends it, and finishes the upload when it is complete.
 
         The caller holds this upload's lock.
@@ -171,7 +196,7 @@ class FileManager:
             if stored > size:
                 os.remove(part)
                 raise FileActionError(_FILES_ERR_UPLOAD_SIZE, HTTPStatus.BAD_REQUEST)
-            result = self._finish_upload(upload_id, part, folder, name, size) if stored == size else {"received": stored}
+            result = self._finish_upload(upload_id, part, folder, path, size) if stored == size else {"received": stored}
         return result
 
     def _check_space(self, needed: int) -> None:
@@ -227,6 +252,24 @@ class FileManager:
         if len(cleaned.encode("utf-8")) > _FILES_NAME_MAX_BYTES:
             raise FileActionError(_FILES_ERR_NAME_LONG, HTTPStatus.BAD_REQUEST)
         return cleaned
+
+    @staticmethod
+    def clean_upload_path(name: str) -> list[str]:
+        """Checks an uploaded file's name, which may include folders (``Trip/Day 1/photo.jpg``).
+
+        Args:
+            name: The file name, or its path inside an uploaded folder.
+
+        Returns:
+            Each checked part: the folders, then the file name last.
+
+        Raises:
+            FileActionError: When any part is not a valid name, or there are too many levels.
+        """
+        parts: list[str] = name.split(_FILES_UPLOAD_PATH_SEPARATOR)
+        if len(parts) > _FILES_UPLOAD_MAX_DEPTH:
+            raise FileActionError(_FILES_ERR_TOO_DEEP, HTTPStatus.BAD_REQUEST)
+        return [FileManager.clean_name(part) for part in parts]
 
     def create_folder(self, parent_rel: str, name: str) -> str:
         """Makes a new, empty folder.
@@ -321,7 +364,8 @@ class FileManager:
 
         Args:
             folder_rel: Root-relative folder the file goes in.
-            name: The file's name.
+            name: The file's name, or for a folder upload its path inside the folder
+                (``Trip/Day 1/photo.jpg``); missing folders are made when the file is complete.
             upload_id: 32 lowercase hex characters chosen by the page for this upload.
             offset: Where this chunk starts in the file.
             size: The whole file's size.
@@ -338,7 +382,7 @@ class FileManager:
                 drive error.
         """
         folder: str = self._folder(folder_rel)
-        clean: str = self.clean_name(name)
+        path: list[str] = self.clean_upload_path(name)
         if (
             re.fullmatch(_FILES_UPLOAD_ID_PATTERN, upload_id) is None
             or offset < 0 or size < 0 or length < 0
@@ -346,6 +390,6 @@ class FileManager:
         ):
             raise FileActionError(_FILES_ERR_BAD_UPLOAD, HTTPStatus.BAD_REQUEST)
         with self._upload_lock(upload_id):
-            result: dict = self._store_chunk(upload_id, folder, clean, offset, size, stream)
+            result: dict = self._store_chunk(upload_id, folder, path, offset, size, stream)
         return result
     # endregion Public Functions

@@ -376,6 +376,22 @@ button.fl-button.fl-button-primary {
   color: var(--success);
 }
 
+.fl-upload-errors {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--error);
+  font-size: 12px;
+  word-break: break-word;
+}
+
+.fl-upload-errors:empty {
+  display: none;
+}
+
+.fl-actions {
+  flex-wrap: wrap;
+}
+
 .fl-upload-bar {
   height: 5px;
   margin-top: 4px;
