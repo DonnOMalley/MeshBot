@@ -219,7 +219,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
-| Files     | `/files`    | Your personal files in `Files/` on the 1 TB external drive: browse, search, preview, download, upload, new folder, rename and delete. Admin only. |
+| Files     | `/files`    | Your personal files in `Files/` on the 1 TB external drive: browse, search, preview, download, upload files or whole folders, new folder, rename and delete. Admin only. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
 | Bot Test  | `/dm`       | Interactive direct-message session with the bot; includes quick-command buttons and a live chat window.                                    |
 | Settings  | `/settings` | Read-only view of the connected device's LoRa, device, owner, and channel configuration.                                                   |
@@ -334,7 +334,8 @@ The **Files** page (`/files`, in the **Administration** menu) is a personal clou
 - **Search:** the search box finds files and folders by name across the whole drive folder (case doesn't matter, up to 200 results). The name list is cached for 2 minutes, so a file added outside MeshBot may take that long to show up.
 - **Preview and download:** pictures, videos, music, PDFs and text files (`.txt`, `.md`, `.csv`, `.log`, `.json`) open in a preview with **Download** and **Open in new tab**; videos can be skipped through. Every other file downloads when clicked, and every file has a ⬇️ download link.
 - **Safety:** nothing outside `Files/` can be listed or downloaded (`..`, absolute paths and symlinks are refused, and symlinks are never shown). Files that can't be previewed always download instead of opening, text opens as plain text, and every file except a PDF is sent with a sandbox policy so nothing in it can run as part of the site. Downloads are marked `private, no-store`, so Cloudflare, Caddy and browsers never keep a copy.
-- **Upload:** click **Upload** or drop files onto the list to put them in the folder you're looking at. Files of any size go up in 16 MB pieces (under Cloudflare's 100 MB request limit), one file at a time, with a progress bar each. If the connection drops, the upload picks up where the server left off. A file is only shown once it has fully arrived, and an upload never overwrites anything: if the name is taken it is saved as `name (1).ext`. The drive always keeps 1 GB free. Unfinished uploads wait in `.files-uploads/` on the drive and are cleared after a day. Folders can't be uploaded yet (make the folder with **New folder**, then upload into it).
+- **Upload:** click **Upload** or drop files onto the list to put them in the folder you're looking at. Files of any size go up in 16 MB pieces (under Cloudflare's 100 MB request limit), one file at a time, with a progress bar each. If the connection drops, the upload picks up where the server left off. A file is only shown once it has fully arrived, and an upload never overwrites anything: if the name is taken it is saved as `name (1).ext`. The drive always keeps 1 GB free. Unfinished uploads wait in `.files-uploads/` on the drive and are cleared after a day.
+- **Upload a folder:** click **Upload folder** (or drop one or more folders onto the list) to upload a folder with everything inside it, keeping its subfolders. Each folder gets one progress row (files done and bytes sent), with any files that failed listed under it. Folders on the drive are only made once a file inside them has fully arrived, so a cancelled upload doesn't leave empty folders behind (and empty folders inside an uploaded folder are not recreated). If a folder with the same name is already here, the page asks before uploading into it; files that already exist get a `(1)` copy, nothing is replaced. `Thumbs.db`, `desktop.ini` and `.DS_Store` are skipped. Subfolders are made one level at a time and never through a symlink, so an upload can't land outside `Files/`.
 - **New folder, rename, delete:** **New folder** makes a folder where you are. Each row has ✏️ to rename it (in the same folder) and 🗑️ to delete it. Names can't use `< > : " / \ | ? *`, end with a dot, or be only dots, so the drive stays readable on Windows.
 - **Deleting is undoable by hand:** a deleted file or folder is moved, not erased, to `.files-trash/<date_time>/<its old path>` on the drive, outside `Files/` (so the page doesn't show it). To get something back, move it back into `Files/`. Empty `.files-trash` by hand when you want the space.
 - **Change protection:** every change needs the admin sign-in *and* an `X-MeshBot-Files` header that only the page sends. Another website can't add that header without this server agreeing (it never does), so a page elsewhere can't make your browser upload, rename or delete anything.
@@ -463,7 +464,7 @@ web/
         nodes.js                Page init for /nodes
         storage.js              Storage page (/storage): overview, folder tree, file types, details
         storage.css             Storage page styles
-        files.js                Files page (/files): browse, search, preview, download, upload, rename, delete
+        files.js                Files page (/files): browse, search, preview, download, upload files/folders, rename, delete
         files.css               Files page styles
         style.css               Dashboard styles
     templates/
@@ -491,6 +492,12 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.21 — 2026-12-11
+
+- **Files** page: upload whole folders. Use the new **Upload folder** button or drop folders onto the list; subfolders are kept. Each folder shows one progress row with files done and bytes sent, and lists any files that failed.
+- Folders are made on the drive only once a file in them has arrived. Uploading into a folder that already exists asks first, and never replaces a file (`(1)` copies instead). `Thumbs.db`, `desktop.ini` and `.DS_Store` are skipped.
+- Each part of an uploaded path is checked like any other name, at most 32 levels deep, and a file or symlink in the way of a subfolder is refused rather than followed.
 
 ### v0.13.20 — 2026-12-10
 

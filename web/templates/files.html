@@ -16,7 +16,7 @@
     <main class="cl-main">
       <!-- Admin only: the server sends signed-out visitors to /admin/login -->
       <section class="panel fl-panel" id="fl-panel" aria-label="Files">
-        <div class="fl-drop-hint" aria-hidden="true">Drop files to upload them here</div>
+        <div class="fl-drop-hint" aria-hidden="true">Drop files or folders to upload them here</div>
         <div class="panel-header">
           <span class="panel-header-text">&#128193; Files</span>
           <span class="cl-count" id="fl-count"></span>
@@ -27,7 +27,9 @@
           <div class="fl-actions">
             <button type="button" class="fl-button" id="fl-new-folder">&#128193;&#65039; New folder</button>
             <button type="button" class="fl-button fl-button-primary" id="fl-upload">&#11014;&#65039; Upload</button>
+            <button type="button" class="fl-button fl-button-primary" id="fl-upload-folder">&#128194; Upload folder</button>
             <input type="file" id="fl-upload-input" multiple hidden />
+            <input type="file" id="fl-folder-input" webkitdirectory multiple hidden />
           </div>
         </div>
         <div class="fl-uploads" id="fl-uploads" hidden>

@@ -7,7 +7,9 @@ import shutil
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from unittest.mock import MagicMock
+from urllib.parse import quote
 
 from meshtastic import channel_pb2
 
@@ -326,6 +328,56 @@ class FileManagerTests(unittest.TestCase):
         with open(os.path.join(self.root, "clip.bin"), "rb") as f:
             self.assertEqual(f.read(), b"abcdef", "the chunk was written once")
 
+    def test_clean_upload_path(self) -> None:
+        self.assertEqual(FileManager.clean_upload_path("Trip/Day 1/photo.jpg"), ["Trip", "Day 1", "photo.jpg"])
+        self.assertEqual(FileManager.clean_upload_path("photo.jpg"), ["photo.jpg"])
+        for bad in ("Trip//photo.jpg", "/photo.jpg", "Trip/", "../photo.jpg", "Trip/../../x", "a\\b/c", "/".join(["d"] * 33)):
+            self.assertEqual(self._status(lambda b=bad: FileManager.clean_upload_path(b)), 400, repr(bad))
+
+    def test_folder_upload_makes_folders_when_complete(self) -> None:
+        self._chunk(b"abc", 0, 6, name="Trip/Day 1/photo.jpg")
+        self.assertFalse(os.path.exists(os.path.join(self.root, "Trip")), "no empty folders while a file is unfinished")
+        done: dict = self._chunk(b"def", 3, 6, name="Trip/Day 1/photo.jpg")
+        self.assertEqual(done["path"], "Trip/Day 1/photo.jpg")
+        with open(os.path.join(self.root, "Trip", "Day 1", "photo.jpg"), "rb") as f:
+            self.assertEqual(f.read(), b"abcdef")
+        second: dict = self.manager.receive_chunk("", "Trip/Day 1/photo.jpg", "e" * 32, 0, 1, io.BytesIO(b"x"), 1)
+        self.assertEqual(second["path"], "Trip/Day 1/photo (1).jpg", "merging into an existing folder never replaces a file")
+        self.assertEqual(self.browser.search("Day 1")["total"], 1, "the search cache is dropped")
+
+    def test_folder_upload_into_existing_folder(self) -> None:
+        done: dict = self.manager.receive_chunk("Archive", "Soccer/new.txt", UPLOAD_ID, 0, 1, io.BytesIO(b"x"), 1)
+        self.assertEqual(done["path"], "Archive/Soccer/new.txt")
+        self.assertTrue(os.path.isfile(os.path.join(self.root, "Archive", "Soccer", "Roster 2024.pdf")))
+
+    def test_folder_upload_refuses_files_and_symlinks_in_the_way(self) -> None:
+        self.assertEqual(self._status(lambda: self._chunk(b"x", 0, 1, name="photo.png/inside.txt")), 409, "a file has that name")
+        self.assertEqual(self._status(lambda: self.manager.receive_chunk("", "link_dir/escape.txt", "d" * 32, 0, 1, io.BytesIO(b"x"), 1)), 409)
+        self.assertFalse(os.path.exists(os.path.join(self.outside, "escape.txt")), "never written through a symlink")
+        self.assertEqual(sorted(os.listdir(self.outside)), ["secret.txt"])
+
+    def test_failed_folder_creation_leaves_nothing_behind(self) -> None:
+        real_mkdir = os.mkdir
+        calls: list[str] = []
+
+        def flaky_mkdir(path: str, *args, **kwargs) -> None:
+            calls.append(path)
+            if len(calls) == 2:
+                raise OSError(28, "No space left on device")
+            real_mkdir(path, *args, **kwargs)
+
+        with mock.patch("web.file_manager.os.mkdir", side_effect=flaky_mkdir):
+            status: int = self._status(lambda: self._chunk(b"x", 0, 1, name="New/Inner/leaf.txt"))
+        self.assertEqual(status, 500)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "New")), "the folder made before the failure is removed")
+
+    def test_blocked_chain_is_checked_before_making_folders(self) -> None:
+        os.makedirs(os.path.join(self.root, "Trip"))
+        with open(os.path.join(self.root, "Trip", "Day 1"), "wb") as f:
+            f.write(b"a file, not a folder")
+        self.assertEqual(self._status(lambda: self._chunk(b"x", 0, 1, name="Trip/Day 1/Morning/a.txt")), 409)
+        self.assertEqual(os.listdir(os.path.join(self.root, "Trip")), ["Day 1"])
+
     def test_empty_file(self) -> None:
         self.assertEqual(self._chunk(b"", 0, 0, name="empty.txt")["path"], "empty.txt")
         self.assertEqual(os.path.getsize(os.path.join(self.root, "empty.txt")), 0)
@@ -379,6 +431,12 @@ class FilesChangeRouteTests(FilesPageTests):
         res = self.client.post(base + "3", data=b"def", headers=WRITE_HEADERS)
         self.assertEqual(res.get_json()["path"], "Archive/up.txt")
         self.assertEqual(self.client.post(base + "x", data=b"a", headers=WRITE_HEADERS).status_code, 400)
+        res = self.client.post(
+            "/api/files/upload?path=&name=" + quote("Trip/Day 1/a.txt") + "&id=" + "c" * 32 + "&size=1&offset=0",
+            data=b"a", headers=WRITE_HEADERS,
+        )
+        self.assertEqual(res.get_json()["path"], "Trip/Day 1/a.txt")
+        self.assertEqual([e["name"] for e in self.client.get("/api/files?path=Trip").get_json()["entries"]], ["Day 1"])
 
     def test_changes_while_unplugged(self) -> None:
         self._sign_in()

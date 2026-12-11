@@ -12,6 +12,9 @@ const _FL_CHUNK_BYTES = 16 * 1024 * 1024;
 const _FL_WRITE_HEADER = "X-MeshBot-Files";
 const _FL_UPLOAD_RETRIES = 5;
 const _FL_RETRY_DELAY_MS = 2000;
+const _FL_FOLDER_ERRORS_SHOWN = 20;
+// System clutter left by Windows and macOS; skipped in folder uploads.
+const _FL_SKIP_NAMES = new Set(["thumbs.db", "desktop.ini", ".ds_store"]);
 // Must match _FILES_INLINE_TYPES on the server: only these may open in the browser.
 const _FL_PREVIEW_KINDS = {
   jpg: "image", jpeg: "image", png: "image", gif: "image", webp: "image", bmp: "image",
@@ -38,7 +41,7 @@ let _flSearchTimer = null;
 let _flSearchSeq = 0;
 let _flNavSeq = 0; // the newest folder request; older replies are ignored
 let _flResults = null; // search results while a search is showing, else null
-const _flUploadQueue = []; // {file, folder, item} waiting to upload, one at a time
+const _flUploadQueue = []; // {file, folder, name, report} waiting to upload, one at a time
 let _flUploading = false;
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -60,6 +63,9 @@ document.addEventListener("DOMContentLoaded", () => {
     _flQueueUploads([...input.files]);
     input.value = "";
   });
+  const folderInput = document.getElementById("fl-folder-input");
+  document.getElementById("fl-upload-folder").addEventListener("click", () => folderInput.click());
+  folderInput.addEventListener("change", () => _flOnFolderPicked(folderInput));
   document.getElementById("fl-uploads-clear").addEventListener("click", _flClearFinishedUploads);
   _flSetUpDrop();
   window.addEventListener("beforeunload", (e) => {
@@ -342,6 +348,9 @@ async function _flDelete(entry) {
 }
 
 // ── Uploads (in chunks, one file at a time, resumable after a dropped connection) ──
+// A job is {file, folder, name, report}: *name* is the file name, or for a folder upload its
+// path inside the folder ("Trip/Day 1/photo.jpg"); the server makes the folders.
+// *report* is the progress row: one per loose file, one shared by every file of a folder.
 
 function _flSetUpDrop() {
   const panel = document.getElementById("fl-panel");
@@ -363,40 +372,104 @@ function _flSetUpDrop() {
     e.preventDefault();
     depth = 0;
     panel.classList.remove("fl-dragging");
+    // Items stop working once this handler returns, so take everything out of them now.
     const files = [];
-    let skipped = 0;
+    const folders = [];
     for (const item of e.dataTransfer.items) {
+      if (item.kind !== "file") continue;
       const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
-      if (entry && entry.isDirectory) skipped++;
-      else if (item.kind === "file") files.push(item.getAsFile());
+      if (entry && entry.isDirectory) folders.push(entry);
+      else files.push(item.getAsFile());
     }
-    if (skipped) _flShowMessage("Folders can't be uploaded yet. Make the folder with New folder, open it, and drop its files there.", true);
     _flQueueUploads(files);
+    // Reading a dropped folder takes a while; remember where it was dropped in case the user moves on.
+    const target = { folder: _flPath, entries: _flEntries };
+    for (const entry of folders) _flQueueDroppedFolder(entry, target);
   });
+}
+
+// "Upload folder" picker: every file comes with webkitRelativePath "Top/sub/file".
+function _flOnFolderPicked(input) {
+  const files = [...input.files];
+  input.value = "";
+  if (!files.length) return;
+  const top = files[0].webkitRelativePath.split("/")[0];
+  _flQueueFolder(top, files.map((file) => ({ file, rel: file.webkitRelativePath })), { folder: _flPath, entries: _flEntries });
+}
+
+// *target* is {folder, entries}: the folder the files go into and its listing, taken when they were chosen.
+async function _flQueueDroppedFolder(entry, target) {
+  const found = [];
+  try {
+    await _flReadEntry(entry, "", found);
+  } catch {
+    _flShowMessage(`“${entry.name}” couldn't be read, so it wasn't uploaded.`, true);
+    return;
+  }
+  _flQueueFolder(entry.name, found, target);
+}
+
+// Collects every file under a dropped folder as {file, rel} with rel = "Top/sub/file".
+async function _flReadEntry(entry, prefix, found) {
+  if (entry.isFile) {
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    found.push({ file, rel: prefix + entry.name });
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    for (;;) {
+      // readEntries hands back a batch at a time; an empty batch means the folder is done.
+      const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) break;
+      for (const child of batch) await _flReadEntry(child, prefix + entry.name + "/", found);
+    }
+  }
 }
 
 function _flQueueUploads(files) {
   if (!files.length) return;
-  document.getElementById("fl-uploads").hidden = false;
   for (const file of files) {
-    _flUploadQueue.push({ file, folder: _flPath, item: _flUploadItem(file, _flPath) });
+    _flUploadQueue.push({ file, folder: _flPath, name: file.name, report: _flFileReport(file, _flPath) });
   }
+  _flStartUploads();
+}
+
+function _flQueueFolder(top, found, target) {
+  const { folder, entries } = target;
+  const existing = entries.find((e) => e.name === top);
+  if (existing && !existing.dir) {
+    _flShowMessage(`A file called “${top}” is already here, so the folder can't be uploaded. Rename one of them first.`, true);
+    return;
+  }
+  const where = folder ? "Files/" + folder : "Files";
+  if (existing && !window.confirm(`A folder called “${top}” is already in ${where}.\n\nUpload into it? Files with the same name get a “(1)” copy; nothing is replaced.`)) return;
+  const files = found.filter(({ file }) => !_FL_SKIP_NAMES.has(file.name.toLowerCase()));
+  if (!files.length) {
+    _flShowMessage(`“${top}” has no files to upload.`, true);
+    return;
+  }
+  const report = _flFolderReport(top, files, folder);
+  for (const { file, rel } of files) _flUploadQueue.push({ file, folder, name: rel, report });
+  _flStartUploads();
+}
+
+function _flStartUploads() {
+  document.getElementById("fl-uploads").hidden = false;
   _flUpdateUploadTitle();
   if (!_flUploading) _flRunUploads();
 }
 
-function _flUploadItem(file, folder) {
+// One row in the upload list: name, status text and a progress bar.
+function _flUploadRow(label, title) {
   const li = document.createElement("li");
   li.className = "fl-upload-item";
   const line = document.createElement("div");
   line.className = "fl-upload-line";
   const name = document.createElement("span");
   name.className = "fl-upload-name";
-  name.textContent = file.name;
-  name.title = (folder ? "Files/" + folder : "Files") + "/" + file.name;
+  name.textContent = label;
+  name.title = title;
   const status = document.createElement("span");
   status.className = "fl-upload-status";
-  status.textContent = "Waiting · " + _flSize(file.size);
   line.append(name, status);
   const bar = document.createElement("div");
   bar.className = "fl-upload-bar";
@@ -408,21 +481,96 @@ function _flUploadItem(file, folder) {
   return { li, status, fill };
 }
 
+function _flFileReport(file, folder) {
+  const row = _flUploadRow(file.name, (folder ? "Files/" + folder : "Files") + "/" + file.name);
+  row.status.textContent = "Waiting · " + _flSize(file.size);
+  return {
+    progress(sent) {
+      row.fill.style.width = (file.size ? (100 * sent) / file.size : 100).toFixed(1) + "%";
+      row.status.textContent = `${_flSize(sent)} of ${_flSize(file.size)}`;
+    },
+    retrying() {
+      row.status.textContent = "Connection lost, retrying…";
+    },
+    done(job, path) {
+      row.li.classList.add("fl-upload-done");
+      const saved = path.split("/").pop();
+      row.status.textContent = saved === job.file.name ? "✓ Done" : `✓ Saved as “${saved}”`;
+      return true; // this row is finished
+    },
+    failed(job, message) {
+      row.li.classList.add("fl-upload-failed");
+      row.status.textContent = message;
+      return true;
+    },
+  };
+}
+
+function _flFolderReport(top, files, folder) {
+  const row = _flUploadRow("📁 " + top, (folder ? "Files/" + folder : "Files") + "/" + top);
+  const errors = document.createElement("ul");
+  errors.className = "fl-upload-errors";
+  row.li.append(errors);
+  const totalFiles = files.length;
+  const totalBytes = files.reduce((sum, { file }) => sum + file.size, 0);
+  let doneFiles = 0;
+  let failedFiles = 0;
+  let doneBytes = 0; // bytes of files already finished (or given up on)
+  const show = (current) => {
+    const sent = doneBytes + current;
+    row.fill.style.width = (totalBytes ? (100 * sent) / totalBytes : 100).toFixed(1) + "%";
+    row.status.textContent = `${doneFiles + failedFiles} of ${totalFiles} files · ${_flSize(sent)} of ${_flSize(totalBytes)}`;
+  };
+  const settle = (job) => {
+    doneBytes += job.file.size;
+    show(0);
+    const finished = doneFiles + failedFiles === totalFiles;
+    if (finished) {
+      row.li.classList.add(failedFiles ? "fl-upload-failed" : "fl-upload-done");
+      row.status.textContent = failedFiles ? `${doneFiles} of ${totalFiles} uploaded, ${failedFiles} failed` : `✓ ${totalFiles} files`;
+    }
+    return finished;
+  };
+  show(0);
+  return {
+    progress: show,
+    retrying() {
+      row.status.textContent = "Connection lost, retrying…";
+    },
+    done(job) {
+      doneFiles++;
+      return settle(job);
+    },
+    failed(job, message) {
+      failedFiles++;
+      if (failedFiles <= _FL_FOLDER_ERRORS_SHOWN) {
+        const li = document.createElement("li");
+        li.textContent = `${job.name}: ${message}`;
+        errors.append(li);
+      } else if (failedFiles === _FL_FOLDER_ERRORS_SHOWN + 1) {
+        const li = document.createElement("li");
+        li.textContent = "…and more.";
+        errors.append(li);
+      }
+      return settle(job);
+    },
+  };
+}
+
 async function _flRunUploads() {
   _flUploading = true;
   while (_flUploadQueue.length) {
     const job = _flUploadQueue.shift();
     _flUpdateUploadTitle();
+    let finished;
     try {
       const path = await _flUploadFile(job);
-      job.item.li.classList.add("fl-upload-done");
-      const saved = path.split("/").pop();
-      job.item.status.textContent = saved === job.file.name ? "✓ Done" : `✓ Saved as “${saved}”`;
-      if (!_flResults && job.folder === _flPath) _flOpenFolder(_flPath, false);
+      finished = job.report.done(job, path);
     } catch (err) {
-      job.item.li.classList.add("fl-upload-failed");
-      job.item.status.textContent = err.message;
+      finished = job.report.failed(job, err.message);
     }
+    // Refresh the list once a file or a whole folder is done, not after every file of a folder.
+    if (finished && !_flResults && job.folder === _flPath) _flOpenFolder(_flPath, false);
   }
   _flUploading = false;
   _flUpdateUploadTitle();
@@ -430,7 +578,9 @@ async function _flRunUploads() {
 
 function _flUpdateUploadTitle() {
   const waiting = _flUploadQueue.length + (_flUploading ? 1 : 0);
-  document.getElementById("fl-uploads-title").textContent = waiting ? `Uploading · ${waiting} left` : "Uploads";
+  document.getElementById("fl-uploads-title").textContent = waiting
+    ? `Uploading · ${waiting} file${waiting === 1 ? "" : "s"} left`
+    : "Uploads";
 }
 
 function _flUploadId() {
@@ -439,13 +589,13 @@ function _flUploadId() {
 }
 
 async function _flUploadFile(job) {
-  const { file, folder, item } = job;
+  const { file, folder, name, report } = job;
   const id = _flUploadId();
   let offset = 0;
   let failures = 0;
   for (;;) {
     const end = Math.min(offset + _FL_CHUNK_BYTES, file.size);
-    const url = "/api/files/upload?" + new URLSearchParams({ path: folder, name: file.name, id, offset, size: file.size });
+    const url = "/api/files/upload?" + new URLSearchParams({ path: folder, name, id, offset, size: file.size });
     let res;
     let result;
     try {
@@ -457,7 +607,7 @@ async function _flUploadFile(job) {
       result = await res.json();
     } catch {
       if (++failures > _FL_UPLOAD_RETRIES) throw new Error("Upload failed: the connection kept dropping.");
-      item.status.textContent = "Connection lost, retrying…";
+      report.retrying();
       await new Promise((resolve) => setTimeout(resolve, _FL_RETRY_DELAY_MS * failures));
       continue; // the server says where to carry on from (409 with "received")
     }
@@ -473,9 +623,7 @@ async function _flUploadFile(job) {
     if (!res.ok) throw new Error(result.error || "Upload failed.");
     failures = 0;
     offset = result.received;
-    const percent = file.size ? (100 * offset) / file.size : 100;
-    item.fill.style.width = percent.toFixed(1) + "%";
-    item.status.textContent = `${_flSize(offset)} of ${_flSize(file.size)}`;
+    report.progress(offset);
     if (result.done) return result.path;
   }
 }

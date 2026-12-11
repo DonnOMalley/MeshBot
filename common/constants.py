@@ -871,6 +871,10 @@ _FILES_UNIQUE_NAME_TRIES: int = 1000
 _FILES_NAME_MAX_BYTES: int = 255
 # First code point that is not a control character; names may not contain anything below it.
 _FILES_NAME_FIRST_PRINTABLE: int = 32
+# Folder uploads send each file's path inside the folder ("Trip/Day 1/photo.jpg"), separated by this.
+_FILES_UPLOAD_PATH_SEPARATOR: str = "/"
+# Most folders (plus the file itself) one uploaded path may have.
+_FILES_UPLOAD_MAX_DEPTH: int = 32
 # How many finished uploads are remembered, so a retried last chunk (reply lost) is answered
 # with the saved file instead of being uploaded again as "name (1).ext".
 _FILES_COMPLETED_UPLOADS_KEPT: int = 200
@@ -898,6 +902,8 @@ _FILES_ERR_BAD_REQUEST: str = "That request is not valid."
 _FILES_ERR_UPLOAD_OFFSET: str = "The upload got out of step; it will continue from where the server is."
 _FILES_ERR_UPLOAD_SIZE: str = "The upload sent more data than the file's size."
 _FILES_ERR_NO_SPACE: str = "There isn't enough free space on the drive for that file."
+_FILES_ERR_NOT_DIR: str = "\"{name}\" is already here and isn't a folder, so files can't go inside it."
+_FILES_ERR_TOO_DEEP: str = "That folder has too many folders inside folders to upload."
 _FILES_ERR_UNIQUE: str = "Couldn't find a free name for \"{name}\" in this folder."
 _FILES_ERR_OS: str = "The drive refused that change: {error}"
 # endregion Files
