@@ -30,16 +30,21 @@
                 <th class="device-col">Device</th>
                 <th data-col="last_seen" class="sortable last-seen-col" onclick="handleSort('last_seen')">Last Seen</th>
                 <th class="position-col">Position</th>
+                {% if is_mesh_admin %}<th class="purge-col">Admin</th>{% endif %}
               </tr>
             </thead>
             <tbody id="node-tbody">
-              <tr><td colspan="6" class="empty">Loading&hellip;</td></tr>
+              <tr><td colspan="{{ 7 if is_mesh_admin else 6 }}" class="empty">Loading&hellip;</td></tr>
             </tbody>
           </table>
         </div>
       </section>
     </main>
 
+    <script>
+      // Shows the Purge column; the server checks the mesh admin sign-in on every purge.
+      window.MESH_ADMIN = {{ "true" if is_mesh_admin else "false" }};
+    </script>
     <script src="/static/app.js"></script>
     <script src="/static/nodes.js"></script>
   </body>

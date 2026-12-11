@@ -62,6 +62,8 @@ EncryptionKey     =
 EventsPasscode    =
 AdminUsername     =
 AdminPassword     =
+MeshAdminUsername =
+MeshAdminPassword =
 Verbose           = false
 HideSecondaryChannels = false
 WebUrl            = localhost
@@ -83,6 +85,8 @@ RangeTestDelay    = 1
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
 | `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude, Storage and Files pages). |
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
+| `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
+| `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
 | `WebUrl`                | Hostname shown in the console and shared on the mesh. A full URL (`https://www.example.com/mesh`) is shared as given with no port. Does not change the bind address. Default: `localhost`. |
@@ -298,6 +302,13 @@ The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat), **Joy**,
 - Five wrong tries from one address lock sign-in for 15 minutes. The login is read from the config file on every request, so changing it takes effect right away and signs every admin out. With either key blank, Administration is off.
 - The admin login is separate from `EventsPasscode`: signing in to one never opens the other.
 
+### Mesh admin
+
+A second, narrower login for managing the mesh, set as `MeshAdminUsername` and `MeshAdminPassword` in `meshbot.config`. It opens no Administration pages. A signed-in site admin is a mesh admin too.
+
+- Sign in from **Mesh → Mesh admin sign-in** (`/mesh-admin/login`); the same menu then shows **Mesh admin sign out**. Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs every mesh admin out.
+- **Purge a node:** on the **Nodes** page a mesh admin sees a **Purge** button on each row. It asks first, then removes the node from the bot's node list (saved right away) and from the bot radio's own NodeDB. The bot's own node can't be purged. A purged node comes back if it is heard on the mesh again.
+
 ### Claude Sessions
 
 The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude Code sessions stored on the computer running the bot, read from `~/.claude` of the user the bot runs as.
@@ -492,6 +503,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.26 — 2026-12-11
+
+- New **mesh admin** login (`MeshAdminUsername` / `MeshAdminPassword`), separate from the site admin, for managing the mesh. Sign in from the **Mesh** menu. A site admin counts as a mesh admin.
+- First mesh admin tool: **Purge** a node from the **Nodes** page. It removes the node from the bot's node list and the bot radio's NodeDB; it comes back if heard again.
 
 ### v0.13.25 — 2026-12-11
 

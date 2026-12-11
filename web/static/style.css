@@ -466,6 +466,27 @@ td.fav-cell {
   color: var(--text);
 }
 
+/* ── Mesh admin: purge a node ─────────────────────────────────────────────── */
+th.purge-col,
+td.purge-cell {
+  text-align: center;
+  width: 70px;
+}
+
+.purge-btn {
+  background: transparent;
+  border: 1px solid var(--error);
+  border-radius: 4px;
+  color: var(--error);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 8px;
+}
+.purge-btn:hover {
+  background: var(--error);
+  color: var(--bg);
+}
+
 td {
   padding: 6px 12px;
   font-family: var(--mono);

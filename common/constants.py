@@ -640,6 +640,38 @@ _ADMIN_SESSION_KEY: str = "admin"
 _ADMIN_AUTH_REQUIRED: str = "Sign in as admin to see this."
 _ADMIN_AUTH_DISABLED: str = "Administration is turned off. Set AdminUsername and AdminPassword in meshbot.config to turn it on."
 _ADMIN_AUTH_WRONG: str = "That username or password is not right."
+_ADMIN_LOGIN_PATH: str = "/admin/login"
+_ADMIN_LOGIN_PAGE_ID: str = "admin_login"
+_ADMIN_LOGIN_TITLE: str = "Administration"
+_ADMIN_LOGIN_TEXT: str = "Sign in as admin to use the Console, Claude and Storage pages."
+# region Mesh admin
+# A second, narrower login for managing the mesh (e.g. purging a node). It opens
+# no Administration pages; a signed-in site admin counts as a mesh admin too.
+_MESH_ADMIN_USERNAME_CONFIG_KEY: str = "MeshAdminUsername"
+_MESH_ADMIN_PASSWORD_CONFIG_KEY: str = "MeshAdminPassword"
+_MESH_ADMIN_SESSION_KEY: str = "mesh_admin"
+_MESH_ADMIN_FINGERPRINT_PURPOSE: str = "meshbot-mesh-admin:"
+_MESH_ADMIN_LOGIN_PATH: str = "/mesh-admin/login"
+_MESH_ADMIN_LOGOUT_PATH: str = "/mesh-admin/logout"
+_MESH_ADMIN_DEFAULT_NEXT: str = "/nodes"
+_MESH_ADMIN_LOGIN_PAGE_ID: str = "mesh_admin_login"
+_MESH_ADMIN_LOGIN_TITLE: str = "Mesh admin"
+_MESH_ADMIN_LOGIN_TEXT: str = "Sign in as mesh admin to manage the mesh, such as purging a node from the node list."
+_MESH_ADMIN_AUTH_REQUIRED: str = "Sign in as mesh admin to do this."
+_MESH_ADMIN_AUTH_DISABLED: str = "Mesh admin is turned off. Set MeshAdminUsername and MeshAdminPassword in meshbot.config to turn it on."
+# Sent by the Nodes page with every mesh admin change (same cross-site guard as the Files page).
+_MESH_ADMIN_WRITE_HEADER: str = "X-MeshBot-Mesh"
+_MESH_ADMIN_WRITE_HEADER_VALUE: str = "1"
+_MESH_ADMIN_ERR_WRITE_HEADER: str = "This change must come from the Nodes page."
+_MESH_ADMIN_ERR_NO_NODE: str = "That node is not in the node list."
+_MESH_ADMIN_ERR_BOT_UNKNOWN: str = "The bot's radio isn't ready, so nodes can't be purged right now. Try again shortly."
+_BOT_NODE_ID_FORMAT: str = "!{num:08x}"
+_MESH_ADMIN_ERR_OWN_NODE: str = "The bot's own node can't be purged."
+_MESH_ADMIN_PURGE_LOG: str = "[MESH ADMIN] Purged node {node_id} ({name}); radio NodeDB remove request: {radio}"
+# The bot's own radio sends no ack for a remove request, so "sent" is all the bot can know.
+_MESH_ADMIN_RADIO_REMOVED: str = "sent"
+_MESH_ADMIN_RADIO_FAILED: str = "failed ({error})"
+# endregion Mesh admin
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same
 # code at the same time on bots that share EncryptionKey, which is mixed into
