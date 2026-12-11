@@ -87,7 +87,8 @@ function renderNodes(nodes) {
 // ── Node filter ───────────────────────────────────────────────────────────────
 
 function _matchesNodeFilter(n, filter) {
-  return (n.long_name || "").toLowerCase().includes(filter) || (n.short_name || "").toLowerCase().includes(filter) || (n.hardware_model || "").toLowerCase().includes(filter);
+  // String(): a field can be a number (e.g. a hardware model the radio library has no name for).
+  return [n.long_name, n.short_name, n.hardware_model].some((v) => String(v ?? "").toLowerCase().includes(filter));
 }
 
 function applyNodeFilter(value) {
