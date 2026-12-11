@@ -959,4 +959,12 @@ _FILES_ERR_NOT_DIR: str = "\"{name}\" is already here and isn't a folder, so fil
 _FILES_ERR_TOO_DEEP: str = "That folder has too many folders inside folders to upload."
 _FILES_ERR_UNIQUE: str = "Couldn't find a free name for \"{name}\" in this folder."
 _FILES_ERR_OS: str = "The drive refused that change: {error}"
+# Text files that can be edited on the Files page (kept in step with _FL_EDIT_EXTS in files.js).
+_FILES_EDITABLE_EXTENSIONS: frozenset[str] = frozenset({".md", ".txt", ".csv", ".log", ".json"})
+_FILES_EDIT_MAX_BYTES: int = 1_000_000
+_FILES_EDIT_ENCODING: str = "utf-8"
+_FILES_EDIT_TEMP_SUFFIX: str = ".edit.tmp"
+_FILES_ERR_NOT_EDITABLE: str = "That kind of file can't be edited here."
+_FILES_ERR_EDIT_TOO_BIG: str = "That file is too big to edit here."
+_FILES_ERR_NOT_FILE: str = "That is not a file."
 # endregion Files

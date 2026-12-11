@@ -56,6 +56,24 @@ const _FL_PREVIEW_KINDS = {
   md: "markdown",
   txt: "text", csv: "text", log: "text", json: "text",
 };
+// Must match _FILES_EDITABLE_EXTENSIONS on the server. Markdown files get the formatting toolbar and live preview.
+const _FL_EDIT_EXTS = new Set(["md", "txt", "csv", "log", "json"]);
+const _FL_EDIT_SAVED = "Saved.";
+const _FL_EDIT_DISCARD = "Discard your changes?";
+// Toolbar buttons for Markdown: label, tooltip, text before, placeholder, text after, and whether it starts a line.
+const _FL_MD_TOOLS = [
+  { label: "B", title: "Bold", before: "**", sample: "bold", after: "**" },
+  { label: "I", title: "Italic", before: "_", sample: "italic", after: "_" },
+  { label: "H", title: "Heading", before: "## ", sample: "Heading", after: "", line: true },
+  { label: "• List", title: "Bulleted list item", before: "- ", sample: "item", after: "", line: true },
+  { label: "1. List", title: "Numbered list item", before: "1. ", sample: "item", after: "", line: true },
+  { label: "☐ Task", title: "Checkbox item", before: "- [ ] ", sample: "task", after: "", line: true },
+  { label: "❝", title: "Quote", before: "> ", sample: "quote", after: "", line: true },
+  { label: "🔗", title: "Link", before: "[", sample: "text", after: "](https://)" },
+  { label: "`</>`", title: "Code", before: "`", sample: "code", after: "`" },
+];
+let _flEditSource = "";
+
 const _FL_ICONS = {
   image: "🖼️", video: "🎞️", audio: "🎵", pdf: "📕", text: "📄", markdown: "📄",
   zip: "🗜️", "7z": "🗜️", rar: "🗜️", gz: "🗜️",
@@ -727,10 +745,163 @@ async function _flPreviewText(entry, url, body) {
   body.append(pre);
   pre.textContent = "Loading…";
   try {
-    pre.textContent = await _flFetchText(entry, url);
+    const source = await _flFetchText(entry, url);
+    if (body.contains(pre)) _flShowText(entry, source, body);
   } catch (err) {
     pre.textContent = err.message;
   }
+}
+
+// Shows *source* as plain text, with the Edit button for editable files.
+function _flShowText(entry, source, body) {
+  body.replaceChildren();
+  const pre = document.createElement("pre");
+  pre.textContent = source;
+  body.append(pre);
+  _flOfferEdit(entry, body, source);
+}
+
+// ── Editing text and Markdown files ──
+
+// Shows the Edit button for an editable file whose text has loaded.
+function _flOfferEdit(entry, body, source) {
+  if (!_FL_EDIT_EXTS.has(_flExt(entry.name)) || !body.isConnected) return;
+  const start = document.getElementById("fl-edit-start");
+  start.hidden = false;
+  start.onclick = () => _flStartEdit(entry, body, source);
+}
+
+function _flEditButtons(editing) {
+  document.getElementById("fl-edit-start").hidden = editing;
+  document.getElementById("fl-edit-cancel").hidden = !editing;
+  document.getElementById("fl-edit-save").hidden = !editing;
+  document.getElementById("fl-preview-toggle").hidden = true;
+  document.getElementById("fl-edit-status").hidden = true;
+}
+
+// Replaces the preview with a text box (plus toolbar and live preview for Markdown).
+function _flStartEdit(entry, body, source) {
+  const isMarkdown = _flExt(entry.name) === "md";
+  _flEditSource = source;
+  body.replaceChildren();
+  body.classList.add("fl-editing");
+  const area = document.createElement("textarea");
+  area.className = "fl-editor";
+  area.value = source;
+  area.spellcheck = true;
+  area.setAttribute("aria-label", "Edit " + entry.name);
+  const pane = document.createElement("div");
+  pane.className = "fl-edit-pane";
+  if (isMarkdown) {
+    pane.append(_flEditToolbar(area));
+    const frame = document.createElement("iframe");
+    frame.className = "fl-md-frame fl-edit-live";
+    frame.title = "Live preview";
+    frame.setAttribute("sandbox", _FL_MD_SANDBOX);
+    let timer = null;
+    const refresh = () => { frame.srcdoc = _flMarkdownPage(area.value); };
+    area.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, _FL_SEARCH_DELAY_MS); });
+    area.addEventListener("keydown", (ev) => _flEditShortcut(ev, area));
+    const split = document.createElement("div");
+    split.className = "fl-edit-split";
+    split.append(area, frame);
+    pane.append(split);
+    refresh();
+  } else {
+    pane.append(area);
+  }
+  body.append(pane);
+  _flEditButtons(true);
+  document.getElementById("fl-edit-cancel").onclick = () => _flCancelEdit(entry, body, area);
+  document.getElementById("fl-edit-save").onclick = () => _flSaveEdit(entry, body, area);
+  area.focus();
+}
+
+function _flEditToolbar(area) {
+  const bar = document.createElement("div");
+  bar.className = "fl-edit-toolbar";
+  for (const tool of _FL_MD_TOOLS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "fl-button";
+    btn.textContent = tool.label;
+    btn.title = tool.title;
+    btn.setAttribute("aria-label", tool.title);
+    btn.addEventListener("click", () => {
+      _flEditWrap(area, tool);
+      area.dispatchEvent(new Event("input"));
+    });
+    bar.append(btn);
+  }
+  return bar;
+}
+
+// Ctrl/Cmd+B, I and K format the selection; Ctrl/Cmd+S saves.
+function _flEditShortcut(ev, area) {
+  if (!(ev.ctrlKey || ev.metaKey)) return;
+  const key = ev.key.toLowerCase();
+  const tool = { b: _FL_MD_TOOLS[0], i: _FL_MD_TOOLS[1], k: _FL_MD_TOOLS[7] }[key];
+  if (tool) {
+    ev.preventDefault();
+    _flEditWrap(area, tool);
+    area.dispatchEvent(new Event("input"));
+  } else if (key === "s") {
+    ev.preventDefault();
+    document.getElementById("fl-edit-save").click();
+  }
+}
+
+// Wraps the selection in Markdown marks (or puts the marks at the start of its lines for list-like tools).
+function _flEditWrap(area, tool) {
+  const { selectionStart: start, selectionEnd: end, value } = area;
+  const picked = value.slice(start, end) || tool.sample;
+  let insert;
+  let from = start;
+  if (tool.line) {
+    from = value.lastIndexOf("\n", start - 1) + 1;
+    const lines = value.slice(from, end).split("\n");
+    insert = (end > start ? lines : [tool.sample]).map((line) => tool.before + line).join("\n");
+    area.setRangeText(insert, from, end > start ? end : start, "select");
+  } else {
+    insert = tool.before + picked + tool.after;
+    area.setRangeText(insert, start, end, "select");
+    area.setSelectionRange(start + tool.before.length, start + tool.before.length + picked.length);
+  }
+  area.focus();
+}
+
+async function _flSaveEdit(entry, body, area) {
+  const save = document.getElementById("fl-edit-save");
+  const status = document.getElementById("fl-edit-status");
+  save.disabled = true;
+  try {
+    await _flChange("/api/files/save", { path: entry.path, text: area.value });
+  } catch (err) {
+    status.textContent = err.message;
+    status.hidden = false;
+    save.disabled = false;
+    return;
+  }
+  save.disabled = false;
+  entry.size = new Blob([area.value]).size;
+  _flFinishEdit(entry, body, area.value);
+  const done = document.getElementById("fl-edit-status");
+  done.textContent = _FL_EDIT_SAVED;
+  done.hidden = false;
+  _flReload();
+}
+
+function _flCancelEdit(entry, body, area) {
+  if (area.value !== _flEditSource && !window.confirm(_FL_EDIT_DISCARD)) return;
+  _flFinishEdit(entry, body, _flEditSource);
+}
+
+// Goes back to the read-only preview showing *text*.
+function _flFinishEdit(entry, body, text) {
+  body.classList.remove("fl-editing");
+  _flEditButtons(false);
+  if (_flExt(entry.name) === "md") _flShowMarkdown(entry, text, body);
+  else _flShowText(entry, text, body);
 }
 
 // Shows a Markdown file formatted, with a button to switch to the plain source and back.
@@ -738,14 +909,17 @@ async function _flPreviewMarkdown(entry, url, body) {
   const pre = document.createElement("pre");
   pre.textContent = "Loading…";
   body.append(pre);
-  let source;
   try {
-    source = await _flFetchText(entry, url);
+    const source = await _flFetchText(entry, url);
+    if (body.contains(pre)) _flShowMarkdown(entry, source, body); // else the dialog was closed or another file opened
   } catch (err) {
     pre.textContent = err.message;
-    return;
   }
-  if (!body.contains(pre)) return; // the dialog was closed or another file opened meanwhile
+}
+
+function _flShowMarkdown(entry, source, body) {
+  body.replaceChildren();
+  const pre = document.createElement("pre");
   pre.textContent = source;
   const frame = document.createElement("iframe");
   frame.className = "fl-md-frame";
@@ -759,9 +933,10 @@ async function _flPreviewMarkdown(entry, url, body) {
     toggle.textContent = formatted ? "Show source" : "Show formatted";
   };
   toggle.onclick = () => showFormatted(frame.hidden);
-  body.append(frame);
+  body.append(pre, frame);
   showFormatted(true);
   toggle.hidden = false;
+  _flOfferEdit(entry, body, source);
 }
 
 // A complete HTML page for the sandboxed frame: CSP, dark styles, and safe links that open in a new tab.
@@ -813,6 +988,9 @@ function _flClearPreview() {
   const toggle = document.getElementById("fl-preview-toggle");
   toggle.hidden = true;
   toggle.onclick = null;
+  document.getElementById("fl-preview-body").classList.remove("fl-editing");
+  _flEditButtons(false);
+  document.getElementById("fl-edit-start").hidden = true;
 }
 
 // ── Helpers ──
