@@ -65,6 +65,12 @@ EventsPasscode   =
 AdminUsername    =
 AdminPassword    =
 
+; Mesh admin login, for managing the mesh (e.g. purging a node on the Nodes
+; page). Sign in from the Mesh menu. Opens no Administration pages; a signed-in
+; admin counts as a mesh admin too. Leave either blank to turn mesh admin off.
+MeshAdminUsername =
+MeshAdminPassword =
+
 ; Ask Claude (Claude page): admins can run Claude Code requests on this computer.
 ; ClaudePath: where the `claude` command is, if it is not on the bot's PATH
 ; (~/.local/bin/claude is found on its own). Leave blank to search.

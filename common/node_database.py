@@ -501,6 +501,23 @@ class NodeDatabase:
             self._last_prune_monotonic = time.monotonic()
         print(_NODE_DB_PRUNED.format(count=len(stale), days=self._retention_days))
 
+    def remove(self, node_id: str) -> NodeRecord | None:
+        """Removes one node right away and saves the database (a manual purge).
+
+        The node comes back if it is heard again, like any new node.
+
+        Args:
+            node_id: The node identifier string (e.g. ``'!deadbeef'``).
+
+        Returns:
+            The removed record, or None when the node was not in the database.
+        """
+        with self._lock:
+            removed: NodeRecord | None = self._nodes.pop(node_id, None)
+            if removed is not None:
+                self._save()
+        return removed
+
     def flush(self) -> None:
         """Writes pending changes to disk immediately (e.g. on shutdown)."""
         with self._lock:

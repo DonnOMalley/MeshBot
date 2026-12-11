@@ -7,7 +7,7 @@
     <span class="bot-description">{{ bot_description }}</span>
   </div>
   <div class="header-right">
-    {% if active_page not in ['about', 'dm', 'admin_login'] %}
+    {% if active_page not in ['about', 'dm', 'admin_login', 'mesh_admin_login'] %}
     <span id="refresh-label">Auto-refresh: …</span>
     <button onclick="refreshAll()">&#8635; Refresh</button>
     {% endif %}
@@ -21,7 +21,7 @@
     <img src="/images/dashboard%20icon.png" class="nav-icon" alt="" />
     Dashboard
   </a>
-  {% set _mesh_active = active_page in ['mesh', 'nodes', 'map', 'chat', 'settings', 'dm'] %}
+  {% set _mesh_active = active_page in ['mesh', 'nodes', 'map', 'chat', 'settings', 'dm', 'mesh_admin_login'] %}
   <div class="nav-dropdown nav-dropdown-left{% if _mesh_active %} mesh-active{% endif %}">
     <button class="nav-dropdown-trigger{% if _mesh_active %} active{% endif %}" aria-haspopup="true">&#128225; Mesh <span class="nav-caret">&#9662;</span></button>
     <div class="nav-dropdown-menu" role="menu">
@@ -40,6 +40,11 @@
       </a>
       <a href="/settings" class="nav-dropdown-item{% if active_page == 'settings' %} active{% endif %}" role="menuitem">&#128295; Settings</a>
       <a href="/dm" class="nav-dropdown-item{% if active_page == 'dm' %} active{% endif %}" role="menuitem">&#129514; Bot Test</a>
+      {% if is_mesh_admin and not is_admin %}
+      <a href="/mesh-admin/logout" class="nav-dropdown-item" role="menuitem">&#128682; Mesh admin sign out</a>
+      {% elif mesh_admin_enabled and not is_admin %}
+      <a href="/mesh-admin/login" class="nav-dropdown-item{% if active_page == 'mesh_admin_login' %} active{% endif %}" role="menuitem">&#128274; Mesh admin sign-in</a>
+      {% endif %}
     </div>
   </div>
   <a href="/joy" class="nav-link{% if active_page == 'joy' %} active{% endif %}">&#10024; Joy</a>

@@ -44,6 +44,8 @@ function renderNodes(nodes) {
   const filtered = filter ? nodes.filter((n) => _matchesNodeFilter(n, filter)) : nodes;
   const sorted = sortAndGroup(filtered);
   const tbody = document.getElementById("node-tbody");
+  const meshAdmin = window.MESH_ADMIN === true;
+  const cols = meshAdmin ? 7 : 6;
   const known = nodes.filter((n) => n.long_name || n.short_name).length;
   const header = document.getElementById("node-panel-header");
   if (header) {
@@ -51,7 +53,7 @@ function renderNodes(nodes) {
     label.textContent = filter ? `Node List \u2014 ${filtered.length} of ${nodes.length} shown` : `Node List \u2014 ${nodes.length} total, ${known} known`;
   }
   if (!sorted.length) {
-    tbody.innerHTML = filter ? '<tr><td colspan="6" class="empty">No nodes match the filter.</td></tr>' : '<tr><td colspan="6" class="empty">No nodes in database yet.</td></tr>';
+    tbody.innerHTML = filter ? `<tr><td colspan="${cols}" class="empty">No nodes match the filter.</td></tr>` : `<tr><td colspan="${cols}" class="empty">No nodes in database yet.</td></tr>`;
     return;
   }
   tbody.innerHTML = sorted
@@ -76,6 +78,7 @@ function renderNodes(nodes) {
             <td class="device-cell">${esc(n.hardware_model || "\u2014")}</td>
             <td class="last-seen-cell">${esc(fmtDate(n.last_seen))}${n.hops_away != null ? ` (${n.hops_away} ${n.hops_away === 1 ? "hop" : "hops"})` : ""}</td>
             <td class="position-cell" style="text-align:center">${posCell}</td>
+            ${meshAdmin ? `<td class="purge-cell"><button type="button" class="purge-btn" onclick="purgeNode(this.closest('tr').title)">Purge</button></td>` : ""}
         </tr>`;
     })
     .join("");

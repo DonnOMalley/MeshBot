@@ -90,9 +90,35 @@ from common.constants import (
     _ADMIN_AUTH_DISABLED,
     _ADMIN_AUTH_REQUIRED,
     _ADMIN_AUTH_WRONG,
+    _ADMIN_LOGIN_PAGE_ID,
+    _ADMIN_LOGIN_PATH,
+    _ADMIN_LOGIN_TEXT,
+    _ADMIN_LOGIN_TITLE,
     _ADMIN_PASSWORD_CONFIG_KEY,
     _ADMIN_SESSION_KEY,
     _ADMIN_USERNAME_CONFIG_KEY,
+    _PACKET_KEY_USER,
+    _USER_KEY_ID,
+    _MESH_ADMIN_AUTH_DISABLED,
+    _MESH_ADMIN_AUTH_REQUIRED,
+    _MESH_ADMIN_DEFAULT_NEXT,
+    _MESH_ADMIN_ERR_NO_NODE,
+    _MESH_ADMIN_ERR_OWN_NODE,
+    _MESH_ADMIN_ERR_WRITE_HEADER,
+    _MESH_ADMIN_FINGERPRINT_PURPOSE,
+    _MESH_ADMIN_LOGIN_PAGE_ID,
+    _MESH_ADMIN_LOGIN_PATH,
+    _MESH_ADMIN_LOGIN_TEXT,
+    _MESH_ADMIN_LOGIN_TITLE,
+    _MESH_ADMIN_LOGOUT_PATH,
+    _MESH_ADMIN_PASSWORD_CONFIG_KEY,
+    _MESH_ADMIN_PURGE_LOG,
+    _MESH_ADMIN_RADIO_FAILED,
+    _MESH_ADMIN_RADIO_REMOVED,
+    _MESH_ADMIN_SESSION_KEY,
+    _MESH_ADMIN_USERNAME_CONFIG_KEY,
+    _MESH_ADMIN_WRITE_HEADER,
+    _MESH_ADMIN_WRITE_HEADER_VALUE,
     _CLAUDE_ALLOW_BYPASS_CONFIG_KEY,
     _CLAUDE_HOME_DIR,
     _CLAUDE_MODE_BYPASS,
@@ -191,7 +217,7 @@ from common.constants import (
 )
 from common.encryption_helper import EncryptionHelper
 from common.meshtastic_helper import MeshtasticHelper
-from common.node_database import NodeDatabase
+from common.node_database import NodeDatabase, NodeRecord
 from common.web_dashboard_url import build_web_dashboard_url
 from configuration.node_configuration import NodeConfiguration
 from messaging.command_register import CommandRegister
@@ -887,6 +913,147 @@ class WebServer:
         """Value kept in the session cookie for a signed-in admin."""
         return self._passcode_fingerprint(login[0] + "\n" + login[1], "meshbot-admin:")
 
+    def _mesh_admin_login(self) -> tuple[str, str] | None:
+        """Reads ``MeshAdminUsername``/``MeshAdminPassword`` from the config file; None unless both are set."""
+        username: str | None = self._config_passcode(_MESH_ADMIN_USERNAME_CONFIG_KEY)
+        password: str | None = self._config_passcode(_MESH_ADMIN_PASSWORD_CONFIG_KEY)
+        return (username, password) if username and password else None
+
+    def _mesh_admin_fingerprint(self, login: tuple[str, str]) -> str:
+        """Value kept in the session cookie for a signed-in mesh admin."""
+        return self._passcode_fingerprint(login[0] + "\n" + login[1], _MESH_ADMIN_FINGERPRINT_PURPOSE)
+
+    def _is_mesh_admin(self) -> bool:
+        """True when this browser session may manage the mesh.
+
+        A signed-in site admin always may. Otherwise the session must have signed
+        in with the current mesh admin login, which is read from the config file on
+        every check, so changing it signs every mesh admin out.
+        """
+        login: tuple[str, str] | None = self._mesh_admin_login()
+        stored: str = str(session.get(_MESH_ADMIN_SESSION_KEY, ""))
+        signed_in: bool = login is not None and bool(stored) and hmac.compare_digest(stored, self._mesh_admin_fingerprint(login))
+        return signed_in or self._is_admin()
+
+    def _mesh_admin_auth_error(self):
+        """The 403 returned when a mesh admin API request is not signed in."""
+        message: str = _MESH_ADMIN_AUTH_REQUIRED if self._mesh_admin_login() or self._admin_login() else _MESH_ADMIN_AUTH_DISABLED
+        return self._no_store(jsonify({"error": message, "auth_required": True})), 403
+
+    def _mesh_admin_change_refusal(self) -> tuple[Response, int] | None:
+        """Why a mesh admin change can't go ahead, as an error response; None when it may.
+
+        A change needs the mesh admin (or site admin) sign-in and the Nodes page's
+        own ``X-MeshBot-Mesh`` header, which other sites can't send.
+        """
+        refusal: tuple[Response, int] | None = None
+        if not self._is_mesh_admin():
+            refusal = self._mesh_admin_auth_error()
+        elif request.headers.get(_MESH_ADMIN_WRITE_HEADER) != _MESH_ADMIN_WRITE_HEADER_VALUE:
+            refusal = self._no_store(jsonify({"error": _MESH_ADMIN_ERR_WRITE_HEADER})), 403
+        return refusal
+
+    def _bot_node_id(self) -> str:
+        """The bot's own node ID (e.g. ``'!deadbeef'``), or "" when the radio can't say."""
+        result: str = ""
+        try:
+            my_info: dict = self._iface.getMyNodeInfo() or {}
+            result = str(my_info.get(_PACKET_KEY_USER, {}).get(_USER_KEY_ID, "") or "")
+        except Exception:
+            pass
+        return result
+
+    def _remove_from_radio(self, node_id: str) -> str:
+        """Asks the bot's radio to forget *node_id* and drops it from the interface's node table.
+
+        Returns:
+            A short result for the log and the API: removed, or failed with the reason.
+        """
+        result: str = _MESH_ADMIN_RADIO_REMOVED
+        try:
+            node_num: int = int(node_id.lstrip("!"), 16)
+            self._iface.localNode.removeNode(node_num)
+            nodes: dict | None = self._iface.nodes
+            if isinstance(nodes, dict):
+                nodes.pop(node_id, None)
+            nodes_by_num: dict | None = self._iface.nodesByNum
+            if isinstance(nodes_by_num, dict):
+                nodes_by_num.pop(node_num, None)
+        except Exception as error:
+            result = _MESH_ADMIN_RADIO_FAILED.format(error=error)
+        return result
+
+    def _purge_node(self, node_id: str) -> tuple[Response, int]:
+        """Removes one node from the bot's node list and the radio's NodeDB (mesh admin only)."""
+        response: tuple[Response, int]
+        refusal: tuple[Response, int] | None = self._mesh_admin_change_refusal()
+        if refusal is not None:
+            response = refusal
+        elif node_id == self._bot_node_id():
+            response = self._no_store(jsonify({"error": _MESH_ADMIN_ERR_OWN_NODE})), 400
+        else:
+            removed: NodeRecord | None = self._node_db.remove(node_id)
+            if removed is None:
+                response = self._no_store(jsonify({"error": _MESH_ADMIN_ERR_NO_NODE})), 404
+            else:
+                radio: str = self._remove_from_radio(node_id)
+                name: str = removed.long_name or removed.short_name or node_id
+                print(_MESH_ADMIN_PURGE_LOG.format(node_id=node_id, name=name, radio=radio))
+                response = self._no_store(jsonify({"ok": True, "node_id": node_id, "radio": radio})), 200
+        return response
+
+    def _login_page(
+        self,
+        login: tuple[str, str] | None,
+        failures: dict[str, list[float]],
+        on_success: Callable[[tuple[str, str]], None],
+        target: str,
+        disabled_message: str,
+        page: dict[str, str],
+    ) -> Response:
+        """Shows a username/password sign-in page and checks a posted login.
+
+        Args:
+            login: The configured username and password, or None when this login is off.
+            failures: Wrong-try log for the sliding-window lockout.
+            on_success: Called with *login* when the posted username and password match.
+            target: Where to go after signing in.
+            disabled_message: Shown when *login* is None.
+            page: Template text: ``login_title``, ``login_text``, ``login_action`` and ``login_page``.
+
+        Returns:
+            A redirect to *target* after a good sign-in, or the sign-in page.
+        """
+        result: Response | None = None
+        enabled: bool = login is not None
+        error: str = "" if enabled else disabled_message
+        username: str = ""
+        status: int = 200
+        if request.method == "POST" and login is not None:
+            client: str = request.remote_addr or "unknown"
+            wait: float = self._limit_wait_seconds(failures, client, _EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+            username = str(request.form.get("username", "")).strip()[:100]
+            password: str = str(request.form.get("password", ""))
+            if wait > 0:
+                error, status = _EVENTS_AUTH_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
+            else:
+                # Compare both parts every time so a wrong username takes as long as a wrong password.
+                user_ok: bool = hmac.compare_digest(username.encode("utf-8"), login[0].encode("utf-8"))
+                pass_ok: bool = hmac.compare_digest(password.encode("utf-8"), login[1].encode("utf-8"))
+                if user_ok and pass_ok:
+                    on_success(login)
+                    result = redirect(target)
+                else:
+                    self._record_hit(failures, client)
+                    error, status = _ADMIN_AUTH_WRONG, 401
+        if result is None:
+            html: str = render_template(
+                "admin_login.html", bot_name=self._bot_name, bot_description=self._bot_description,
+                enabled=enabled, error=error, username=username, next_path=target, **page,
+            )
+            result = self._no_store(Response(html, status=status, mimetype="text/html"))
+        return result
+
     def _mfa_server_secret(self) -> str | None:
         """The bot's ``EncryptionKey``, used as the MFA server secret; None when unset."""
         return self._passphrase or None
@@ -944,7 +1111,12 @@ class WebServer:
         API URL, which hides the Pi-hole menu item and dashboard panel.
         """
         pihole_url: str | None = PiholeClient.admin_url(PIHOLE_API_URL) if self._pihole_enabled() else None
-        context: dict[str, object] = {"is_admin": self._is_admin(), "pihole_admin_url": pihole_url}
+        context: dict[str, object] = {
+            "is_admin": self._is_admin(),
+            "is_mesh_admin": self._is_mesh_admin(),
+            "mesh_admin_enabled": self._mesh_admin_login() is not None,
+            "pihole_admin_url": pihole_url,
+        }
         return context
 
     def _admin_auth_error(self):
@@ -1020,11 +1192,14 @@ class WebServer:
         print(_CLAUDE_RUN_FINISHED_LOG.format(run_id=run.id, status=run.status))
 
     @staticmethod
-    def _safe_next(target: str | None) -> str:
-        """A same-site path to return to after signing in (never another site)."""
+    def _safe_next(target: str | None, default: str = _ADMIN_DASHBOARD_PATH) -> str:
+        """A same-site path to return to after signing in (never another site or a sign-in page)."""
         value: str = str(target or "")
-        ok: bool = value.startswith("/") and not value.startswith("//") and "\\" not in value and not value.startswith("/admin/")
-        return value if ok else _ADMIN_DASHBOARD_PATH
+        ok: bool = (
+            value.startswith("/") and not value.startswith("//") and "\\" not in value
+            and not value.startswith("/admin/") and not value.startswith("/mesh-admin/")
+        )
+        return value if ok else default
 
     def _admin_login_redirect(self):
         """Sends a signed-out visitor of an admin page to the sign-in page."""
@@ -1349,14 +1524,8 @@ class WebServer:
         def api_map_nodes():
             all_nodes: list = self._node_db.nodes
             nodes_with_pos: list = [n for n in all_nodes if n.latitude is not None and n.longitude is not None]
-            bot_node_id: str = ""
-            try:
-                my_info: dict = self._iface.getMyNodeInfo() or {}
-                bot_node_id = my_info.get("user", {}).get("id", "")
-            except Exception:
-                pass
             return jsonify({
-                "bot_node_id": bot_node_id,
+                "bot_node_id": self._bot_node_id(),
                 "nodes": [n.to_dict() for n in nodes_with_pos],
                 "positioned_count": len(nodes_with_pos),
                 "total_count": len(all_nodes),
@@ -1501,32 +1670,37 @@ class WebServer:
             target: str = self._safe_next(request.values.get("next"))
             if self._is_admin():
                 return redirect(target)
-            enabled: bool = self._admin_login() is not None
-            error: str = "" if enabled else _ADMIN_AUTH_DISABLED
-            username: str = ""
-            status: int = 200
-            if request.method == "POST" and enabled:
-                client: str = request.remote_addr or "unknown"
-                wait: float = self._limit_wait_seconds(self._admin_auth_failures, client, _EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
-                username = str(request.form.get("username", "")).strip()[:100]
-                password: str = str(request.form.get("password", ""))
-                login: tuple[str, str] | None = self._admin_login()
-                if wait > 0:
-                    error, status = _EVENTS_AUTH_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
-                elif login is not None:
-                    # Compare both parts every time so a wrong username takes as long as a wrong password.
-                    user_ok: bool = hmac.compare_digest(username.encode("utf-8"), login[0].encode("utf-8"))
-                    pass_ok: bool = hmac.compare_digest(password.encode("utf-8"), login[1].encode("utf-8"))
-                    if user_ok and pass_ok:
-                        session[_ADMIN_SESSION_KEY] = self._admin_fingerprint(login)
-                        return redirect(target)
-                    self._record_hit(self._admin_auth_failures, client)
-                    error, status = _ADMIN_AUTH_WRONG, 401
-            page: str = render_template(
-                "admin_login.html", bot_name=self._bot_name, bot_description=self._bot_description,
-                enabled=enabled, error=error, username=username, next_path=target,
+
+            def sign_in(login: tuple[str, str]) -> None:
+                session[_ADMIN_SESSION_KEY] = self._admin_fingerprint(login)
+
+            return self._login_page(
+                self._admin_login(), self._admin_auth_failures, sign_in, target, _ADMIN_AUTH_DISABLED,
+                {"login_title": _ADMIN_LOGIN_TITLE, "login_text": _ADMIN_LOGIN_TEXT, "login_action": _ADMIN_LOGIN_PATH, "login_page": _ADMIN_LOGIN_PAGE_ID},
             )
-            return self._no_store(Response(page, status=status, mimetype="text/html"))
+
+        @self._app.route(_MESH_ADMIN_LOGIN_PATH, methods=["GET", "POST"])
+        def mesh_admin_login():
+            target: str = self._safe_next(request.values.get("next"), _MESH_ADMIN_DEFAULT_NEXT)
+            if self._is_mesh_admin():
+                return redirect(target)
+
+            def sign_in(login: tuple[str, str]) -> None:
+                session[_MESH_ADMIN_SESSION_KEY] = self._mesh_admin_fingerprint(login)
+
+            return self._login_page(
+                self._mesh_admin_login(), self._admin_auth_failures, sign_in, target, _MESH_ADMIN_AUTH_DISABLED,
+                {"login_title": _MESH_ADMIN_LOGIN_TITLE, "login_text": _MESH_ADMIN_LOGIN_TEXT, "login_action": _MESH_ADMIN_LOGIN_PATH, "login_page": _MESH_ADMIN_LOGIN_PAGE_ID},
+            )
+
+        @self._app.route(_MESH_ADMIN_LOGOUT_PATH)
+        def mesh_admin_logout():
+            session.pop(_MESH_ADMIN_SESSION_KEY, None)
+            return redirect(_MESH_ADMIN_DEFAULT_NEXT)
+
+        @self._app.route("/api/mesh-admin/nodes/<string:node_id>/purge", methods=["POST"])
+        def api_mesh_admin_purge(node_id: str):
+            return self._purge_node(node_id)
 
         @self._app.route("/mfa", methods=["GET", "POST"])
         def mfa_page():
