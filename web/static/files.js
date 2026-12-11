@@ -1,5 +1,5 @@
 // ── Files page — browse, upload, rename, delete and download the personal files on the external drive ──
-// Admin only: the server returns 403 to anyone not signed in as admin.
+// Drive only: the server returns 403 to anyone not signed in to the Drive (or as admin).
 // Every name shown here comes from the file system, so it is set as text, never HTML.
 // Markdown previews are the one place HTML is made, and they are drawn in a sandboxed frame with scripts off.
 
@@ -125,7 +125,7 @@ async function _flFetch(url) {
   const res = await fetch(url);
   const result = await res.json();
   if (res.status === 403 && result.auth_required) {
-    window.location.href = "/admin/login?next=" + encodeURIComponent("/files");
+    window.location.href = "/drive/login?next=" + encodeURIComponent("/files");
     throw new Error(result.error);
   }
   if (!res.ok) throw new Error(result.error || "Request failed.");
@@ -333,7 +333,7 @@ async function _flChange(url, body) {
   });
   const result = await res.json();
   if (res.status === 403 && result.auth_required) {
-    window.location.href = "/admin/login?next=" + encodeURIComponent("/files");
+    window.location.href = "/drive/login?next=" + encodeURIComponent("/files");
     throw new Error(result.error);
   }
   if (!res.ok) throw new Error(result.error || "Request failed.");
@@ -645,7 +645,7 @@ async function _flUploadFile(job) {
       continue; // the server says where to carry on from (409 with "received")
     }
     if (res.status === 403 && result.auth_required) {
-      window.location.href = "/admin/login?next=" + encodeURIComponent("/files");
+      window.location.href = "/drive/login?next=" + encodeURIComponent("/files");
       throw new Error(result.error);
     }
     if (res.status === 409 && typeof result.received === "number") {

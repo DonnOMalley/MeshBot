@@ -64,6 +64,8 @@ AdminUsername     =
 AdminPassword     =
 MeshAdminUsername =
 MeshAdminPassword =
+FileAccessUsername =
+FileAccessPassword =
 Verbose           = false
 HideSecondaryChannels = false
 WebUrl            = localhost
@@ -83,10 +85,12 @@ RangeTestDelay    = 1
 | `NodeRetentionDays`     | Days of inactivity before a node is removed from the local database. Default: `30`.                    |
 | `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text. Also the server secret for the verification code page, which is off without it. |
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
-| `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude, Storage and Files pages). |
+| `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). While the Drive login is set, a signed-in admin can also use the Drive. |
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
 | `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
 | `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
+| `FileAccessUsername`    | Username for the Drive login (the **Drive** menu's Files page). Opens no Administration pages. |
+| `FileAccessPassword`    | Password for the Drive login. Leaving either key blank closes the Drive to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
 | `WebUrl`                | Hostname shown in the console and shared on the mesh. A full URL (`https://www.example.com/mesh`) is shared as given with no port. Does not change the bind address. Default: `localhost`. |
@@ -223,7 +227,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
-| Files     | `/files`    | Your personal files in `Files/` on the 1 TB external drive: browse, search, preview, download, upload files or whole folders, new folder, rename and delete. Admin only. |
+| Files     | `/files`    | Your personal files in `Files/` on the 1 TB external drive: browse, search, preview, download, upload files or whole folders, new folder, rename and delete. Drive login or admin. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
 | Bot Test  | `/dm`       | Interactive direct-message session with the bot; includes quick-command buttons and a live chat window.                                    |
 | Settings  | `/settings` | Read-only view of the connected device's LoRa, device, owner, and channel configuration.                                                   |
@@ -295,9 +299,9 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 
 ### Menus and admin sign-in
 
-The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat), **Joy**, **History**, **Events** and **Administration**. A gear at its right end opens **Settings**, which holds the Settings, Bot Test and About pages. On a phone they all sit in the ☰ menu.
+The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat), **Joy**, **History**, **Events**, **Drive** and **Administration**. A gear at its right end opens **Settings**, which holds the Settings, Bot Test and About pages. On a phone they all sit in the ☰ menu.
 
-- **Administration** (Dashboard, Console, Claude, Storage and Files pages) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude`, `/storage` or `/files` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
+- **Administration** (Dashboard, Console, Claude and Storage pages) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
 - Once you're signed in, Administration becomes a menu with Console, Claude, Storage and **Sign out**. You stay signed in until the browser closes or you sign out.
 - Five wrong tries from one address lock sign-in for 15 minutes. The login is read from the config file on every request, so changing it takes effect right away and signs every admin out. With either key blank, Administration is off.
 - The admin login is separate from `EventsPasscode`: signing in to one never opens the other.
@@ -308,6 +312,13 @@ A second, narrower login for managing the mesh, set as `MeshAdminUsername` and `
 
 - Sign in from **Mesh → Mesh admin sign-in** (`/mesh-admin/login`); the same menu then shows **Mesh admin sign out**. Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs every mesh admin out.
 - **Purge a node:** on the **Nodes** page a mesh admin sees a **Purge** button on each row. It asks first, then removes the node from the bot's node list (saved right away) and from the bot radio's own NodeDB. The bot's own node can't be purged. A purged node comes back if it is heard on the mesh again.
+
+### Drive login
+
+The **Drive** (the Files page) has its own login, set as `FileAccessUsername` and `FileAccessPassword` in `meshbot.config`, so you can open your files without the site admin login. It opens no Administration pages. While it is set, a signed-in site admin can use the Drive too.
+
+- Click **🔒 Drive** in the menu bar to sign in (`/drive/login`); opening `/files` while signed out goes there too. Once signed in, **Drive** becomes a menu with **Files** and **Sign out**.
+- Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs everyone out of the Drive. With either key blank the Drive is closed to everyone, admin included (there is no fallback to another login): the Drive menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 
 ### Claude Sessions
 
@@ -338,9 +349,9 @@ The **Storage** page (`/storage`, in the **Administration** menu) shows how much
 
 ### Files
 
-The **Files** page (`/files`, in the **Administration** menu) is a personal cloud drive for the `Files/` folder on the 1 TB external drive (`<drive mount>/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
+The **Files** page (`/files`, in the **Drive** menu) is a personal cloud drive for the `Files/` folder on the 1 TB external drive (`<drive mount>/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
 
-- **Sign-in:** needs the admin login (see [Menus and admin sign-in](#menus-and-admin-sign-in)). Every listing, search and download checks it.
+- **Sign-in:** needs the Drive login or the admin login (see [Drive login](#drive-login)). Every listing, search and download checks it.
 - **Browse:** click a folder to open it; the path above the list takes you back up, and the browser's Back button works too (the folder is in the address, so a folder can be bookmarked). Sort by name, size or date by clicking a column heading. Folders always come first.
 - **Search:** the search box finds files and folders by name across the whole drive folder (case doesn't matter, up to 200 results). The name list is cached for 2 minutes, so a file added outside MeshBot may take that long to show up.
 - **Preview and download:** pictures, videos, music, PDFs and text files (`.txt`, `.md`, `.csv`, `.log`, `.json`) open in a preview with **Download** and **Open in new tab**; videos can be skipped through. Every other file downloads when clicked, and every file has a ⬇️ download link.
@@ -349,7 +360,7 @@ The **Files** page (`/files`, in the **Administration** menu) is a personal clou
 - **Upload a folder:** click **Upload folder** (or drop one or more folders onto the list) to upload a folder with everything inside it, keeping its subfolders. Each folder gets one progress row (files done and bytes sent), with any files that failed listed under it. Folders on the drive are only made once a file inside them has fully arrived, so a cancelled upload doesn't leave empty folders behind (and empty folders inside an uploaded folder are not recreated). If a folder with the same name is already here, the page asks before uploading into it; files that already exist get a `(1)` copy, nothing is replaced. `Thumbs.db`, `desktop.ini` and `.DS_Store` are skipped. Subfolders are made one level at a time and never through a symlink, so an upload can't land outside `Files/`.
 - **New folder, rename, delete:** **New folder** makes a folder where you are. Each row has ✏️ to rename it (in the same folder) and 🗑️ to delete it. Names can't use `< > : " / \ | ? *`, end with a dot, or be only dots, so the drive stays readable on Windows.
 - **Deleting is undoable by hand:** a deleted file or folder is moved, not erased, to `.files-trash/<date_time>/<its old path>` on the drive, outside `Files/` (so the page doesn't show it). To get something back, move it back into `Files/`. Empty `.files-trash` by hand when you want the space.
-- **Change protection:** every change needs the admin sign-in *and* an `X-MeshBot-Files` header that only the page sends. Another website can't add that header without this server agreeing (it never does), so a page elsewhere can't make your browser upload, rename or delete anything.
+- **Change protection:** every change needs the Drive (or admin) sign-in *and* an `X-MeshBot-Files` header that only the page sends. Another website can't add that header without this server agreeing (it never does), so a page elsewhere can't make your browser upload, rename or delete anything.
 - **Drive unplugged:** the page says the drive isn't connected instead of showing an empty folder.
 
 ### Network Access
@@ -503,6 +514,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.28 — 2026-12-11
+
+- New **Drive** menu for the Files page, with its own login (`FileAccessUsername` / `FileAccessPassword` in `meshbot.config`), so your cloud files no longer need the site admin login. Files moved out of the **Administration** menu. With either key blank the Drive is closed to everyone, admin included, and its pages redirect to https://www.omalleyland.com/.
 
 ### v0.13.27 — 2026-12-11
 

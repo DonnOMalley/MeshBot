@@ -20,6 +20,8 @@ from web.file_manager import FileManager
 
 USERNAME: str = "donn"
 PASSWORD: str = "admin only"
+DRIVE_USER: str = "family"
+DRIVE_PASSWORD: str = "drive only"
 
 
 def _write(path: str, data: bytes) -> None:
@@ -107,7 +109,10 @@ class FilesPageTests(unittest.TestCase):
         os.makedirs(data)
         config_path: str = os.path.join(self.dir, "meshbot.config")
         with open(config_path, "w", encoding="utf-8") as f:
-            f.write(f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\n")
+            f.write(
+                f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\n"
+                f"FileAccessUsername = {DRIVE_USER}\nFileAccessPassword = {DRIVE_PASSWORD}\n"
+            )
         channel = channel_pb2.Channel()
         channel.settings.name = "Test"
         self.server = WebServer(
@@ -127,7 +132,7 @@ class FilesPageTests(unittest.TestCase):
     def test_signed_out(self) -> None:
         res = self.client.get("/files")
         self.assertEqual(res.status_code, 302)
-        self.assertTrue(res.headers["Location"].endswith("/admin/login?next=/files"))
+        self.assertTrue(res.headers["Location"].endswith("/drive/login?next=/files"))
         for url in ("/api/files", "/api/files?path=Archive", "/api/files/search?q=roster", "/api/files/download?path=photo.png"):
             res = self.client.get(url)
             self.assertEqual(res.status_code, 403, url)
@@ -193,6 +198,104 @@ class FilesPageTests(unittest.TestCase):
             res = self.client.get(url)
             self.assertEqual(res.status_code, 503, url)
             self.assertTrue(res.get_json()["offline"])
+
+
+class DriveLoginTests(unittest.TestCase):
+    """The Drive login (FileAccessUsername/FileAccessPassword) opens the Files page without the admin login."""
+
+    def setUp(self) -> None:
+        self.dir: str = tempfile.mkdtemp()
+        self.root, _ = _make_tree(self.dir)
+        data: str = os.path.join(self.dir, "data")
+        os.makedirs(data)
+        self.config_path: str = os.path.join(self.dir, "meshbot.config")
+        self._write_config(DRIVE_PASSWORD)
+        channel = channel_pb2.Channel()
+        channel.settings.name = "Test"
+        self.server = WebServer(
+            node_db=MagicMock(), iface=MagicMock(), channel=channel, config=MagicMock(),
+            bot_name="TestBot", tile_cache=MagicMock(), data_dir=data,
+            passphrase="test-passphrase", config_file=self.config_path,
+        )
+        self.server._files = FileBrowser(self.root, cache_seconds=0)
+        self.server._file_manager = FileManager(
+            self.server._files, os.path.join(self.dir, ".files-trash"), os.path.join(self.dir, ".files-uploads")
+        )
+        self.client = self.server._app.test_client()
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _write_config(self, drive_password: str) -> None:
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            f.write(
+                f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\n"
+                f"FileAccessUsername = {DRIVE_USER}\nFileAccessPassword = {drive_password}\n"
+            )
+
+    def _drive_sign_in(self, password: str = DRIVE_PASSWORD):
+        return self.client.post("/drive/login", data={"username": DRIVE_USER, "password": password, "next": "/files"})
+
+    def test_menu_signed_out(self) -> None:
+        html: str = self.client.get("/").get_data(as_text=True)
+        self.assertIn('href="/drive/login?next=/files"', html)
+        self.assertNotIn('href="/files"', html)
+        self.assertEqual(self.client.get("/api/files").status_code, 403)
+
+    def test_sign_in_opens_files_only(self) -> None:
+        self.assertEqual(self._drive_sign_in().headers["Location"], "/files")
+        html: str = self.client.get("/files").get_data(as_text=True)
+        self.assertIn('src="/static/files.js"', html)
+        self.assertIn('href="/drive/logout"', html)
+        self.assertNotIn('href="/admin/logout"', html)
+        self.assertEqual(self.client.get("/api/files?path=Archive").status_code, 200)
+        res = self.client.post("/api/files/folder", json={"path": "", "name": "Taxes"}, headers=WRITE_HEADERS)
+        self.assertEqual(res.get_json(), {"path": "Taxes"})
+        # The Drive login opens no Administration pages.
+        self.assertEqual(self.client.get("/admin").status_code, 302)
+        self.assertEqual(self.client.get("/api/storage").status_code, 403)
+
+    def test_wrong_password(self) -> None:
+        self.assertEqual(self._drive_sign_in("nope").status_code, 401)
+        self.assertEqual(self.client.get("/api/files").status_code, 403)
+
+    def test_sign_out_and_config_change(self) -> None:
+        self._drive_sign_in()
+        self.client.get("/drive/logout")
+        self.assertEqual(self.client.get("/api/files").status_code, 403)
+        self._drive_sign_in()
+        self._write_config("changed")
+        self.assertEqual(self.client.get("/api/files").status_code, 403)
+
+    def test_admin_can_use_drive(self) -> None:
+        self.client.post("/admin/login", data={"username": USERNAME, "password": PASSWORD})
+        html: str = self.client.get("/files").get_data(as_text=True)
+        self.assertIn('src="/static/files.js"', html)
+        self.assertNotIn('href="/drive/logout"', html, "an admin signs out from Administration")
+
+    def test_drive_off_closes_it_to_everyone(self) -> None:
+        self._drive_sign_in()
+        self.client.post("/admin/login", data={"username": USERNAME, "password": PASSWORD})
+        self._write_config("")
+        for url in ("/files", "/drive/login"):
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 302, url)
+            self.assertEqual(res.headers["Location"], "https://www.omalleyland.com/", url)
+        res = self.client.get("/api/files")
+        self.assertEqual(res.status_code, 403, "no fallback to the admin login")
+        self.assertIn("turned off", res.get_json()["error"])
+        res = self.client.post("/api/files/folder", json={"path": "", "name": "Nope"}, headers=WRITE_HEADERS)
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self._drive_sign_in().headers["Location"], "https://www.omalleyland.com/")
+        html: str = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("/drive/login", html)
+        self.assertNotIn('href="/files"', html)
+
+    def test_files_not_in_admin_menu(self) -> None:
+        self.client.post("/admin/login", data={"username": USERNAME, "password": PASSWORD})
+        html: str = self.client.get("/").get_data(as_text=True)
+        admin_menu: str = html.split("Administration <span", 1)[1]
+        self.assertNotIn('href="/files"', admin_menu)
 
 
 UPLOAD_ID: str = "0123456789abcdef0123456789abcdef"
