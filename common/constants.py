@@ -107,8 +107,8 @@ _HELP_HIDE_SECONDARY_CHANNELS: str = (
     "of the web portal. Only the primary channel is shown."
 )
 _HELP_WEB_URL: str = (
-    "Hostname or address shown in the console when the web portal starts. "
-    "Defaults to 'localhost'."
+    "Hostname or address shown in the console and shared on the mesh. A full URL "
+    "(https://example.com/mesh) is shared as given, with no port. Defaults to 'localhost'."
 )
 _HELP_RANGE_TEST_REQUESTS: str = (
     "Number of messages sent by the !range command. Min 1, max 10. Defaults to 5."
@@ -444,7 +444,7 @@ _WEB_SERVER_DISPLAY_HOST: str = "localhost"
 _WEB_SERVER_PORT: int = 7331
 _WEB_SERVER_HISTORY_LIMIT: int = 200
 _WEB_SERVER_MAX_SEND_LENGTH: int = 228
-_WEB_SERVER_STARTED: str = "Web dashboard running at http://{host}:{port}"
+_WEB_SERVER_STARTED: str = "Web dashboard running at {web_url}"
 _WEB_SERVER_STOP_TIMEOUT_SECONDS: float = 5.0
 _RELOAD_STATE_SECRET_KEY: str = "secret_key"
 _RELOAD_STATE_WEB_USERS: str = "web_users"
@@ -456,6 +456,8 @@ _MSG_WEB_RELOAD_REQUESTED: str = "[WEB] Reload requested - reloading dashboard c
 _MSG_WEB_RELOAD_OK: str = "[WEB] Dashboard reloaded. Radio, monitors and node list were not interrupted."
 _MSG_WEB_RELOAD_FAILED: str = "[WEB] Dashboard reload FAILED - still running the previous dashboard. Error: {error}"
 _WEB_DASHBOARD_URL: str = "http://{host}:{port}"
+_URL_SCHEME_SEPARATOR: str = "://"
+_URL_PATH_SEPARATOR: str = "/"
 _GITHUB_REPO_URL: str = "https://github.com/DonnOMalley/MeshBot"
 # endregion Web Dashboard
 

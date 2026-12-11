@@ -43,7 +43,9 @@
               <p style="color: var(--muted); font-size: 12px; font-family: var(--mono)">{{ bot_description }}</p>
               {% endif %}
               <p>
-                <strong>New in v0.13.21:</strong>
+                <strong>New in v0.13.22:</strong>
+                WebUrl can be a full https:// address, shared on the mesh without a port.
+                v0.13.21:
                 the <a href="/files">Files</a> page can upload whole folders (button or drag and drop), keeping their subfolders.
                 v0.13.20:
                 the <a href="/files">Files</a> page can upload (any size, resumable), make folders, rename, and delete (to a trash folder on the drive).
@@ -493,14 +495,14 @@
                     <td class="cmd-syntax">WebUrl</td>
                     <td class="cmd-syntax">--WebUrl</td>
                     <td class="cmd-syntax">localhost</td>
-                    <td class="cmd-desc">Hostname or address shown in the console and bot messages when the web portal starts. Does not change the bind address.</td>
+                    <td class="cmd-desc">Hostname or address shown in the console and bot messages when the web portal starts. A full URL (https://&hellip;) is shared as given, with no port. Does not change the bind address.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name">WebPort</td>
                     <td class="cmd-syntax">WebPort</td>
                     <td class="cmd-syntax">--WebPort</td>
                     <td class="cmd-syntax">7331</td>
-                    <td class="cmd-desc">Port number the web dashboard listens on.</td>
+                    <td class="cmd-desc">Port number the web dashboard listens on. Leave blank for the default.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name">RangeTestRequests</td>
