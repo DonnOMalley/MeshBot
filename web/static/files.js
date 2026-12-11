@@ -10,7 +10,14 @@ const _FL_SEARCH_MIN_CHARS = 2;
 const _FL_TEXT_PREVIEW_MAX_BYTES = 1_000_000;
 const _FL_TOO_BIG_TEXT = "This file is too big to show here. Use Download or Open in new tab.";
 // Markdown is drawn in a sandboxed frame with scripts off, so HTML inside a .md file can't touch this page.
-// Popups are allowed (and escape the sandbox) so links open normally in a new tab.
+// Popups are allowed (and escape the sandbox) so links open normally in a new tab, so every URL is
+// checked first: only the schemes below are kept, and any other link or source is removed.
+const _FL_MD_LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
+const _FL_MD_SOURCE_SCHEMES = new Set(["https:", "data:"]);
+const _FL_MD_LINK_ATTRS = new Set(["href", "xlink:href"]);
+const _FL_MD_URL_ATTRS = ["href", "xlink:href", "src", "action", "formaction", "poster", "background", "cite"];
+// srcset holds several URLs; it is always removed rather than parsed.
+const _FL_MD_DROP_ATTRS = ["srcset"];
 const _FL_MD_SANDBOX = "allow-popups allow-popups-to-escape-sandbox";
 const _FL_MD_CSP = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'";
 const _FL_MD_STYLE = `
@@ -757,12 +764,43 @@ async function _flPreviewMarkdown(entry, url, body) {
   toggle.hidden = false;
 }
 
-// A complete HTML page for the sandboxed frame: CSP, dark styles, and links that open in a new tab.
+// A complete HTML page for the sandboxed frame: CSP, dark styles, and safe links that open in a new tab.
 function _flMarkdownPage(source) {
-  const html = marked.parse(source, { gfm: true });
+  // DOMParser documents are inert: nothing in them loads or runs while the URLs are checked.
+  const doc = new DOMParser().parseFromString(marked.parse(source, { gfm: true }), "text/html");
+  for (const el of doc.body.querySelectorAll("*")) _flMarkdownCleanUrls(el);
   return `<!doctype html><html><head><meta charset="utf-8">`
     + `<meta http-equiv="Content-Security-Policy" content="${_FL_MD_CSP}">`
-    + `<base target="_blank"><style>${_FL_MD_STYLE}</style></head><body>${html}</body></html>`;
+    + `<style>${_FL_MD_STYLE}</style></head><body>${doc.body.innerHTML}</body></html>`;
+}
+
+// Removes every URL attribute whose scheme isn't allowed (javascript:, data: links, relative paths).
+// Links to "#section" stay in the frame; other kept links open in a new tab.
+function _flMarkdownCleanUrls(el) {
+  for (const attr of _FL_MD_DROP_ATTRS) el.removeAttribute(attr);
+  for (const attr of _FL_MD_URL_ATTRS) {
+    const value = el.getAttribute(attr);
+    if (value === null) continue;
+    const isLink = _FL_MD_LINK_ATTRS.has(attr);
+    if (isLink && value.startsWith("#")) continue;
+    if (!_flMarkdownUrlAllowed(value, isLink ? _FL_MD_LINK_SCHEMES : _FL_MD_SOURCE_SCHEMES)) {
+      el.removeAttribute(attr);
+    } else if (isLink) {
+      el.setAttribute("target", "_blank");
+      el.setAttribute("rel", "noopener noreferrer");
+    }
+  }
+}
+
+// True if the value is an absolute URL with one of the given schemes; relative URLs are not allowed.
+function _flMarkdownUrlAllowed(value, schemes) {
+  let allowed = false;
+  try {
+    allowed = schemes.has(new URL(value.trim()).protocol);
+  } catch {
+    allowed = false; // relative or malformed
+  }
+  return allowed;
 }
 
 function _flClosePreview() {
