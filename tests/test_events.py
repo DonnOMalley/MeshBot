@@ -463,14 +463,21 @@ class EventsApiTests(_EventsServerCase):
         self.assertEqual(self._post("/api/events/" + "a" * 16, _fields(), method="put").status_code, 404)
         self.assertEqual(self._post("/api/events/not-an-id", _fields(), method="put").status_code, 404)
 
-    def test_photos_only_while_active(self) -> None:
+    def test_photo_upload_rules(self) -> None:
         upcoming: dict = self._post("/api/events", _fields()).get_json()
         res = self._post(f"/api/events/{upcoming['id']}/photos", {}, {"photo": [JPEG]})
         self.assertEqual(res.status_code, 409)
 
         past: dict = self._post("/api/events", _fields(start=_iso(-5), end=_iso(-4))).get_json()
         self.assertEqual(past["status"], "past")
-        self.assertEqual(self._post(f"/api/events/{past['id']}/photos", {}, {"photo": [JPEG]}).status_code, 409)
+        visitor = self._visitor().post(f"/api/events/{past['id']}/photos", data={"photo": (io.BytesIO(JPEG), "a.jpg")}, content_type="multipart/form-data")
+        self.assertEqual(visitor.status_code, 409, "after the event, visitors can't add photos")
+        self.assertEqual(self._post(f"/api/events/{past['id']}/photos", {}, {"photo": [JPEG]}).status_code, 201, "organizers can")
+
+        # A repeating event between dates: last week's session ended, next one is still to come.
+        repeating: dict = self._post("/api/events", _fields(recurrence="weekly", start=_iso(-48), end=_iso(-47), tz="America/New_York")).get_json()
+        self.assertEqual(repeating["status"], "upcoming")
+        self.assertEqual(self._post(f"/api/events/{repeating['id']}/photos", {}, {"photo": [JPEG]}).status_code, 201)
 
         active: dict = self._post("/api/events", _fields(start=_iso(-1), end=_iso(1))).get_json()
         res = self._post(f"/api/events/{active['id']}/photos", {"uploader": "Sam"}, {"photo": [JPEG, b"not an image", PNG], "thumb": [JPEG, JPEG, PNG]})
