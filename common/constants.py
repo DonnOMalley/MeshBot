@@ -853,6 +853,7 @@ _EVENTS_SUBMIT_LIMITED: str = "Too many event submissions from this connection. 
 _EVENTS_SUBMIT_DISABLED: str = "Event submissions are turned off right now."
 _EVENTS_SUBMIT_ENDED: str = "This event has already ended. Only upcoming or current events can be submitted."
 _EVENTS_NOT_APPROVED: str = "This event has not been approved yet."
+_EVENTS_PHOTOS_CLOSED: str = "Photos can only be added while the event is happening (organizers can also add them afterwards)."
 _EVENTS_DECRYPTION_ERROR: str = (
     "[EVENTS] Failed to decrypt {file}. "
     "Verify that --EncryptionKey matches the value used when the file was created."
