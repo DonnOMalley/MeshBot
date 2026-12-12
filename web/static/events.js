@@ -736,7 +736,9 @@ function _evRenderDetail(ev) {
     photoHeader.appendChild(zip);
   }
   const photoSection = _el("section", { class: "ev-photos" }, [photoHeader]);
-  if (ev.status === "active" && _evIsApproved(ev)) photoSection.appendChild(_evUploadBox(ev));
+  // Anyone can add photos during the event; signed-in organizers can also add them afterwards.
+  const lateUpload = _evAuth.editor && !!ev.last_ended_end;
+  if ((ev.status === "active" || lateUpload) && _evIsApproved(ev)) photoSection.appendChild(_evUploadBox(ev));
   else if (ev.status === "upcoming") photoSection.appendChild(_el("p", { class: "ev-muted" }, "Participants can add photos here while the event is happening."));
   if (photos.length) {
     const gallery = _el("div", { class: "ev-gallery" });
@@ -956,7 +958,7 @@ function _evUploadBox(ev) {
     takePhoto = _el("label", { class: "ev-primary-btn" }, ["📷 Take a photo", camera]);
   }
   return _el("div", { class: "ev-upload" }, [
-    _el("p", { class: "ev-upload-intro" }, "📸 This event is happening now — share your photos!"),
+    _el("p", { class: "ev-upload-intro" }, ev.status === "active" ? "📸 This event is happening now — share your photos!" : "📸 Add photos from this event."),
     nameInput,
     _el("div", { class: "ev-upload-buttons" }, [
       takePhoto,

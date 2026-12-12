@@ -127,8 +127,8 @@ async function _joyLoadPastEvents() {
     const data = await res.json();
     const published = (data.events || []).filter((e) => e.approved !== false);
     _joyRenderLive(published.filter((e) => e.status === "active"));
-    // Finished events, plus repeating events still going that already have photos.
-    const past = published.filter((e) => e.status === "past" || (e.recurrence && (e.photos || []).length));
+    // Everything with a date that has finished as of now, repeating or not.
+    const past = published.filter((e) => e.last_ended_end);
     past.sort((a, b) => _joyLastDate(b) - _joyLastDate(a));
     _joyRenderPast(past);
   } catch (_) {
@@ -215,26 +215,23 @@ function _joyUntil(e) {
   return sameDay(end) ? `Until ${end.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : `Until ${dayLabel(end)}`;
 }
 
-// The date that best represents an event looking back: its (last) date, or
-// for a repeating event that's still going, its newest photo.
+// The date that best represents an event looking back: its latest finished date.
 function _joyLastDate(e) {
-  if (e.status === "past") return new Date(e.occurrence_start || e.start);
-  const photos = e.photos || [];
-  return photos.length ? new Date(photos[photos.length - 1].uploaded_at) : new Date(e.start);
+  return new Date(e.last_ended_start);
 }
 
 function _joyRenderPast(events) {
   const box = document.getElementById("joy-past-list");
   box.innerHTML = "";
   if (!events.length) {
-    box.appendChild(_joyEl("p", "joy-empty", "No past events yet. Photos people share during events will show up here."));
+    box.appendChild(_joyEl("p", "joy-empty", "No past events yet. Events show up here once they’ve ended, along with their photos."));
     return;
   }
   events.forEach((e) => {
     const photos = (e.photos || []).slice().reverse(); // newest first
     const albumUrl = `/events?id=${encodeURIComponent(e.id)}`;
     const when = _joyLastDate(e).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-    const metaParts = [e.status === "past" ? when : `Ongoing · latest photo ${when}`];
+    const metaParts = [e.status === "past" ? when : `Last held ${when}`];
     const loc = e.location || {};
     if (loc.type === "online") metaParts.push("Online");
     else if (loc.address) metaParts.push(loc.address);

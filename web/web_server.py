@@ -2403,8 +2403,10 @@ class WebServer:
                 return jsonify({"error": "Event not found."}), 404
             if not EventStore.is_approved(event):
                 return jsonify({"error": _EVENTS_NOT_APPROVED}), 409
-            if event.get("status") != _EVENTS_STATUS_ACTIVE:
-                return jsonify({"error": "Photos can only be added while the event is happening."}), 409
+            # Anyone during the event; only organizers once a date of it has ended.
+            late_upload: bool = bool(event.get("last_ended_end")) and self._is_events_editor()
+            if event.get("status") != _EVENTS_STATUS_ACTIVE and not late_upload:
+                return jsonify({"error": "Photos can only be added while the event is happening (organizers can also add them afterwards)."}), 409
             photos = request.files.getlist("photo")
             thumbs = request.files.getlist("thumb")
             exifs: list[str] = request.form.getlist("exif")
