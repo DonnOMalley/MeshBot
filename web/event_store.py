@@ -145,7 +145,7 @@ def occurrence_at(event: dict, now: datetime) -> tuple[datetime, datetime, str] 
     return result
 
 
-def last_ended_occurrence(event: dict, now: datetime) -> tuple[datetime, datetime] | None:
+def _last_ended_occurrence(event: dict, now: datetime) -> tuple[datetime, datetime] | None:
     """The most recent occurrence that has already ended at *now*, or None if none has.
 
     Unlike :func:`occurrence_at`, this still finds today's finished session of a
@@ -674,7 +674,7 @@ class EventStore:
         result: dict = dict(event, status=found[2] if found else _EVENTS_STATUS_UPCOMING)
         result["occurrence_start"] = EventStore.format_time(found[0]) if found else event.get("start", "")
         result["occurrence_end"] = EventStore.format_time(found[1]) if found else event.get("end", "")
-        ended: tuple[datetime, datetime] | None = last_ended_occurrence(event, moment)
+        ended: tuple[datetime, datetime] | None = _last_ended_occurrence(event, moment)
         result["last_ended_start"] = EventStore.format_time(ended[0]) if ended else ""
         result["last_ended_end"] = EventStore.format_time(ended[1]) if ended else ""
         return result
