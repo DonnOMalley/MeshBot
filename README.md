@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.36 — 2026-12-12
+
+- Code cleanup: the "photos can only be added…" message moved to `common/constants.py`. No change in behavior.
+
 ### v0.13.35 — 2026-12-12
 
 - **Joy page — Past Events & Photos** now lists every event with a date that has finished, as soon as it ends, including repeating events with or without photos. The events API adds `last_ended_start` / `last_ended_end` to each event.
