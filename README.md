@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.35 — 2026-12-12
+
+- **Joy page — Past Events & Photos** now includes repeating events whose session already finished earlier today (they used to wait until the next session was over). The events API adds `last_ended_start` / `last_ended_end` to each event.
+
 ### v0.13.34 — 2026-12-11
 
 - Review fixes for the Expand / Drive changes (v0.13.30–33): browser storage failures no longer break the Files page; the Files preview actions wrap on narrow screens; a saved Expand choice is ignored on phones; **Continue this session** and **Back** leave the expanded conversation so the Ask Claude form is not covered; Continue and Expand no longer spread apart in the header; and a test now guards the plain Drive link.

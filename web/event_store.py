@@ -145,6 +145,20 @@ def occurrence_at(event: dict, now: datetime) -> tuple[datetime, datetime, str] 
     return result
 
 
+def last_ended_occurrence(event: dict, now: datetime) -> tuple[datetime, datetime] | None:
+    """The most recent occurrence that has already ended at *now*, or None if none has.
+
+    Unlike :func:`occurrence_at`, this still finds today's finished session of a
+    repeating event whose next date is already the "upcoming" one.
+    """
+    last: tuple[datetime, datetime] | None = None
+    for occ_start, occ_end in occurrences(event):
+        if occ_end > now:
+            break
+        last = (occ_start, occ_end)
+    return last
+
+
 def is_series_date(event: dict, day: date) -> bool:
     """True when *day* (in the event's time zone) is one of the series' dates,
     ignoring any dates already skipped."""
@@ -653,12 +667,16 @@ class EventStore:
     @staticmethod
     def with_status(event: dict, now: datetime | None = None) -> dict:
         """A copy of *event* with ``status`` plus ``occurrence_start``/``occurrence_end``
-        (the date happening now, else the next one, else the last one)."""
+        (the date happening now, else the next one, else the last one), plus
+        ``last_ended_start``/``last_ended_end`` (the latest date already finished, or "")."""
         moment: datetime = now or datetime.now(timezone.utc)
         found: tuple[datetime, datetime, str] | None = occurrence_at(event, moment)
         result: dict = dict(event, status=found[2] if found else _EVENTS_STATUS_UPCOMING)
         result["occurrence_start"] = EventStore.format_time(found[0]) if found else event.get("start", "")
         result["occurrence_end"] = EventStore.format_time(found[1]) if found else event.get("end", "")
+        ended: tuple[datetime, datetime] | None = last_ended_occurrence(event, moment)
+        result["last_ended_start"] = EventStore.format_time(ended[0]) if ended else ""
+        result["last_ended_end"] = EventStore.format_time(ended[1]) if ended else ""
         return result
 
     def list_events(self, now: datetime | None = None) -> list[dict]:

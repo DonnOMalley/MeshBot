@@ -864,6 +864,15 @@ class RecurringEventTests(_EventsServerCase):
                 break
         return result
 
+    def test_last_ended_occurrence_reports_todays_finished_session(self) -> None:
+        clean = self._clean(recurrence="biweekly", start="2026-12-12T18:00:00Z", end="2026-12-12T20:00:00Z")
+        now = datetime(2026, 12, 12, 23, 0, tzinfo=timezone.utc)
+        shown = EventStore.with_status(clean, now)
+        self.assertEqual(shown["status"], "upcoming", "next session is Dec 26")
+        self.assertEqual(shown["last_ended_end"], "2026-12-12T20:00:00Z")
+        before = EventStore.with_status(clean, datetime(2026, 12, 12, 19, 0, tzinfo=timezone.utc))
+        self.assertEqual(before["last_ended_end"], "", "still in progress → nothing ended yet")
+
     # ── validation ──
     def test_validation_stores_repeat_fields(self) -> None:
         clean = self._clean(recurrence="biweekly", start="2026-12-03T00:00:00Z", end="2026-12-03T02:00:00Z", repeat_until="2027-03-01")
