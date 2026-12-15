@@ -85,6 +85,8 @@ function scanPdfFileName(typed) {
 
 // ── Page wiring (only when the Files page is showing) ──
 let _scanPages = [];
+let _scanSession = 0; // bumped on every reset so a slow photo finishing later is dropped
+let _scanBusy = false;
 
 function _scanRender() {
   const list = document.getElementById("scan-pages");
@@ -109,13 +111,16 @@ function _scanRender() {
     li.append(img, label, remove);
     list.append(li);
   });
-  document.getElementById("scan-save").disabled = !_scanPages.length;
+  document.getElementById("scan-save").disabled = !_scanPages.length || _scanBusy;
+  for (const id of ["scan-camera", "scan-gallery"]) document.getElementById(id).disabled = _scanBusy;
   document.getElementById("scan-count").textContent = _scanPages.length
     ? `${_scanPages.length} page${_scanPages.length === 1 ? "" : "s"}`
     : "No pages yet";
 }
 
 function _scanReset() {
+  _scanSession++;
+  _scanBusy = false;
   _scanPages.forEach((p) => URL.revokeObjectURL(p.preview));
   _scanPages = [];
   document.getElementById("scan-name").value = "";
@@ -125,16 +130,28 @@ function _scanReset() {
 
 async function _scanAddFiles(input) {
   const status = document.getElementById("scan-status");
+  const session = _scanSession;
+  const files = [...input.files];
+  input.value = "";
+  _scanBusy = true;
   status.textContent = "Preparing…";
-  for (const file of [...input.files]) {
+  _scanRender();
+  let failure = "";
+  for (const file of files) {
     try {
-      _scanPages.push(await scanToJpegPage(file));
+      const page = await scanToJpegPage(file);
+      if (session !== _scanSession) {
+        URL.revokeObjectURL(page.preview); // the dialog was reset meanwhile
+        return;
+      }
+      _scanPages.push(page);
     } catch (err) {
-      status.textContent = `“${file.name}” couldn't be used: ${err.message}`;
+      failure = `“${file.name}” couldn't be used: ${err.message}`;
     }
   }
-  input.value = "";
-  if (status.textContent === "Preparing…") status.textContent = "";
+  if (session !== _scanSession) return;
+  _scanBusy = false;
+  status.textContent = failure;
   _scanRender();
 }
 
