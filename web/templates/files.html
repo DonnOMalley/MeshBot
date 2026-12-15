@@ -29,6 +29,9 @@
             <button type="button" class="fl-button" id="fl-new-folder">&#128193;&#65039; New folder</button>
             <button type="button" class="fl-button fl-button-primary" id="fl-upload">&#11014;&#65039; Upload</button>
             <button type="button" class="fl-button fl-button-primary" id="fl-upload-folder">&#128194; Upload folder</button>
+            <button type="button" class="fl-button fl-button-primary" id="fl-photo">&#128247; Take photo</button>
+            <button type="button" class="fl-button fl-button-primary" id="fl-scan">&#128196; Scan to PDF</button>
+            <input type="file" id="fl-photo-input" accept="image/*" capture="environment" hidden />
             <input type="file" id="fl-upload-input" multiple hidden />
             <input type="file" id="fl-folder-input" webkitdirectory multiple hidden />
           </div>
@@ -77,7 +80,29 @@
       </div>
     </dialog>
 
+    <dialog class="ev-dialog scan-dialog" id="scan-dialog" aria-labelledby="scan-title">
+      <div class="ev-dialog-inner">
+        <h2 id="scan-title">&#128196; Scan pages to a PDF</h2>
+        <p class="cl-muted">Take one photo per page, in order. They are saved together as one PDF in the folder you are viewing.</p>
+        <div class="fl-actions">
+          <button type="button" class="fl-button fl-button-primary" id="scan-camera">&#128247; Add page (camera)</button>
+          <button type="button" class="fl-button" id="scan-gallery">&#128444;&#65039; Add from gallery</button>
+          <input type="file" id="scan-camera-input" accept="image/*" capture="environment" hidden />
+          <input type="file" id="scan-gallery-input" accept="image/*" multiple hidden />
+        </div>
+        <p class="cl-muted" id="scan-count">No pages yet</p>
+        <ol class="scan-pages" id="scan-pages"></ol>
+        <input type="text" id="scan-name" class="scan-name" placeholder="File name (optional)" aria-label="PDF file name" maxlength="100" />
+        <p class="fl-message" id="scan-status" role="status"></p>
+        <div class="fl-preview-actions">
+          <button type="button" class="fl-button" id="scan-cancel">Cancel</button>
+          <button type="button" class="fl-button fl-button-primary" id="scan-save" disabled>&#11014;&#65039; Save PDF to Files</button>
+        </div>
+      </div>
+    </dialog>
+
     <script src="/static/marked.min.js"></script>
     <script src="/static/files.js"></script>
+    <script src="/static/scan.js"></script>
   </body>
 </html>

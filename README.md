@@ -515,6 +515,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.37 — 2026-12-15
+
+- **Drive — camera upload.** The Files page has a **Take photo** button that opens the phone or tablet camera and uploads the picture to the folder you are viewing.
+- **Drive — Scan to PDF.** Take one photo per page (or pick several from the gallery), remove any you don't want, name the file, and the pages are saved as a single multi-page PDF. The PDF is built in the browser, so no server changes or new software are needed.
+
 ### v0.13.36 — 2026-12-12
 
 - Code cleanup: the "photos can only be added…" message moved to `common/constants.py`. No change in behavior.
