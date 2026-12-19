@@ -58,6 +58,12 @@ EncryptionKey    =
 ; right away.
 EventsPasscode   =
 
+; Password people enter on the web to read and send the monitored channel's
+; chat (the Primary channel is public). Share it with channel members; use a
+; different one from EncryptionKey. Blank keeps that chat locked. Changes apply
+; right away and lock everyone out again.
+ChatPassword     =
+
 ; Admin login for the Administration menu (Console and Claude pages).
 ; Clicking Administration in the menu asks for these. Use a different password
 ; from EventsPasscode. Leave either blank (or remove) to turn Administration

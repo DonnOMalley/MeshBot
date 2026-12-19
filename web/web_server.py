@@ -151,6 +151,13 @@ from common.constants import (
     _CONFIG_SECTION,
     _DEFAULT_CONFIG_FILE,
     _EVENTS_AUTH_DISABLED,
+    _CHAT_LOCKED,
+    _CHAT_PASSWORD_CONFIG_KEY,
+    _CHAT_UNLOCK_DISABLED,
+    _CHAT_UNLOCK_LOCKED_OUT,
+    _CHAT_UNLOCK_SESSION_KEY,
+    _CHAT_UNLOCK_WRONG,
+    CMD_LAST,
     _EVENTS_AUTH_LOCKED,
     _EVENTS_AUTH_MAX_FAILURES,
     _EVENTS_AUTH_REQUIRED,
@@ -436,6 +443,7 @@ class WebServer:
     _event_store: EventStore
     _config_file: str
     _auth_failures: dict[str, list[float]]
+    _chat_auth_failures: dict[str, list[float]]
     _mfa_submissions: dict[str, list[float]]
     _mfa_sessions: MfaSessions
     _claude_runner: ClaudeRunner
@@ -542,6 +550,7 @@ class WebServer:
         )
         self._config_file = config_file
         self._auth_failures = {}
+        self._chat_auth_failures = {}
         self._admin_auth_failures = {}
         self._mfa_submissions = {}
         self._mfa_sessions = MfaSessions()
@@ -1286,6 +1295,31 @@ class WebServer:
         """Value kept in the session cookie; changes when the passcode changes."""
         return hashlib.sha256((purpose + passcode).encode("utf-8")).hexdigest()[:32]
 
+    def _chat_password(self) -> str | None:
+        """Reads ``ChatPassword`` from the config file; None when unset or unreadable."""
+        return self._config_passcode(_CHAT_PASSWORD_CONFIG_KEY)
+
+    def _chat_fingerprint(self, password: str) -> str:
+        """Value kept in the session cookie once the chat password was entered.
+
+        Keyed with the cookie signing key, so the cookie can't be used to guess the password.
+        """
+        return hmac.new(
+            str(self._app.secret_key).encode("utf-8"), password.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
+
+    def _is_chat_locked(self, channel_name: str) -> bool:
+        """True when this browser session may not use *channel_name*.
+
+        The primary channel is public. Every other channel needs the ``ChatPassword``,
+        and stays locked when none is set. The password is read on every check, so
+        changing it locks everyone out again.
+        """
+        stored: str = str(session.get(_CHAT_UNLOCK_SESSION_KEY, ""))
+        password: str | None = self._chat_password()
+        unlocked: bool = password is not None and hmac.compare_digest(stored, self._chat_fingerprint(password))
+        return channel_name.lower() != CHANNEL_NAME_PRIMARY and not unlocked
+
     def _is_events_editor(self) -> bool:
         """True when this browser session signed in with the current passcode."""
         passcode: str | None = self._events_passcode()
@@ -1713,8 +1747,31 @@ class WebServer:
         def api_chat_channels():
             result: list[dict] = [{"key": CHANNEL_NAME_PRIMARY, "label": "Primary", "can_send": False}]
             if not self._hide_secondary_channels and self._channel_name != CHANNEL_NAME_PRIMARY:
-                result.append({"key": self._channel_name, "label": self._channel_name, "can_send": True})
-            return jsonify(result)
+                locked: bool = self._is_chat_locked(self._channel_name)
+                result.append({"key": self._channel_name, "label": self._channel_name, "can_send": not locked, "locked": locked})
+            return self._no_store(jsonify(result))
+
+        @self._app.route("/api/chat-unlock", methods=["POST"])
+        def api_chat_unlock():
+            body: dict = request.get_json(force=True, silent=True) or {}
+            attempt: str = str(body.get("password", ""))
+            client: str = request.remote_addr or "unknown"
+            wait: float = self._limit_wait_seconds(
+                self._chat_auth_failures, client, _EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS
+            )
+            error: str = ""
+            status: int = 200
+            password: str | None = self._chat_password()
+            if password is None:
+                error, status = _CHAT_UNLOCK_DISABLED, 503
+            elif wait > 0:
+                error, status = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1)), 429
+            elif not hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8")):
+                self._record_hit(self._chat_auth_failures, client)
+                error, status = _CHAT_UNLOCK_WRONG, 401
+            else:
+                session[_CHAT_UNLOCK_SESSION_KEY] = self._chat_fingerprint(password)
+            return self._no_store(jsonify({"error": error} if error else {"ok": True})), status
 
         @self._app.route("/api/channels")
         def api_channels():
@@ -1727,13 +1784,19 @@ class WebServer:
 
         @self._app.route("/api/history/<channel_name>")
         def api_history(channel_name: str):
-            messages = ChatHistory.read_last(
-                channel_name=channel_name,
-                count=_WEB_SERVER_HISTORY_LIMIT,
-                data_dir=self._data_dir,
-                passphrase=self._passphrase,
-            )
-            return jsonify(list(reversed(messages)))
+            response: Response
+            status: int = 200
+            if self._is_chat_locked(channel_name):
+                response, status = jsonify({"error": _CHAT_LOCKED, "locked": True}), 403
+            else:
+                messages: list[dict] = ChatHistory.read_last(
+                    channel_name=channel_name,
+                    count=_WEB_SERVER_HISTORY_LIMIT,
+                    data_dir=self._data_dir,
+                    passphrase=self._passphrase,
+                )
+                response = jsonify(list(reversed(messages)))
+            return self._no_store(response), status
 
         @self._app.route("/admin/login", methods=["GET", "POST"])
         def admin_login():
@@ -1907,6 +1970,8 @@ class WebServer:
             text: str = str(body.get("text", "")).strip()
             if not text or len(text) > _WEB_SERVER_MAX_SEND_LENGTH:
                 abort(400)
+            elif self._is_chat_locked(self._channel_name):
+                abort(403)
             else:
                 web_user: WebUser = self._get_or_create_web_user()
                 mesh_text: str = _WEB_USER_MESSAGE_PREFIX_FORMAT.format(
@@ -2583,7 +2648,12 @@ class WebServer:
             try:
                 if self._verbose:
                     print(f"Received DM command from web user {web_user.display_name}: '{text}' and matched key to: '{matched_key}")
-                if matched_key is not None:
+                # "!last <N> <channel>" reads history, so it needs the same unlock as the chat page.
+                last_args: list[str] = params.strip().split(None, 1)
+                locked: bool = matched_key == CMD_LAST and len(last_args) == 2 and self._is_chat_locked(last_args[1])
+                if locked:
+                    packet[_PACKET_KEY_DECODED][_PACKET_KEY_WEB_RESPONSES] = [_CHAT_LOCKED]
+                elif matched_key is not None:
                     commands_dict[matched_key](web_user.node_id, params, packet)
                 web_responses: list[str] = packet.get(_PACKET_KEY_DECODED, {}).get(_PACKET_KEY_WEB_RESPONSES, [])
                 responses = web_responses if web_responses else list(_dm_response_tl.responses)
