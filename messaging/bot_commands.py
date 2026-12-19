@@ -27,6 +27,7 @@ from common.constants import (
     _TRACE_DURATION_SUFFIX,
     _CHAT_HISTORY_BOT_SENDER,
     _WEB_CONSOLE_RESPONSE,
+    _PACKET_KEY_CHANNEL,
     _PACKET_KEY_DECODED,
     _PACKET_KEY_WEB_RESPONSES,
 )
@@ -178,7 +179,8 @@ class BotCommands:
         single notification on that channel first so observers know DMs are incoming.
         Each history message is sent as a separate DM via a ``threading.Timer`` so
         the Meshtastic receive thread is never blocked. Messages are delivered
-        oldest-first.
+        oldest-first. A channel other than the primary one can only be read by a
+        command broadcast on that channel.
 
         When the packet originates from a web user, all response messages are
         collected synchronously into the packet rather than transmitted over the
@@ -191,7 +193,13 @@ class BotCommands:
             packet: The full raw Meshtastic packet dictionary.
         """
         is_web_dm: bool = MeshtasticHelper.is_web_user_packet(packet)
-        result: LastCommandResult = self._helper.compute_last(params)
+        # Set only for a broadcast on this register's channel; DMs and web requests have none.
+        on_channel: bool = (
+            not is_web_dm
+            and not MeshtasticHelper.is_direct_message(packet, self._config.node_id)
+            and packet.get(_PACKET_KEY_CHANNEL, 0) == self._channel.index
+        )
+        result: LastCommandResult = self._helper.compute_last(params, self._channel.settings.name if on_channel else None)
         if is_web_dm:
             responses: list[str] = []
             if result.error_message is not None:

@@ -157,7 +157,6 @@ from common.constants import (
     _CHAT_UNLOCK_LOCKED_OUT,
     _CHAT_UNLOCK_SESSION_KEY,
     _CHAT_UNLOCK_WRONG,
-    CMD_LAST,
     _EVENTS_AUTH_LOCKED,
     _EVENTS_AUTH_MAX_FAILURES,
     _EVENTS_AUTH_REQUIRED,
@@ -2648,12 +2647,7 @@ class WebServer:
             try:
                 if self._verbose:
                     print(f"Received DM command from web user {web_user.display_name}: '{text}' and matched key to: '{matched_key}")
-                # "!last <N> <channel>" reads history, so it needs the same unlock as the chat page.
-                last_args: list[str] = params.strip().split(None, 1)
-                locked: bool = matched_key == CMD_LAST and len(last_args) == 2 and self._is_chat_locked(last_args[1])
-                if locked:
-                    packet[_PACKET_KEY_DECODED][_PACKET_KEY_WEB_RESPONSES] = [_CHAT_LOCKED]
-                elif matched_key is not None:
+                if matched_key is not None:
                     commands_dict[matched_key](web_user.node_id, params, packet)
                 web_responses: list[str] = packet.get(_PACKET_KEY_DECODED, {}).get(_PACKET_KEY_WEB_RESPONSES, [])
                 responses = web_responses if web_responses else list(_dm_response_tl.responses)
