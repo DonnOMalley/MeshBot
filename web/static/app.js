@@ -262,8 +262,10 @@ async function fetchHistory(channel) {
       box.innerHTML = '<p class="empty">Failed to load history.</p>';
       return;
     }
-    renderMessages(await res.json());
+    const messages = await res.json();
+    if (channel === _activeChannel) renderMessages(messages);
   } catch (_) {
+    if (channel !== _activeChannel) return;
     box.innerHTML = '<p class="empty">Network error.</p>';
   }
 }

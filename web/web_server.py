@@ -152,6 +152,7 @@ from common.constants import (
     _DEFAULT_CONFIG_FILE,
     _EVENTS_AUTH_DISABLED,
     _CHAT_LOCKED,
+    _CHAT_PASSWORD_CONFIG_KEY,
     _CHAT_UNLOCK_DISABLED,
     _CHAT_UNLOCK_LOCKED_OUT,
     _CHAT_UNLOCK_SESSION_KEY,
@@ -1294,23 +1295,29 @@ class WebServer:
         """Value kept in the session cookie; changes when the passcode changes."""
         return hashlib.sha256((purpose + passcode).encode("utf-8")).hexdigest()[:32]
 
-    def _chat_fingerprint(self) -> str:
+    def _chat_password(self) -> str | None:
+        """Reads ``ChatPassword`` from the config file; None when unset or unreadable."""
+        return self._config_passcode(_CHAT_PASSWORD_CONFIG_KEY)
+
+    def _chat_fingerprint(self, password: str) -> str:
         """Value kept in the session cookie once the chat password was entered.
 
         Keyed with the cookie signing key, so the cookie can't be used to guess the password.
         """
         return hmac.new(
-            str(self._app.secret_key).encode("utf-8"), str(self._passphrase).encode("utf-8"), hashlib.sha256
+            str(self._app.secret_key).encode("utf-8"), password.encode("utf-8"), hashlib.sha256
         ).hexdigest()
 
     def _is_chat_locked(self, channel_name: str) -> bool:
         """True when this browser session may not use *channel_name*.
 
-        The primary channel is public. Every other channel needs the ``EncryptionKey``,
-        and stays locked when none is set.
+        The primary channel is public. Every other channel needs the ``ChatPassword``,
+        and stays locked when none is set. The password is read on every check, so
+        changing it locks everyone out again.
         """
         stored: str = str(session.get(_CHAT_UNLOCK_SESSION_KEY, ""))
-        unlocked: bool = bool(self._passphrase) and hmac.compare_digest(stored, self._chat_fingerprint())
+        password: str | None = self._chat_password()
+        unlocked: bool = password is not None and hmac.compare_digest(stored, self._chat_fingerprint(password))
         return channel_name.lower() != CHANNEL_NAME_PRIMARY and not unlocked
 
     def _is_events_editor(self) -> bool:
@@ -1754,15 +1761,16 @@ class WebServer:
             )
             error: str = ""
             status: int = 200
-            if not self._passphrase:
+            password: str | None = self._chat_password()
+            if password is None:
                 error, status = _CHAT_UNLOCK_DISABLED, 503
             elif wait > 0:
                 error, status = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1)), 429
-            elif not hmac.compare_digest(attempt.encode("utf-8"), self._passphrase.encode("utf-8")):
+            elif not hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8")):
                 self._record_hit(self._chat_auth_failures, client)
                 error, status = _CHAT_UNLOCK_WRONG, 401
             else:
-                session[_CHAT_UNLOCK_SESSION_KEY] = self._chat_fingerprint()
+                session[_CHAT_UNLOCK_SESSION_KEY] = self._chat_fingerprint(password)
             return self._no_store(jsonify({"error": error} if error else {"ok": True})), status
 
         @self._app.route("/api/channels")

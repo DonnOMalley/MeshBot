@@ -632,10 +632,11 @@ _EVENTS_AUTH_REQUIRED: str = "Organizer sign-in required to add, edit or delete 
 _EVENTS_AUTH_DISABLED: str = "Event editing is turned off. Set EventsPasscode in meshbot.config to turn it on."
 _EVENTS_AUTH_WRONG: str = "That passcode is not right."
 _EVENTS_AUTH_LOCKED: str = "Too many wrong passcodes. Try again in {minutes} minute(s)."
-# Secondary channel chat: locked on the web until the EncryptionKey is entered.
+# Secondary channel chat: locked on the web until the ChatPassword is entered.
+_CHAT_PASSWORD_CONFIG_KEY: str = "ChatPassword"
 _CHAT_UNLOCK_SESSION_KEY: str = "chat_unlocked"
 _CHAT_LOCKED: str = "This channel is locked. Enter its password on the Chat page first."
-_CHAT_UNLOCK_DISABLED: str = "This channel can't be opened here because no EncryptionKey is set."
+_CHAT_UNLOCK_DISABLED: str = "This channel can't be opened here because no ChatPassword is set."
 _CHAT_UNLOCK_WRONG: str = "That password is not right."
 _CHAT_UNLOCK_LOCKED_OUT: str = "Too many wrong passwords. Try again in {minutes} minute(s)."
 # Claude sessions page (/claude): read-only view of Claude Code sessions on this computer.

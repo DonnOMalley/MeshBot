@@ -60,6 +60,7 @@ NoNodeInit        = false
 NodeRetentionDays = 30
 EncryptionKey     =
 EventsPasscode    =
+ChatPassword      =
 AdminUsername     =
 AdminPassword     =
 MeshAdminUsername =
@@ -84,6 +85,7 @@ RangeTestDelay    = 1
 | `NoNodeInit`            | When `true`, skips node configuration on startup and shutdown. Default: `false`.                       |
 | `NodeRetentionDays`     | Days of inactivity before a node is removed from the local database. Default: `30`.                    |
 | `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text. Also the server secret for the verification code page, which is off without it. |
+| `ChatPassword`          | Password that opens the monitored channel's chat on the web. Separate from `EncryptionKey`, so it is safe to share. Blank keeps that chat locked. Applies without a restart. |
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
 | `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). While the Drive login is set, a signed-in admin can also use the Drive. |
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
@@ -517,7 +519,7 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ### v0.13.39 — 2026-12-19
 
-- **Locked channel chat.** Only the Primary channel's chat is public on the web. Opening the monitored channel's tab asks for the `EncryptionKey` password before its messages show, and until then you can't send to it from the web or read it with `!last` on the Messages page.
+- **Locked channel chat.** Only the Primary channel's chat is public on the web. Opening the monitored channel's tab asks for the `ChatPassword` set in `meshbot.config` before its messages show, and until then you can't send to it from the web or read it with `!last` on the Messages page.
 
 ### v0.13.38 — 2026-12-18
 

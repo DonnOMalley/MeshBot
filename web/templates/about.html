@@ -44,7 +44,7 @@
               {% endif %}
               <p>
                 <strong>New in v0.13.39:</strong>
-                only the Primary chat is public; the other channel asks for its password before showing messages.
+                only the Primary chat is public; the other channel asks for the <code>ChatPassword</code> before showing messages.
                 v0.13.38:
                 the navigation menus now open on top of the map instead of behind it.
                 v0.13.37:
@@ -507,6 +507,13 @@
                     <td class="cmd-syntax"><em>config only</em></td>
                     <td class="cmd-syntax"><em>none</em></td>
                     <td class="cmd-desc">Username for the admin sign-in that opens the Administration menu (Console, Claude and Storage pages).</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">ChatPassword</td>
+                    <td class="cmd-syntax">ChatPassword</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax"><em>none</em></td>
+                    <td class="cmd-desc">Password that opens the monitored channel&rsquo;s chat on the web. Leave it blank to keep that chat locked. Read on every request, so changes apply right away.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name">AdminPassword</td>
