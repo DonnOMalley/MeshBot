@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.38 — 2026-12-18
+
+- **Menus above the map.** On the Map and Mesh pages, the navigation menus now open on top of the map instead of behind it.
+
 ### v0.13.37 — 2026-12-15
 
 - **Drive — camera upload.** The Files page has a **Take photo** button that opens the phone or tablet camera and uploads the picture to the folder you are viewing.

@@ -2737,6 +2737,11 @@ body.map-page main.map-main {
   min-height: 0;
 }
 
+/* Keeps Leaflet's z-indexes (up to 1000) inside the map, below the nav menus */
+.leaflet-container {
+  isolation: isolate;
+}
+
 /* ── Node label icons ───────────────────────────────────────────── */
 .map-node-label {
   background: none;
