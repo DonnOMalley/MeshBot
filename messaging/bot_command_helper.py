@@ -6,6 +6,8 @@ from meshtastic.mesh_interface import MeshInterface
 from common.chat_history import ChatHistory
 from common.meshtastic_helper import MeshtasticHelper
 from common.constants import (
+    CHANNEL_NAME_PRIMARY,
+    _MSG_LAST_CHANNEL_ONLY,
     _CHAT_HISTORY_LINE_FORMAT,
     _CMD_LAST_MAX_MESSAGES,
     _HELLO_RESPONSE_NO_PARAMS,
@@ -176,7 +178,7 @@ class BotCommandHelper:
         """
         return _WEB_RESPONSE.format(web_url=self._web_url)
 
-    def compute_last(self, params: str) -> LastCommandResult:
+    def compute_last(self, params: str, request_channel: str | None = None) -> LastCommandResult:
         """Parses and resolves the !last command, reading the requested chat history.
 
         Validates the parameter string, caps the count to the per-command maximum,
@@ -185,10 +187,13 @@ class BotCommandHelper:
 
         Args:
             params: The raw parameter string from the command (e.g. '5 OMalleyLand').
+            request_channel: Name of the channel the command was broadcast on, or
+                             None for a DM or web request. Only the primary
+                             channel's history may be read from anywhere else.
 
         Returns:
             A LastCommandResult containing either a single error_message (on invalid
-            input or missing history) or the resolved list of messages.
+            input, a disallowed request or missing history) or the resolved list of messages.
         """
         parts: list[str] = params.strip().split(None, 1)
         valid: bool = len(parts) == 2 and parts[0].isdigit() and int(parts[0]) > 0
@@ -198,24 +203,28 @@ class BotCommandHelper:
         else:
             original_count: int = int(parts[0])
             channel_name: str = parts[1]
-            was_capped: bool = original_count > _CMD_LAST_MAX_MESSAGES
-            count: int = _CMD_LAST_MAX_MESSAGES if was_capped else original_count
-            messages: list[dict] = ChatHistory.read_last(channel_name, count, self._data_dir, self._passphrase)
-            if not messages:
-                result = LastCommandResult(error_message=_MSG_LAST_NOT_FOUND.format(channel=channel_name))
+            allowed: set[str] = {CHANNEL_NAME_PRIMARY, (request_channel or CHANNEL_NAME_PRIMARY).lower()}
+            if channel_name.lower() not in allowed:
+                result = LastCommandResult(error_message=_MSG_LAST_CHANNEL_ONLY.format(channel=channel_name))
             else:
-                formatted: list[str] = [
-                    _CHAT_HISTORY_LINE_FORMAT.format(
-                        timestamp=m["timestamp"], sender=m["sender"], text=m["text"]
-                    ).rstrip("\n")
-                    for m in reversed(messages)
-                ]
-                result = LastCommandResult(
-                    messages=formatted,
-                    was_capped=was_capped,
-                    original_count=original_count,
-                    channel_name=channel_name,
-                )
+                was_capped: bool = original_count > _CMD_LAST_MAX_MESSAGES
+                count: int = _CMD_LAST_MAX_MESSAGES if was_capped else original_count
+                messages: list[dict] = ChatHistory.read_last(channel_name, count, self._data_dir, self._passphrase)
+                if not messages:
+                    result = LastCommandResult(error_message=_MSG_LAST_NOT_FOUND.format(channel=channel_name))
+                else:
+                    formatted: list[str] = [
+                        _CHAT_HISTORY_LINE_FORMAT.format(
+                            timestamp=m["timestamp"], sender=m["sender"], text=m["text"]
+                        ).rstrip("\n")
+                        for m in reversed(messages)
+                    ]
+                    result = LastCommandResult(
+                        messages=formatted,
+                        was_capped=was_capped,
+                        original_count=original_count,
+                        channel_name=channel_name,
+                    )
         return result
 
     def format_traceroute(self, packet: dict) -> str:

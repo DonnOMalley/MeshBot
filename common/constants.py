@@ -289,6 +289,7 @@ _TEST_CONSOLE_RESPONSE: str = "[BOT] Test command received from {sender}."
 
 _MSG_LAST_USAGE: str = "Usage: !last <count> <channel>\nExample: !last 5 OMalleyLand"
 _MSG_LAST_NOT_FOUND: str = "No history found for channel: {channel}"
+_MSG_LAST_CHANNEL_ONLY: str = "!last for {channel} is only allowed on the {channel} channel."
 _MSG_LAST_HEADER: str = "Last {count} messages from {channel}:"
 _MSG_LAST_DM_INCOMING: str = "Sending you the last {count} message(s) from {channel} in DM."
 _MSG_LAST_CAPPED: str = "Requested {requested} messages but the mesh limit is {max}. Sending the last {max} instead."

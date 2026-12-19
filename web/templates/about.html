@@ -43,7 +43,9 @@
               <p style="color: var(--muted); font-size: 12px; font-family: var(--mono)">{{ bot_description }}</p>
               {% endif %}
               <p>
-                <strong>New in v0.13.39:</strong>
+                <strong>New in v0.13.40:</strong>
+                <code>!last</code> for any channel but Primary works only when sent on that channel.
+                v0.13.39:
                 only the Primary chat is public; the other channel asks for the <code>ChatPassword</code> before showing messages.
                 v0.13.38:
                 the navigation menus now open on top of the map instead of behind it.
@@ -204,7 +206,7 @@
                       <em>N</em>
                       must be a positive integer;
                       <em>CHANNEL</em>
-                      is the channel name.
+                      is the channel name. Any channel but Primary must be asked on that channel.
                     </td>
                   </tr>
                   <tr>

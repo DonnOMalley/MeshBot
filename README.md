@@ -164,7 +164,7 @@ Commands are sent in the monitored channel or via DM, prefixed with `!`:
 | `!hello`          | Bot greets the sender.                                                                                              |
 | `!ping`           | Bot replies with `Pong! 🏓`.                                                                                        |
 | `!test`           | Bot replies with the hop count (`Hops: N 🐇`), or confirms a direct connection.                                     |
-| `!last N CHANNEL` | Returns the last N messages from the specified channel as DMs (max 5).                                              |
+| `!last N CHANNEL` | Returns the last N messages from the specified channel as DMs (max 5). Any channel but Primary must be asked on that channel. |
 | `!trace`          | Sends a traceroute to the requester and reports the route, SNR readings, and duration.                              |
 | `!range`          | Sends a series of range-test messages. Count and delay are configured via `RangeTestRequests` and `RangeTestDelay`. |
 | `!web`            | Replies with the web dashboard URL so any mesh node can find the portal.                                            |
@@ -516,6 +516,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.40 — 2026-12-19
+
+- **`!last` stays on its channel.** `!last` for the monitored channel now works only when sent on that channel. By DM, another channel or the Messages page, the bot replies that it is only allowed on the channel. `!last` for Primary works from anywhere.
 
 ### v0.13.39 — 2026-12-19
 

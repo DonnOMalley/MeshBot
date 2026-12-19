@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import MagicMock
 from meshtastic import channel_pb2
 from common.chat_history import ChatHistory
-from common.constants import _CHAT_LOCKED
+from common.constants import _MSG_LAST_CHANNEL_ONLY
 from web.web_server import WebServer
 
 KEY: str = "test-passphrase"
@@ -49,7 +49,7 @@ class ChatLockTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/send", json={"text": "hi"}).status_code, 403)
         self.iface.sendText.assert_not_called()
         reply = self.client.post("/api/dm", json={"text": "!last 5 Secret"}).get_json()
-        self.assertEqual(reply["response"], _CHAT_LOCKED)
+        self.assertEqual(reply["response"], _MSG_LAST_CHANNEL_ONLY.format(channel="Secret"))
         self.assertTrue(self.client.get("/api/chat-channels").get_json()[1]["locked"])
 
     def test_wrong_password_stays_locked(self) -> None:
@@ -76,9 +76,6 @@ class ChatLockTests(unittest.TestCase):
         self.assertEqual(self._unlock().status_code, 200)
         self.assertEqual(self.client.get("/api/history/Secret").get_json()[0]["text"], "hello from Secret")
         self.assertFalse(self.client.get("/api/chat-channels").get_json()[1]["locked"])
-        reply = self.client.post("/api/dm", json={"text": "!last 5 Secret"}).get_json()
-        # The command reads the default data folder, so only check that it was let through.
-        self.assertNotEqual(reply["response"], _CHAT_LOCKED)
         other = self.server._app.test_client()
         self.assertEqual(other.get("/api/history/Secret").status_code, 403)
 
