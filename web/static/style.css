@@ -5614,3 +5614,23 @@ body.joy-page main.joy-main {
   line-height: inherit;
   align-self: center;
 }
+
+/* Password prompt for a locked chat channel */
+.chat-unlock {
+  padding: 16px 12px;
+  text-align: center;
+}
+.chat-unlock-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+.chat-unlock-row input {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 6px 10px;
+  min-width: 0;
+}

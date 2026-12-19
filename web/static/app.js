@@ -211,7 +211,9 @@ async function fetchChannels() {
     if (!res.ok) return;
     _chatChannels = await res.json();
     renderChannelTabs(_chatChannels);
-    if (_chatChannels.length > 0) selectChannel(_chatChannels[0].key);
+    // Keep the tab the visitor picked across refreshes; start on the public channel.
+    const keep = _chatChannels.find((c) => c.key === _activeChannel) || _chatChannels[0];
+    if (keep) selectChannel(keep.key);
   } catch (_) {
     /* ignore */
   }
@@ -223,12 +225,12 @@ function renderChannelTabs(channels) {
     bar.innerHTML = '<span class="tab-empty">No channel history found.</span>';
     return;
   }
-  bar.innerHTML = channels.map((ch) => `<button class="tab-btn" data-ch="${esc(ch.key)}" onclick="selectChannel(this.dataset.ch)">${esc(ch.label)}</button>`).join("");
+  bar.innerHTML = channels.map((ch) => `<button class="tab-btn" data-ch="${esc(ch.key)}" onclick="selectChannel(this.dataset.ch)">${ch.locked ? "&#128274; " : ""}${esc(ch.label)}</button>`).join("");
 }
 
 function selectChannel(channel) {
   _activeChannel = channel;
-  document.querySelectorAll(".tab-btn").forEach((b) => {
+  document.querySelectorAll("#channel-tabs .tab-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.ch === channel);
   });
   const chanObj = _chatChannels.find((c) => c.key === channel);
@@ -250,6 +252,12 @@ async function fetchHistory(channel) {
   const box = document.getElementById("chat-messages");
   try {
     const res = await fetch("/api/history/" + encodeURIComponent(channel));
+    // A slow reply for a tab the visitor has since left must not replace what they see now.
+    if (channel !== _activeChannel) return;
+    if (res.status === 403) {
+      renderUnlockForm(channel);
+      return;
+    }
     if (!res.ok) {
       box.innerHTML = '<p class="empty">Failed to load history.</p>';
       return;
@@ -301,6 +309,47 @@ function renderMessages(messages) {
 
   box.innerHTML = html;
   box.scrollTop = box.scrollHeight;
+}
+
+// ── Locked channels ──────────────────────────────────────────────────────────
+
+function renderUnlockForm(channel) {
+  const box = document.getElementById("chat-messages");
+  // A refresh must not wipe a password that is being typed.
+  const open = box.querySelector(".chat-unlock");
+  if (open && open.dataset.ch === channel) return;
+
+  box.innerHTML = `<form class="chat-unlock" data-ch="${esc(channel)}">
+      <p>&#128274; Enter the password to read this channel.</p>
+      <div class="chat-unlock-row">
+        <input type="password" aria-label="Channel password" autocomplete="current-password" required />
+        <button type="submit" class="tab-btn">Unlock</button>
+      </div>
+      <p class="chat-unlock-error status-err" role="alert"></p>
+    </form>`;
+  box.querySelector(".chat-unlock").addEventListener("submit", unlockChannel);
+  box.querySelector("input").focus();
+}
+
+async function unlockChannel(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const error = form.querySelector(".chat-unlock-error");
+  try {
+    const res = await fetch("/api/chat-unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: form.querySelector("input").value })
+    });
+    if (res.ok) {
+      form.remove();
+      await fetchChannels();
+    } else {
+      error.textContent = (await res.json()).error;
+    }
+  } catch (_) {
+    error.textContent = "Network error.";
+  }
 }
 
 // ── Refresh ───────────────────────────────────────────────────────────────────

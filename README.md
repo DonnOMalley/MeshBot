@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.39 — 2026-12-19
+
+- **Locked channel chat.** Only the Primary channel's chat is public on the web. Opening the monitored channel's tab asks for the `EncryptionKey` password before its messages show, and until then you can't send to it from the web or read it with `!last` on the Messages page.
+
 ### v0.13.38 — 2026-12-18
 
 - **Menus above the map.** On the Map and Mesh pages, the navigation menus now open on top of the map instead of behind it.
