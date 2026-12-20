@@ -4,8 +4,10 @@ import os
 import shutil
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock, patch
 from meshtastic import channel_pb2
+from common.attempt_limiter import AttemptLimiter
 from common.chat_history import ChatHistory
 from common.constants import _CHAT_UNLOCK_WRONG, _MSG_LAST_CHANNEL_ONLY, _MSG_LAST_DM_INCOMING, _MSG_LAST_USAGE, _PACKET_KEY_WEB_RESPONSES
 from common.secret_redactor import SecretRedactor
@@ -66,6 +68,26 @@ class LastCommandTests(unittest.TestCase):
 
     def test_password_is_ignored_on_another_channel(self) -> None:
         self.assertNotIn("hello", " ".join(self._send("5 Secret open sesame", "^all", 0)))
+
+    def test_password_opens_no_other_channel(self) -> None:
+        ChatHistory("Other", self.dir).append("Ann", "hello from Other")
+        self.assertEqual(self._send("5 Other open sesame", BOT, 0), [_MSG_LAST_CHANNEL_ONLY.format(channel="Other")])
+
+    def test_simultaneous_guesses_stay_within_the_limit(self) -> None:
+        limiter: AttemptLimiter = AttemptLimiter(5, 900.0)
+        with ThreadPoolExecutor(20) as pool:
+            waits: list[float] = list(pool.map(lambda _: limiter.attempt("1.2.3.4", False), range(100)))
+        self.assertEqual(waits.count(0.0), 5)
+
+    def test_purge_forgets_expired_clients_only(self) -> None:
+        limiter: AttemptLimiter = AttemptLimiter(5, 900.0)
+        with patch("common.attempt_limiter.time.time", return_value=1000.0):
+            limiter.attempt("old", False)
+        with patch("common.attempt_limiter.time.time", return_value=1800.0):
+            limiter.attempt("new", False)
+        with patch("common.attempt_limiter.time.time", return_value=1901.0):
+            limiter.purge()
+        self.assertEqual(list(limiter._failures), ["new"])
 
     def test_password_is_redacted_from_logs(self) -> None:
         for text in ("!last 5 Secret open sesame", "LAST 5 Secret pw", "!last Secret pw"):

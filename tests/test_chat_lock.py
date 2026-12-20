@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import MagicMock
 from meshtastic import channel_pb2
 from common.chat_history import ChatHistory
+from common.client_ip import ClientIp
 from common.constants import _MSG_LAST_CHANNEL_ONLY
 from web.web_server import WebServer
 
@@ -37,7 +38,8 @@ class ChatLockTests(unittest.TestCase):
 
     def _set_password(self, password: str) -> None:
         with open(self.config_path, "w", encoding="utf-8") as f:
-            f.write(f"[meshbot]\nChatPassword = {password}\n")
+            f.write(f"[meshbot]\nChatPassword = {password}\nEventsPasscode = events-code\n"
+                    "AdminUsername = boss\nAdminPassword = admin-code\n")
 
     def _unlock(self, password: str = PASSWORD):
         return self.client.post("/api/chat-unlock", json={"password": password})
@@ -78,6 +80,33 @@ class ChatLockTests(unittest.TestCase):
         self.assertFalse(self.client.get("/api/chat-channels").get_json()[1]["locked"])
         other = self.server._app.test_client()
         self.assertEqual(other.get("/api/history/Secret").status_code, 403)
+
+    def _proxied(self, visitor: str) -> dict[str, str]:
+        return {"X-Forwarded-For": "172.64.0.1", "CF-Connecting-IP": visitor}
+
+    def test_lockouts_are_per_visitor_address(self) -> None:
+        tries = (
+            ("/api/chat-unlock", {"json": {"password": "nope"}}, {"json": {"password": PASSWORD}}, 200),
+            ("/api/events/auth", {"json": {"passcode": "nope"}}, {"json": {"passcode": "events-code"}}, 200),
+            ("/admin/login", {"data": {"username": "boss", "password": "nope"}},
+             {"data": {"username": "boss", "password": "admin-code"}}, 302),
+        )
+        for path, wrong, right, success in tries:
+            client = self.server._app.test_client()
+            for _ in range(5):
+                client.post(path, headers=self._proxied("203.0.113.5"), **wrong)
+            self.assertEqual(client.post(path, headers=self._proxied("203.0.113.5"), **right).status_code, 429, path)
+            self.assertEqual(client.post(path, headers=self._proxied("203.0.113.9"), **right).status_code, success, path)
+
+    def test_forged_headers_are_ignored(self) -> None:
+        self.assertEqual(ClientIp.resolve("192.168.1.9", "1.1.1.1", "2.2.2.2"), "192.168.1.9")
+        self.assertEqual(ClientIp.resolve("127.0.0.1", "198.51.100.7", "2.2.2.2"), "198.51.100.7")
+        self.assertEqual(ClientIp.resolve("::1", "172.64.0.1", "2.2.2.2"), "2.2.2.2")
+
+    def test_password_opens_no_other_history(self) -> None:
+        ChatHistory("Other", self.dir, KEY).append("Ann", "hello from Other")
+        self._unlock()
+        self.assertEqual(self.client.get("/api/history/Other").status_code, 403)
 
     def test_lockout_after_repeated_failures(self) -> None:
         for _ in range(5):

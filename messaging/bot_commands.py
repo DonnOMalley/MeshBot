@@ -12,7 +12,7 @@ from common.constants import (
     _EVENTS_AUTH_MAX_FAILURES,
     _EVENTS_AUTH_WINDOW_SECONDS,
     _MSG_LAST_CHANNEL_ONLY,
-    _WEB_LIMITER_CLIENT,
+    _PACKET_KEY_CLIENT_IP,
     CHANNEL_NAME_PRIMARY,
     CMD_HELLO,
     CMD_PING,
@@ -72,7 +72,7 @@ class BotCommands:
     # endregion Protected Variables
 
     # region Constructor
-    def __init__(self, iface: MeshInterface, config: NodeConfiguration, channel: channel_pb2.Channel, verbose: bool = False, passphrase: Optional[str] = None, data_dir: str = _NODE_DB_DIR, chat_history: Optional[ChatHistory] = None, web_url: str = "", config_file: str = _DEFAULT_CONFIG_FILE) -> None:
+    def __init__(self, iface: MeshInterface, config: NodeConfiguration, channel: channel_pb2.Channel, verbose: bool = False, passphrase: Optional[str] = None, data_dir: str = _NODE_DB_DIR, chat_history: Optional[ChatHistory] = None, web_url: str = "", config_file: str = _DEFAULT_CONFIG_FILE, password_limiter: Optional[AttemptLimiter] = None) -> None:
         """Initialises the command handler with an active interface and target channel.
 
         Args:
@@ -89,13 +89,14 @@ class BotCommands:
             web_url: Full URL of the web dashboard (e.g. ``http://localhost:7331``).
                      Returned verbatim by the ``!web`` command. Defaults to empty string.
             config_file: Config file holding ``ChatPassword``, read on each use.
+            password_limiter: Wrong-password count to share with the web unlock page.
         """
         self._iface = iface
         self._config = config
         self._channel = channel
         self._verbose = verbose
         self._config_file = config_file
-        self._password_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+        self._password_limiter = password_limiter or AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
         self._passphrase = passphrase
         self._data_dir = data_dir
         self._chat_history = chat_history
@@ -191,15 +192,16 @@ class BotCommands:
     def _check_chat_password(self, client: str, attempt: str) -> str | None:
         """Returns None when *attempt* is the ``ChatPassword``, otherwise the reply to send."""
         password: str | None = ConfigReader.value(self._config_file, _CHAT_PASSWORD_CONFIG_KEY)
-        wait: float = self._password_limiter.wait_seconds(client)
         result: str | None = None
         if password is None:
             result = _MSG_LAST_CHANNEL_ONLY.format(channel=self._channel.settings.name)
-        elif wait > 0:
-            result = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1))
-        elif not hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8")):
-            self._password_limiter.record_failure(client)
-            result = _CHAT_UNLOCK_WRONG
+        else:
+            correct: bool = hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8"))
+            wait: float = self._password_limiter.attempt(client, correct)
+            if wait > 0:
+                result = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1))
+            elif not correct:
+                result = _CHAT_UNLOCK_WRONG
         return result
 
     def _cmd_last(self, sender: str, params: str, packet: dict) -> None:
@@ -236,7 +238,7 @@ class BotCommands:
         # A password is only taken from a DM, never from a broadcast everyone can read.
         check_password: Callable[[str], str | None] | None = None
         if MeshtasticHelper.is_direct_message(packet, self._config.node_id):
-            client: str = _WEB_LIMITER_CLIENT if is_web_dm else sender
+            client: str = packet.get(_PACKET_KEY_CLIENT_IP, sender) if is_web_dm else sender
             check_password = lambda attempt: self._check_chat_password(client, attempt)
         result: LastCommandResult = self._helper.compute_last(
             params, channel_name if on_channel else None, self._channel.settings.name, check_password

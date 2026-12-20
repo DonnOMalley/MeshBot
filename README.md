@@ -519,7 +519,9 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ### v0.13.42 — 2026-12-20
 
-- **`!last` by DM with the password.** DM the bot `!last 5 Dayton800 <password>` (the `ChatPassword`) to get a private channel's messages. Five wrong tries lock that sender out for 15 minutes, and the password is blanked from the bot's logs.
+- **`!last` by DM with the password.** DM the bot `!last 5 Dayton800 <password>` (the `ChatPassword`) to get a private channel's messages. Five wrong tries lock that sender (by IP address on the web) out for 15 minutes, and the password is blanked from the bot's logs.
+
+- **Lockouts follow the visitor.** Wrong tries at every web sign-in (chat, admin, mesh admin, Drive, Events) and the passkey and event-submission limits now count against each visitor's own IP address, so one person's mistakes no longer lock out everyone coming through the proxy. Expired records are cleared from memory every minute.
 
 ### v0.13.41 — 2026-12-20
 

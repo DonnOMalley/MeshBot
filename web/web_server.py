@@ -26,7 +26,9 @@ from pubsub import pub
 from werkzeug.serving import BaseWSGIServer, make_server
 
 from commands.user_commands import UserCommands
+from common.attempt_limiter import AttemptLimiter
 from common.chat_history import ChatHistory
+from common.client_ip import ClientIp
 from common.config_reader import ConfigReader
 from common.secret_redactor import SecretRedactor
 from common.console_logger import ConsoleLogger
@@ -153,6 +155,9 @@ from common.constants import (
     _DEFAULT_CONFIG_FILE,
     _EVENTS_AUTH_DISABLED,
     _CHAT_LOCKED,
+    _HEADER_CLOUDFLARE_IP,
+    _HEADER_FORWARDED_FOR,
+    _PACKET_KEY_CLIENT_IP,
     _CHAT_PASSWORD_CONFIG_KEY,
     _CHAT_UNLOCK_DISABLED,
     _CHAT_UNLOCK_LOCKED_OUT,
@@ -442,17 +447,17 @@ class WebServer:
     _favorites: set[str]
     _event_store: EventStore
     _config_file: str
-    _auth_failures: dict[str, list[float]]
-    _chat_auth_failures: dict[str, list[float]]
-    _mfa_submissions: dict[str, list[float]]
+    _events_limiter: AttemptLimiter
+    _login_limiter: AttemptLimiter
+    _chat_limiter: AttemptLimiter
+    _mfa_limiter: AttemptLimiter
     _mfa_sessions: MfaSessions
     _claude_runner: ClaudeRunner
     _claude_usage: ClaudeUsage
     _pihole: PiholeClient
     _files: FileBrowser
     _file_manager: FileManager
-    _submissions: dict[str, list[float]]
-    _auth_lock: threading.Lock
+    _submission_limiter: AttemptLimiter
     _pending_web_traces: dict[str, tuple[dict, float]]
     _port: int
     _tile_cache: TileCache
@@ -549,10 +554,10 @@ class WebServer:
             extra_dirs=extra_dirs,
         )
         self._config_file = config_file
-        self._auth_failures = {}
-        self._chat_auth_failures = {}
-        self._admin_auth_failures = {}
-        self._mfa_submissions = {}
+        self._events_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+        self._login_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+        self._chat_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+        self._mfa_limiter = AttemptLimiter(_MFA_SUBMIT_MAX_PER_WINDOW, _MFA_SUBMIT_WINDOW_SECONDS)
         self._mfa_sessions = MfaSessions()
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
         self._claude_usage = ClaudeUsage(_CLAUDE_HOME_DIR)
@@ -565,8 +570,7 @@ class WebServer:
             self._files, os.path.join(files_drive, _FILES_TRASH_SUBDIR), os.path.join(files_drive, _FILES_UPLOADS_SUBDIR)
         )
         self._pihole = PiholeClient()
-        self._submissions = {}
-        self._auth_lock = threading.Lock()
+        self._submission_limiter = AttemptLimiter(_EVENTS_SUBMIT_MAX_PER_WINDOW, _EVENTS_SUBMIT_WINDOW_SECONDS)
         self._pending_web_traces = {}
         self._chat_history = chat_history
         self._console_logger = console_logger
@@ -582,6 +586,7 @@ class WebServer:
             passphrase=passphrase,
             chat_history=None,
             config_file=config_file,
+            password_limiter=self._chat_limiter,
             web_url=build_web_dashboard_url(host, port),
             user_defined_commands=UserCommands(iface, config, channel, verbose=self._verbose, data_dir=data_dir, passphrase=passphrase).get_commands(),
         )
@@ -1073,7 +1078,7 @@ class WebServer:
     def _login_page(
         self,
         login: tuple[str, str] | None,
-        failures: dict[str, list[float]],
+        limiter: AttemptLimiter,
         on_success: Callable[[tuple[str, str]], None],
         target: str,
         disabled_message: str,
@@ -1083,7 +1088,7 @@ class WebServer:
 
         Args:
             login: The configured username and password, or None when this login is off.
-            failures: Wrong-try log for the sliding-window lockout.
+            limiter: Counts wrong tries for the sliding-window lockout.
             on_success: Called with *login* when the posted username and password match.
             target: Where to go after signing in.
             disabled_message: Shown when *login* is None.
@@ -1098,22 +1103,19 @@ class WebServer:
         username: str = ""
         status: int = 200
         if request.method == "POST" and login is not None:
-            client: str = request.remote_addr or "unknown"
-            wait: float = self._limit_wait_seconds(failures, client, _EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
             username = str(request.form.get("username", "")).strip()[:100]
             password: str = str(request.form.get("password", ""))
+            # Compare both parts every time so a wrong username takes as long as a wrong password.
+            user_ok: bool = hmac.compare_digest(username.encode("utf-8"), login[0].encode("utf-8"))
+            pass_ok: bool = hmac.compare_digest(password.encode("utf-8"), login[1].encode("utf-8"))
+            wait: float = limiter.attempt(self._client_ip(), user_ok and pass_ok)
             if wait > 0:
                 error, status = _EVENTS_AUTH_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
+            elif user_ok and pass_ok:
+                on_success(login)
+                result = redirect(target)
             else:
-                # Compare both parts every time so a wrong username takes as long as a wrong password.
-                user_ok: bool = hmac.compare_digest(username.encode("utf-8"), login[0].encode("utf-8"))
-                pass_ok: bool = hmac.compare_digest(password.encode("utf-8"), login[1].encode("utf-8"))
-                if user_ok and pass_ok:
-                    on_success(login)
-                    result = redirect(target)
-                else:
-                    self._record_hit(failures, client)
-                    error, status = _ADMIN_AUTH_WRONG, 401
+                error, status = _ADMIN_AUTH_WRONG, 401
         if result is None:
             html: str = render_template(
                 "admin_login.html", bot_name=self._bot_name, bot_description=self._bot_description,
@@ -1287,6 +1289,14 @@ class WebServer:
         """Value kept in the session cookie; changes when the passcode changes."""
         return hashlib.sha256((purpose + passcode).encode("utf-8")).hexdigest()[:32]
 
+    def _client_ip(self) -> str:
+        """The current visitor's own address, seen through the proxies."""
+        return ClientIp.resolve(
+            request.remote_addr,
+            request.headers.get(_HEADER_FORWARDED_FOR, ""),
+            request.headers.get(_HEADER_CLOUDFLARE_IP, ""),
+        )
+
     def _chat_password(self) -> str | None:
         """Reads ``ChatPassword`` from the config file; None when unset or unreadable."""
         return self._config_passcode(_CHAT_PASSWORD_CONFIG_KEY)
@@ -1303,42 +1313,21 @@ class WebServer:
     def _is_chat_locked(self, channel_name: str) -> bool:
         """True when this browser session may not use *channel_name*.
 
-        The primary channel is public. Every other channel needs the ``ChatPassword``,
-        and stays locked when none is set. The password is read on every check, so
+        The primary channel is public. The bot's own channel needs the
+        ``ChatPassword``, and stays locked when none is set. No other channel opens. The password is read on every check, so
         changing it locks everyone out again.
         """
         stored: str = str(session.get(_CHAT_UNLOCK_SESSION_KEY, ""))
         password: str | None = self._chat_password()
         unlocked: bool = password is not None and hmac.compare_digest(stored, self._chat_fingerprint(password))
-        return channel_name.lower() != CHANNEL_NAME_PRIMARY and not unlocked
+        opened: bool = unlocked and channel_name.lower() == self._channel_name.lower()
+        return channel_name.lower() != CHANNEL_NAME_PRIMARY and not opened
 
     def _is_events_editor(self) -> bool:
         """True when this browser session signed in with the current passcode."""
         passcode: str | None = self._events_passcode()
         stored: str = str(session.get(_EVENTS_SESSION_EDITOR_KEY, ""))
         return passcode is not None and bool(stored) and hmac.compare_digest(stored, self._passcode_fingerprint(passcode))
-
-    def _limit_wait_seconds(self, log: dict[str, list[float]], client: str, limit: int, window: float) -> float:
-        """Seconds until *client* may act again under a sliding-window limit (0 = allowed now)."""
-        now: float = time.time()
-        with self._auth_lock:
-            recent: list[float] = [t for t in log.get(client, []) if now - t < window]
-            log[client] = recent
-            result: float = 0.0
-            if len(recent) >= limit:
-                result = window - (now - recent[0])
-        return result
-
-    def _record_hit(self, log: dict[str, list[float]], client: str) -> None:
-        with self._auth_lock:
-            log.setdefault(client, []).append(time.time())
-
-    def _auth_lockout_seconds(self, client: str) -> float:
-        """Seconds until *client* may try the passcode again (0 when not locked out)."""
-        return self._limit_wait_seconds(self._auth_failures, client, _EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
-
-    def _record_auth_failure(self, client: str) -> None:
-        self._record_hit(self._auth_failures, client)
 
     def _visible_event(self, event_id: str) -> dict | None:
         """The event if it exists and this session may see it (approved, or an organizer).
@@ -1747,22 +1736,20 @@ class WebServer:
         def api_chat_unlock():
             body: dict = request.get_json(force=True, silent=True) or {}
             attempt: str = str(body.get("password", ""))
-            client: str = request.remote_addr or "unknown"
-            wait: float = self._limit_wait_seconds(
-                self._chat_auth_failures, client, _EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS
-            )
             error: str = ""
             status: int = 200
             password: str | None = self._chat_password()
             if password is None:
                 error, status = _CHAT_UNLOCK_DISABLED, 503
-            elif wait > 0:
-                error, status = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1)), 429
-            elif not hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8")):
-                self._record_hit(self._chat_auth_failures, client)
-                error, status = _CHAT_UNLOCK_WRONG, 401
             else:
-                session[_CHAT_UNLOCK_SESSION_KEY] = self._chat_fingerprint(password)
+                correct: bool = hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8"))
+                wait: float = self._chat_limiter.attempt(self._client_ip(), correct)
+                if wait > 0:
+                    error, status = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1)), 429
+                elif not correct:
+                    error, status = _CHAT_UNLOCK_WRONG, 401
+                else:
+                    session[_CHAT_UNLOCK_SESSION_KEY] = self._chat_fingerprint(password)
             return self._no_store(jsonify({"error": error} if error else {"ok": True})), status
 
         @self._app.route("/api/channels")
@@ -1800,7 +1787,7 @@ class WebServer:
                 session[_ADMIN_SESSION_KEY] = self._admin_fingerprint(login)
 
             return self._login_page(
-                self._admin_login(), self._admin_auth_failures, sign_in, target, _ADMIN_AUTH_DISABLED,
+                self._admin_login(), self._login_limiter, sign_in, target, _ADMIN_AUTH_DISABLED,
                 {"login_title": _ADMIN_LOGIN_TITLE, "login_text": _ADMIN_LOGIN_TEXT, "login_action": _ADMIN_LOGIN_PATH, "login_page": _ADMIN_LOGIN_PAGE_ID},
             )
 
@@ -1814,7 +1801,7 @@ class WebServer:
                 session[_MESH_ADMIN_SESSION_KEY] = self._mesh_admin_fingerprint(login)
 
             return self._login_page(
-                self._mesh_admin_login(), self._admin_auth_failures, sign_in, target, _MESH_ADMIN_AUTH_DISABLED,
+                self._mesh_admin_login(), self._login_limiter, sign_in, target, _MESH_ADMIN_AUTH_DISABLED,
                 {"login_title": _MESH_ADMIN_LOGIN_TITLE, "login_text": _MESH_ADMIN_LOGIN_TEXT, "login_action": _MESH_ADMIN_LOGIN_PATH, "login_page": _MESH_ADMIN_LOGIN_PAGE_ID},
             )
 
@@ -1835,7 +1822,7 @@ class WebServer:
                 session[_FILE_ACCESS_SESSION_KEY] = self._file_access_fingerprint(login)
 
             return self._login_page(
-                self._file_access_login(), self._admin_auth_failures, sign_in, target, _FILE_ACCESS_AUTH_DISABLED,
+                self._file_access_login(), self._login_limiter, sign_in, target, _FILE_ACCESS_AUTH_DISABLED,
                 {"login_title": _FILE_ACCESS_LOGIN_TITLE, "login_text": _FILE_ACCESS_LOGIN_TEXT, "login_action": _FILE_ACCESS_LOGIN_PATH, "login_page": _FILE_ACCESS_LOGIN_PAGE_ID},
             )
 
@@ -1861,9 +1848,11 @@ class WebServer:
                 if request.form.get(_MFA_FORM_ACTION) == _MFA_ACTION_CLEAR:
                     self._mfa_clear()
                     return redirect("/mfa")
-                client: str = request.remote_addr or "unknown"
-                wait: float = self._limit_wait_seconds(self._mfa_submissions, client, _MFA_SUBMIT_MAX_PER_WINDOW, _MFA_SUBMIT_WINDOW_SECONDS)
                 passkey: str = str(request.form.get(_MFA_FORM_WORD, ""))
+                # Every passkey is "right", so count each usable one to stop someone
+                # walking through short passkeys to collect their codes.
+                usable: bool = bool(passkey.strip()) and len(passkey) <= _MFA_WORD_MAX_LEN
+                wait: float = self._mfa_limiter.attempt(self._client_ip(), not usable)
                 if wait > 0:
                     error, status = _MFA_SUBMIT_LIMITED.format(minutes=max(1, int(wait // 60) + 1)), 429
                 elif not passkey.strip():
@@ -1871,9 +1860,6 @@ class WebServer:
                 elif len(passkey) > _MFA_WORD_MAX_LEN:
                     error, status = _MFA_WORD_TOO_LONG, 400
                 else:
-                    # Every passkey is "right", so count each one to stop someone
-                    # walking through short passkeys to collect their codes.
-                    self._record_hit(self._mfa_submissions, client)
                     self._mfa_clear()
                     session[_MFA_SESSION_KEY] = self._mfa_sessions.join(MfaCode.secret_for(server_secret, passkey))
                     session[_MFA_SESSION_SECRET_KEY] = self._passcode_fingerprint(server_secret, _MFA_SECRET_FINGERPRINT_PURPOSE)
@@ -2318,15 +2304,14 @@ class WebServer:
             passcode: str | None = self._events_passcode()
             if passcode is None:
                 return jsonify({"error": _EVENTS_AUTH_DISABLED}), 503
-            client: str = request.remote_addr or "unknown"
-            wait: float = self._auth_lockout_seconds(client)
+            body: dict = request.get_json(force=True, silent=True) or {}
+            attempt: str = str(body.get("passcode", "")).strip()
+            correct: bool = hmac.compare_digest(attempt.encode("utf-8"), passcode.encode("utf-8"))
+            wait: float = self._events_limiter.attempt(self._client_ip(), correct)
             if wait > 0:
                 minutes: int = max(1, int(wait // 60) + 1)
                 return jsonify({"error": _EVENTS_AUTH_LOCKED.format(minutes=minutes)}), 429
-            body: dict = request.get_json(force=True, silent=True) or {}
-            attempt: str = str(body.get("passcode", "")).strip()
-            if not hmac.compare_digest(attempt.encode("utf-8"), passcode.encode("utf-8")):
-                self._record_auth_failure(client)
+            if not correct:
                 return jsonify({"error": _EVENTS_AUTH_WRONG}), 401
             session[_EVENTS_SESSION_EDITOR_KEY] = self._passcode_fingerprint(passcode)
             return jsonify({"enabled": True, "editor": True})
@@ -2367,8 +2352,8 @@ class WebServer:
                 return self._save_event_from_request(None)
             if self._events_passcode() is None:
                 return jsonify({"error": _EVENTS_SUBMIT_DISABLED}), 403
-            client: str = request.remote_addr or "unknown"
-            wait: float = self._limit_wait_seconds(self._submissions, client, _EVENTS_SUBMIT_MAX_PER_WINDOW, _EVENTS_SUBMIT_WINDOW_SECONDS)
+            client: str = self._client_ip()
+            wait: float = self._submission_limiter.wait_seconds(client)
             if wait > 0:
                 return jsonify({"error": _EVENTS_SUBMIT_LIMITED.format(minutes=max(1, int(wait // 60) + 1))}), 429
             # Only events with a date still to come (a repeat counts) may be submitted.
@@ -2377,7 +2362,7 @@ class WebServer:
                 return jsonify({"error": _EVENTS_SUBMIT_ENDED, "fields": {"end": _EVENTS_SUBMIT_ENDED}}), 400
             body, status_code = self._save_event_from_request(None, approved=False)
             if status_code == 201:
-                self._record_hit(self._submissions, client)
+                self._submission_limiter.record(client)
                 event: dict = body.get_json()
                 # Submitters only learn it was received; the event stays hidden until approved.
                 body, status_code = jsonify({"pending": True, "name": event.get("name", "")}), 202
@@ -2626,6 +2611,7 @@ class WebServer:
                 _PACKET_KEY_FROM_ID: web_user.node_id,
                 _PACKET_KEY_TO_ID: self._config.node_id,
                 _PACKET_KEY_DECODED: {"text": text},
+                _PACKET_KEY_CLIENT_IP: self._client_ip(),
             }
             trimmed: str = text.strip()
             remainder: str = trimmed[len(_EXCLAMATION_PREFIX):].strip() if trimmed.startswith(_EXCLAMATION_PREFIX) else trimmed

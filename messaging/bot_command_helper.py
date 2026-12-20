@@ -231,7 +231,8 @@ class BotCommandHelper:
             allowed: set[str] = {CHANNEL_NAME_PRIMARY, (request_channel or CHANNEL_NAME_PRIMARY).lower()}
             refusal: str | None = None
             if channel_name.lower() not in allowed:
-                if password and check_password is not None:
+                # The password belongs to the bot's own channel and opens no other history.
+                if password and check_password is not None and channel_name.lower() == monitored_channel.lower():
                     refusal = check_password(password)
                 else:
                     refusal = _MSG_LAST_CHANNEL_ONLY.format(channel=channel_name)
