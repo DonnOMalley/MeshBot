@@ -906,6 +906,7 @@ _FILES_DRIVE_LABEL: str = "1TB_1"
 _FILES_ROOT_SUBDIR: str = "Files"
 # False greys out the Drive menu link, e.g. while the files are being moved between drives.
 _FILES_LINK_ENABLED: bool = False
+_FILES_LINK_DISABLED_TITLE: str = "The Drive is unavailable while its files are being moved"
 _FILES_OFFLINE: str = "The external drive that holds your files is not connected. Plug it in and try again."
 _FILES_NOT_FOUND: str = "No such file or folder."
 _FILES_SEARCH_MIN_CHARS: int = 2

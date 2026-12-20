@@ -52,7 +52,7 @@
   <a href="/events" class="nav-link{% if active_page == 'events' %} active{% endif %}">&#127881; Events</a>
   {% set _drive_active = active_page in ['files', 'drive_login'] %}
   {% if not files_link_enabled and (has_file_access or file_access_enabled) %}
-  <span class="nav-link disabled" aria-disabled="true" title="The Drive is unavailable while its files are being moved">&#9729;&#65039; Drive</span>
+  <span class="nav-link disabled" aria-disabled="true" title="{{ files_link_disabled_title }}">&#9729;&#65039; Drive</span>
   {% elif has_file_access %}
   <a href="/files" class="nav-link{% if _drive_active %} active{% endif %}">&#9729;&#65039; Drive</a>
   {% elif file_access_enabled %}

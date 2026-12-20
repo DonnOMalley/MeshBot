@@ -122,7 +122,7 @@ class FilesPageTests(unittest.TestCase):
         )
         self.server._files = FileBrowser(self.root, cache_seconds=0)
         self.client = self.server._app.test_client()
-        link = patch("web.web_server._FILES_LINK_ENABLED", True)
+        link: mock._patch = patch("web.web_server._FILES_LINK_ENABLED", True)
         link.start()
         self.addCleanup(link.stop)
 
@@ -225,7 +225,7 @@ class DriveLoginTests(unittest.TestCase):
             self.server._files, os.path.join(self.dir, ".files-trash"), os.path.join(self.dir, ".files-uploads")
         )
         self.client = self.server._app.test_client()
-        link = patch("web.web_server._FILES_LINK_ENABLED", True)
+        link: mock._patch = patch("web.web_server._FILES_LINK_ENABLED", True)
         link.start()
         self.addCleanup(link.stop)
 
