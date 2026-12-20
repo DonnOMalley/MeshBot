@@ -287,7 +287,7 @@ _TEST_RESPONSE: str = "Hops: {hop_count} 🐇"
 _TEST_RESPONSE_DIRECT: str = "Hey neighbor - Direct Connect here!"
 _TEST_CONSOLE_RESPONSE: str = "[BOT] Test command received from {sender}."
 
-_MSG_LAST_USAGE: str = "Usage: !last <count> <channel>\nExample: !last 5 OMalleyLand"
+_MSG_LAST_USAGE: str = "Usage: !last <count> [channel]\nExample: !last 5 OMalleyLand\nOn a channel, the name is optional."
 _MSG_LAST_NOT_FOUND: str = "No history found for channel: {channel}"
 _MSG_LAST_CHANNEL_ONLY: str = "!last for {channel} is only allowed on the {channel} channel."
 _MSG_LAST_HEADER: str = "Last {count} messages from {channel}:"
@@ -402,7 +402,7 @@ _CMD_LIST_HEADER: str = "Commands:"
 _CMD_LIST_ITEM_FORMAT: str = "!{cmd}"
 _CMD_PARAM_HINTS: dict[str, str] = {
     CMD_HELLO: "[msg]",
-    CMD_LAST: "<N> <C>",
+    CMD_LAST: "<N> [C]",
     CMD_RANGE: "<N> <M>",
     CMD_EVENT_INFO: "[N]",
 }

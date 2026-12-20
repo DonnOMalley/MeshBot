@@ -4,6 +4,7 @@ import time
 from pubsub import pub
 from typing import Optional
 from common.constants import (
+    CHANNEL_NAME_PRIMARY,
     CMD_HELLO,
     CMD_PING,
     CMD_TEST,
@@ -189,7 +190,8 @@ class BotCommands:
         Args:
             sender: The node ID string of the message sender.
             params: Space-separated string containing the count and channel name
-                    (e.g. ``'10 OMalleyLand'``).
+                    (e.g. ``'10 OMalleyLand'``). On a channel the name is
+                    optional and defaults to that channel.
             packet: The full raw Meshtastic packet dictionary.
         """
         is_web_dm: bool = MeshtasticHelper.is_web_user_packet(packet)
@@ -199,7 +201,9 @@ class BotCommands:
             and not MeshtasticHelper.is_direct_message(packet, self._config.node_id)
             and packet.get(_PACKET_KEY_CHANNEL, 0) == self._channel.index
         )
-        result: LastCommandResult = self._helper.compute_last(params, self._channel.settings.name if on_channel else None)
+        # History for channel 0 is filed under "primary", whatever the radio calls it.
+        channel_name: str = CHANNEL_NAME_PRIMARY if self._channel.index == 0 else self._channel.settings.name
+        result: LastCommandResult = self._helper.compute_last(params, channel_name if on_channel else None)
         if is_web_dm:
             responses: list[str] = []
             if result.error_message is not None:

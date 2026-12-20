@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 from meshtastic import channel_pb2
 from common.chat_history import ChatHistory
-from common.constants import _MSG_LAST_CHANNEL_ONLY, _MSG_LAST_DM_INCOMING, _PACKET_KEY_WEB_RESPONSES
+from common.constants import _MSG_LAST_CHANNEL_ONLY, _MSG_LAST_DM_INCOMING, _MSG_LAST_USAGE, _PACKET_KEY_WEB_RESPONSES
 from messaging.bot_commands import BotCommands
 
 BOT: str = "!b0b0b0b0"
@@ -39,6 +39,17 @@ class LastCommandTests(unittest.TestCase):
         sent: list[str] = self._send("5 secret", "^all", 1)
         self.assertEqual(sent[0], _MSG_LAST_DM_INCOMING.format(count=1, channel="secret"))
         self.assertIn("hello from Secret", sent[1])
+
+    def test_defaults_to_the_channel_it_was_sent_on(self) -> None:
+        sent: list[str] = self._send("5", "^all", 1)
+        self.assertEqual(sent[0], _MSG_LAST_DM_INCOMING.format(count=1, channel="Secret"))
+        self.assertIn("hello from Secret", sent[1])
+
+    def test_named_channel_wins_over_the_default(self) -> None:
+        self.assertIn("hello from primary", self._send("5 primary", "^all", 1)[1])
+
+    def test_dm_without_a_channel_gets_usage(self) -> None:
+        self.assertEqual(self._send("5", BOT, 1), [_MSG_LAST_USAGE])
 
     def test_refused_by_dm_or_another_channel(self) -> None:
         for to_id, channel in ((BOT, 1), (BOT, 0), ("^all", 0), ("^all", 2)):
