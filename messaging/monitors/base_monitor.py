@@ -3,6 +3,8 @@ from abc import ABC, abstractmethod
 from typing import Optional
 from pubsub import pub
 from common.chat_history import ChatHistory
+from common.secret_redactor import SecretRedactor
+from common.constants import _DEFAULT_CONFIG_FILE, _REDACTED_LAST_COMMAND
 from common.constants import (
     CHANNEL_NAME_PRIMARY,
     _EVENT_TEXT,
@@ -100,6 +102,7 @@ class BaseMonitor(ABC):
         chat_history: Optional[ChatHistory] = None,
         passphrase: Optional[str] = None,
         web_url: str = "",
+        config_file: str = _DEFAULT_CONFIG_FILE,
     ) -> None:
         """Initialises the monitor with an active interface and target channel.
 
@@ -122,6 +125,7 @@ class BaseMonitor(ABC):
                         used when those files were written.
             web_url: Full URL of the web dashboard returned by the ``!web`` command.
                      Defaults to empty string.
+            config_file: Config file holding ``ChatPassword`` for ``!last``.
         """
         self._iface = iface
         self._config = config
@@ -142,6 +146,7 @@ class BaseMonitor(ABC):
             passphrase=passphrase,
             chat_history=chat_history,
             web_url=web_url,
+            config_file=config_file,
         )
     # endregion Constructor
 
@@ -166,7 +171,7 @@ class BaseMonitor(ABC):
     def _on_text_message(self, packet: dict, interface: MeshInterface) -> mesh_pb2.MeshPacket | None:
         """Handles an incoming text packet, filtering by type and dispatching commands."""
         if self._verbose:
-            print(f"Received text message packet: {packet}")
+            print(f"Received text message packet: {SecretRedactor.packet(packet)}")
             
         result: mesh_pb2.MeshPacket | None = None
         packet_type: str | None = self._is_message_relevant(packet)
@@ -206,9 +211,9 @@ class BaseMonitor(ABC):
         if self._chat_history is not None:
             msg_id: int | None = MeshtasticHelper.get_message_id(packet)
             reply_to_id: int | None = MeshtasticHelper.get_reply_id(packet)
-            self._chat_history.append(sender_display_name, text, msg_id=msg_id, reply_to_id=reply_to_id)
+            self._chat_history.append(sender_display_name, SecretRedactor.text(text), msg_id=msg_id, reply_to_id=reply_to_id)
         if self._verbose:
-            print(msg_format.format(sender=sender_display_name, text=text))
+            print(msg_format.format(sender=sender_display_name, text=SecretRedactor.text(text)))
 
         trimmed_text: str = text.strip()        
         has_exclamation_prefix: bool = trimmed_text.startswith(_EXCLAMATION_PREFIX)
@@ -224,7 +229,7 @@ class BaseMonitor(ABC):
         params: str = parts[1] if len(parts) > 1 else ""
         lookup: str = command if self._case_sensitive else command.lower()
         if self._verbose:
-            print(_MSG_CHANNEL_COMMAND_RECEIVED.format(command=command, sender=sender_node_id, params=params))
+            print(_MSG_CHANNEL_COMMAND_RECEIVED.format(command=command, sender=sender_node_id, params=params if SecretRedactor.text(text) == text else _REDACTED_LAST_COMMAND))
 
         commands: dict[str, CommandHandler] = self._command_register._commands
         matched_key: str | None = None
@@ -238,7 +243,7 @@ class BaseMonitor(ABC):
             result = commands[matched_key](sender_node_id, params, packet)
         else:
             if self._verbose:
-                print(_MSG_IGNORED.format(cmdPrefix=_EXCLAMATION_PREFIX, text=text))
+                print(_MSG_IGNORED.format(cmdPrefix=_EXCLAMATION_PREFIX, text=SecretRedactor.text(text)))
             result = self._on_unrecognized_command(sender_node_id, packet)
         return result
 

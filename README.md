@@ -164,7 +164,7 @@ Commands are sent in the monitored channel or via DM, prefixed with `!`:
 | `!hello`          | Bot greets the sender.                                                                                              |
 | `!ping`           | Bot replies with `Pong! 🏓`.                                                                                        |
 | `!test`           | Bot replies with the hop count (`Hops: N 🐇`), or confirms a direct connection.                                     |
-| `!last N [CHANNEL]` | Returns the last N messages from a channel as DMs (max 5). Sent on a channel, it defaults to that channel. Any channel but Primary must be asked on that channel. |
+| `!last N [CHANNEL] [PASSWORD]` | Returns the last N messages from a channel as DMs (max 5). Sent on a channel, it defaults to that channel. Any channel but Primary must be asked on that channel, or by DM with the `ChatPassword` after the name. |
 | `!trace`          | Sends a traceroute to the requester and reports the route, SNR readings, and duration.                              |
 | `!range`          | Sends a series of range-test messages. Count and delay are configured via `RangeTestRequests` and `RangeTestDelay`. |
 | `!web`            | Replies with the web dashboard URL so any mesh node can find the portal.                                            |
@@ -516,6 +516,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.42 — 2026-12-20
+
+- **`!last` by DM with the password.** DM the bot `!last 5 Dayton800 <password>` (the `ChatPassword`) to get a private channel's messages. Five wrong tries lock that sender out for 15 minutes, and the password is blanked from the bot's logs.
 
 ### v0.13.41 — 2026-12-20
 

@@ -1,12 +1,14 @@
 """!last reads a non-primary channel only when broadcast on that channel."""
 from __future__ import annotations
+import os
 import shutil
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 from meshtastic import channel_pb2
 from common.chat_history import ChatHistory
-from common.constants import _MSG_LAST_CHANNEL_ONLY, _MSG_LAST_DM_INCOMING, _MSG_LAST_USAGE, _PACKET_KEY_WEB_RESPONSES
+from common.constants import _CHAT_UNLOCK_WRONG, _MSG_LAST_CHANNEL_ONLY, _MSG_LAST_DM_INCOMING, _MSG_LAST_USAGE, _PACKET_KEY_WEB_RESPONSES
+from common.secret_redactor import SecretRedactor
 from messaging.bot_commands import BotCommands
 
 BOT: str = "!b0b0b0b0"
@@ -22,7 +24,10 @@ class LastCommandTests(unittest.TestCase):
         channel = channel_pb2.Channel()
         channel.settings.name = "Secret"
         channel.index = 1
-        self.commands = BotCommands(MagicMock(), MagicMock(node_id=BOT), channel, data_dir=self.dir)
+        config_path: str = os.path.join(self.dir, "meshbot.config")
+        with open(config_path, "w", encoding="utf-8") as f:
+            f.write("[meshbot]\nChatPassword = open sesame\n")
+        self.commands = BotCommands(MagicMock(), MagicMock(node_id=BOT), channel, data_dir=self.dir, config_file=config_path)
 
     def tearDown(self) -> None:
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -50,6 +55,24 @@ class LastCommandTests(unittest.TestCase):
 
     def test_dm_without_a_channel_gets_usage(self) -> None:
         self.assertEqual(self._send("5", BOT, 1), [_MSG_LAST_USAGE])
+
+    def test_dm_with_the_password(self) -> None:
+        self.assertIn("hello from Secret", self._send("5 Secret open sesame", BOT, 0)[0])
+
+    def test_dm_with_a_wrong_password_locks_out(self) -> None:
+        for _ in range(5):
+            self.assertEqual(self._send("5 Secret nope", BOT, 0), [_CHAT_UNLOCK_WRONG])
+        self.assertNotIn("hello", self._send("5 Secret open sesame", BOT, 0)[0])
+
+    def test_password_is_ignored_on_another_channel(self) -> None:
+        self.assertNotIn("hello", " ".join(self._send("5 Secret open sesame", "^all", 0)))
+
+    def test_password_is_redacted_from_logs(self) -> None:
+        for text in ("!last 5 Secret open sesame", "LAST 5 Secret pw", "!last Secret pw"):
+            self.assertNotIn("Secret", SecretRedactor.text(text))
+            packet: dict = {"raw": text, "decoded": {"text": text, "payload": text.encode()}}
+            self.assertNotIn("Secret", str(SecretRedactor.packet(packet)))
+        self.assertEqual(SecretRedactor.text("!last 5 Secret"), "!last 5 Secret")
 
     def test_refused_by_dm_or_another_channel(self) -> None:
         for to_id, channel in ((BOT, 1), (BOT, 0), ("^all", 0), ("^all", 2)):

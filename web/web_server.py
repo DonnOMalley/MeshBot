@@ -1,5 +1,4 @@
 from __future__ import annotations
-import configparser
 import hashlib
 import hmac
 import importlib
@@ -28,6 +27,8 @@ from werkzeug.serving import BaseWSGIServer, make_server
 
 from commands.user_commands import UserCommands
 from common.chat_history import ChatHistory
+from common.config_reader import ConfigReader
+from common.secret_redactor import SecretRedactor
 from common.console_logger import ConsoleLogger
 from common.constants import (
     CHANNEL_NAME_PRIMARY,
@@ -580,6 +581,7 @@ class WebServer:
             channel=channel,
             passphrase=passphrase,
             chat_history=None,
+            config_file=config_file,
             web_url=build_web_dashboard_url(host, port),
             user_defined_commands=UserCommands(iface, config, channel, verbose=self._verbose, data_dir=data_dir, passphrase=passphrase).get_commands(),
         )
@@ -902,16 +904,7 @@ class WebServer:
 
     def _config_passcode(self, key: str) -> str | None:
         """Reads passcode *key* from the config file; None when unset or unreadable."""
-        result: str | None = None
-        parser: configparser.RawConfigParser = configparser.RawConfigParser()
-        try:
-            parser.read(self._config_file, encoding="utf-8")
-            if parser.has_section(_CONFIG_SECTION):
-                value: str = parser.get(_CONFIG_SECTION, key, fallback="").strip()
-                result = value or None
-        except (configparser.Error, OSError, UnicodeDecodeError):
-            pass
-        return result
+        return ConfigReader.value(self._config_file, key)
 
     def _events_passcode(self) -> str | None:
         """Reads ``EventsPasscode`` from the config file; None when unset or unreadable."""
@@ -2646,7 +2639,7 @@ class WebServer:
             _dm_response_tl.responses = []
             try:
                 if self._verbose:
-                    print(f"Received DM command from web user {web_user.display_name}: '{text}' and matched key to: '{matched_key}")
+                    print(f"Received DM command from web user {web_user.display_name}: '{SecretRedactor.text(text)}' and matched key to: '{matched_key}")
                 if matched_key is not None:
                     commands_dict[matched_key](web_user.node_id, params, packet)
                 web_responses: list[str] = packet.get(_PACKET_KEY_DECODED, {}).get(_PACKET_KEY_WEB_RESPONSES, [])

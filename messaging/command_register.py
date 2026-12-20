@@ -8,6 +8,7 @@ from messaging.command_handler import CommandHandler
 from meshtastic import channel_pb2, mesh_pb2
 from meshtastic.mesh_interface import MeshInterface
 from common.meshtastic_helper import MeshtasticHelper
+from common.constants import _DEFAULT_CONFIG_FILE
 from common.constants import (
     CMD_LIST,
     _CHAT_HISTORY_BOT_SENDER,
@@ -49,6 +50,7 @@ class CommandRegister:
         passphrase: str | None = None,
         chat_history: Optional[ChatHistory] = None,
         web_url: str = "",
+        config_file: str = _DEFAULT_CONFIG_FILE,
     ) -> None:
         """Initialises the register and applies any supplied handler overrides.
 
@@ -69,6 +71,7 @@ class CommandRegister:
                           to the log under the ``[BOT]`` sender label.
             web_url: Full URL of the web dashboard returned by the ``!web`` command.
                      Defaults to empty string.
+            config_file: Config file holding ``ChatPassword`` for ``!last``.
         """
         self._iface = iface
         self._config = config
@@ -80,7 +83,7 @@ class CommandRegister:
         self._web_url = web_url
 
         if not exclude_ootb:
-            for name, callback_fn in BotCommands(iface, config, channel, verbose=verbose, passphrase=passphrase, chat_history=chat_history, web_url=web_url).initialize_default_responses().items():
+            for name, callback_fn in BotCommands(iface, config, channel, verbose=verbose, passphrase=passphrase, chat_history=chat_history, web_url=web_url, config_file=config_file).initialize_default_responses().items():
                 self._commands[name] = callback_fn
 
         if user_defined_commands:
