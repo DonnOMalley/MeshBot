@@ -78,6 +78,12 @@ nav {
   border-bottom-color: var(--accent);
 }
 
+.nav-link.disabled,
+.nav-link.disabled:hover {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .nav-icon {
   width: 16px;
   height: 16px;

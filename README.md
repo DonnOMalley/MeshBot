@@ -517,6 +517,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.43 — 2026-12-20
+
+- **Drive link turned off for now.** The **Drive** menu link is greyed out while its files are being moved between drives. Set `_FILES_LINK_ENABLED` to `True` in `common/constants.py` to turn it back on.
+
 ### v0.13.42 — 2026-12-20
 
 - **`!last` by DM with the password.** DM the bot `!last 5 Dayton800 <password>` (the `ChatPassword`) to get a private channel's messages. Five wrong tries lock that sender (by IP address on the web) out for 15 minutes, and the password is blanked from the bot's logs.
