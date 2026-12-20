@@ -517,6 +517,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.44 — 2026-12-20
+
+- **Claude page: copy the session ID.** The session info panel has a copy button next to the **Session ID**, so you can paste it when telling Claude which session to resume.
+
 ### v0.13.43 — 2026-12-20
 
 - **Drive link turned off for now.** The **Drive** menu link is greyed out while its files are being moved between drives. Set `_FILES_LINK_ENABLED` to `True` in `common/constants.py` to turn it back on.

@@ -258,7 +258,7 @@ function _clRenderDetail(detail) {
     _clMeta("Last active", _clDate(s.updated) + (s.live ? ` (${s.live === "busy" ? "working now" : "open now"})` : "")),
     _clMeta("Models", models || "—"),
     _clMeta("Tokens", `${_clNum(t.input_tokens + t.cache_creation_input_tokens)} in · ${_clNum(t.cache_read_input_tokens)} cache reads · ${_clNum(t.output_tokens)} out`),
-    _clMeta("Session ID", s.id)
+    _clMeta("Session ID", s.id, _clCopyButton(s.id))
   );
   if (s.cost_usd != null) meta.append(_clMeta("Recorded cost", `$${s.cost_usd.toFixed(2)}`));
   // "Continue this session" sends the next request into this session (claude_run.js).
@@ -296,10 +296,36 @@ function _clEl(tag, cls, text) {
   return el;
 }
 
-function _clMeta(label, value) {
+function _clMeta(label, value, extra) {
   const div = _clEl("div", "cl-meta-row");
-  div.append(_clEl("span", "cl-meta-label", label), _clEl("span", "cl-meta-value", value));
+  const valueEl = _clEl("span", "cl-meta-value", value);
+  div.append(_clEl("span", "cl-meta-label", label), valueEl);
+  if (extra) {
+    valueEl.append(" ", extra);
+  }
   return div;
+}
+
+// A small button that copies `text` to the clipboard and briefly shows a check mark.
+function _clCopyButton(text) {
+  const btn = _clEl("button", "cl-copy-btn", "⧉");
+  btn.type = "button";
+  btn.title = "Copy to clipboard";
+  btn.setAttribute("aria-label", "Copy to clipboard");
+  btn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = "✓";
+      btn.title = "Copied";
+      setTimeout(() => {
+        btn.textContent = "⧉";
+        btn.title = "Copy to clipboard";
+      }, 1500);
+    } catch (_) {
+      prompt("Copy this:", text); // no clipboard access (e.g. plain HTTP)
+    }
+  });
+  return btn;
 }
 
 function _clTotalTokens(s) {
