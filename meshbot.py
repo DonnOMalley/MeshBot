@@ -158,6 +158,7 @@ def _build_dm_monitor(
         verbose=args.verbose,
         passphrase=args.encryption_key,
         web_url=web_url,
+        config_file=args.config_path,
     )
     return monitor
 

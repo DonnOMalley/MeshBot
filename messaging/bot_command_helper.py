@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Optional
+from typing import Callable, Optional
 
 from meshtastic.mesh_interface import MeshInterface
 
@@ -178,7 +178,20 @@ class BotCommandHelper:
         """
         return _WEB_RESPONSE.format(web_url=self._web_url)
 
-    def compute_last(self, params: str, request_channel: str | None = None) -> LastCommandResult:
+    def _split_password(self, text: str, monitored_channel: str) -> tuple[str, str]:
+        """Splits ``<channel> [password]`` into its two parts."""
+        prefix: str = f"{monitored_channel.lower()} "
+        words: list[str] = text.split(None, 1)
+        name_length: int = len(monitored_channel) if monitored_channel and text.lower().startswith(prefix) else len(words[0])
+        return text[:name_length], text[name_length:].strip()
+
+    def compute_last(
+        self,
+        params: str,
+        request_channel: str | None = None,
+        monitored_channel: str = "",
+        check_password: Callable[[str], str | None] | None = None,
+    ) -> LastCommandResult:
         """Parses and resolves the !last command, reading the requested chat history.
 
         Validates the parameter string, caps the count to the per-command maximum,
@@ -191,6 +204,11 @@ class BotCommandHelper:
             request_channel: Name of the channel the command was broadcast on, or
                              None for a DM or web request. Only the primary
                              channel's history may be read from anywhere else.
+            monitored_channel: The bot's channel name, used to tell the channel
+                               from the password when the name has spaces.
+            check_password: Given for a DM only. Takes the password typed after
+                            the channel name and returns None when it is right,
+                            otherwise the message to send back.
 
         Returns:
             A LastCommandResult containing either a single error_message (on invalid
@@ -207,9 +225,19 @@ class BotCommandHelper:
         else:
             original_count: int = int(parts[0])
             channel_name: str = parts[1]
+            password: str = ""
+            if check_password is not None:
+                channel_name, password = self._split_password(parts[1], monitored_channel)
             allowed: set[str] = {CHANNEL_NAME_PRIMARY, (request_channel or CHANNEL_NAME_PRIMARY).lower()}
+            refusal: str | None = None
             if channel_name.lower() not in allowed:
-                result = LastCommandResult(error_message=_MSG_LAST_CHANNEL_ONLY.format(channel=channel_name))
+                # The password belongs to the bot's own channel and opens no other history.
+                if password and check_password is not None and channel_name.lower() == monitored_channel.lower():
+                    refusal = check_password(password)
+                else:
+                    refusal = _MSG_LAST_CHANNEL_ONLY.format(channel=channel_name)
+            if refusal is not None:
+                result = LastCommandResult(error_message=refusal)
             else:
                 was_capped: bool = original_count > _CMD_LAST_MAX_MESSAGES
                 count: int = _CMD_LAST_MAX_MESSAGES if was_capped else original_count

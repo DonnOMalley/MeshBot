@@ -43,7 +43,9 @@
               <p style="color: var(--muted); font-size: 12px; font-family: var(--mono)">{{ bot_description }}</p>
               {% endif %}
               <p>
-                <strong>New in v0.13.41:</strong>
+                <strong>New in v0.13.42:</strong>
+                DM <code>!last</code> with the channel password to read a private channel.
+                v0.13.41:
                 <code>!last 5</code> sent on a channel returns that channel&rsquo;s messages.
                 v0.13.40:
                 <code>!last</code> for any channel but Primary works only when sent on that channel.
@@ -200,7 +202,7 @@
                   </tr>
                   <tr>
                     <td class="cmd-name">!last</td>
-                    <td class="cmd-syntax">!last &lt;N&gt; [CHANNEL]</td>
+                    <td class="cmd-syntax">!last &lt;N&gt; [CHANNEL] [PASSWORD]</td>
                     <td class="cmd-desc">
                       Returns the last
                       <em>N</em>
@@ -208,7 +210,7 @@
                       <em>N</em>
                       must be a positive integer;
                       <em>CHANNEL</em>
-                      is the channel name, optional when sent on a channel (it defaults to that channel). Any channel but Primary must be asked on that channel.
+                      is the channel name, optional when sent on a channel (it defaults to that channel). Any channel but Primary must be asked on that channel, or by DM with the <code>ChatPassword</code> after the name.
                     </td>
                   </tr>
                   <tr>

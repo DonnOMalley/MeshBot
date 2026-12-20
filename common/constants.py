@@ -289,7 +289,8 @@ _TEST_CONSOLE_RESPONSE: str = "[BOT] Test command received from {sender}."
 
 _MSG_LAST_USAGE: str = "Usage: !last <count> [channel]\nExample: !last 5 OMalleyLand\nOn a channel, the name is optional."
 _MSG_LAST_NOT_FOUND: str = "No history found for channel: {channel}"
-_MSG_LAST_CHANNEL_ONLY: str = "!last for {channel} is only allowed on the {channel} channel."
+_MSG_LAST_CHANNEL_ONLY: str = "!last for {channel} is only allowed on the {channel} channel, or by DM: !last <count> {channel} <password>"
+_REDACTED_LAST_COMMAND: str = "!last <redacted>"
 _MSG_LAST_HEADER: str = "Last {count} messages from {channel}:"
 _MSG_LAST_DM_INCOMING: str = "Sending you the last {count} message(s) from {channel} in DM."
 _MSG_LAST_CAPPED: str = "Requested {requested} messages but the mesh limit is {max}. Sending the last {max} instead."
@@ -402,7 +403,7 @@ _CMD_LIST_HEADER: str = "Commands:"
 _CMD_LIST_ITEM_FORMAT: str = "!{cmd}"
 _CMD_PARAM_HINTS: dict[str, str] = {
     CMD_HELLO: "[msg]",
-    CMD_LAST: "<N> [C]",
+    CMD_LAST: "<N> [C] [password]",
     CMD_RANGE: "<N> <M>",
     CMD_EVENT_INFO: "[N]",
 }
@@ -633,6 +634,37 @@ _EVENTS_AUTH_REQUIRED: str = "Organizer sign-in required to add, edit or delete 
 _EVENTS_AUTH_DISABLED: str = "Event editing is turned off. Set EventsPasscode in meshbot.config to turn it on."
 _EVENTS_AUTH_WRONG: str = "That passcode is not right."
 _EVENTS_AUTH_LOCKED: str = "Too many wrong passcodes. Try again in {minutes} minute(s)."
+# How often expired wrong-try records are cleared from memory.
+_LIMITER_PURGE_SECONDS: float = 60.0
+# Visitor addresses behind the Caddy and Cloudflare proxies (cloudflare.com/ips).
+_CLIENT_IP_UNKNOWN: str = "unknown"
+_HEADER_FORWARDED_FOR: str = "X-Forwarded-For"
+_HEADER_CLOUDFLARE_IP: str = "CF-Connecting-IP"
+_PACKET_KEY_CLIENT_IP: str = "client_ip"
+_CLOUDFLARE_NETWORKS: tuple[str, ...] = (
+    "173.245.48.0/20",
+    "103.21.244.0/22",
+    "103.22.200.0/22",
+    "103.31.4.0/22",
+    "141.101.64.0/18",
+    "108.162.192.0/18",
+    "190.93.240.0/20",
+    "188.114.96.0/20",
+    "197.234.240.0/22",
+    "198.41.128.0/17",
+    "162.158.0.0/15",
+    "104.16.0.0/13",
+    "104.24.0.0/14",
+    "172.64.0.0/13",
+    "131.0.72.0/22",
+    "2400:cb00::/32",
+    "2606:4700::/32",
+    "2803:f800::/32",
+    "2405:b500::/32",
+    "2405:8100::/32",
+    "2a06:98c0::/29",
+    "2c0f:f248::/32",
+)
 # Secondary channel chat: locked on the web until the ChatPassword is entered.
 _CHAT_PASSWORD_CONFIG_KEY: str = "ChatPassword"
 _CHAT_UNLOCK_SESSION_KEY: str = "chat_unlocked"
