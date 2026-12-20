@@ -186,7 +186,8 @@ class BotCommandHelper:
         oldest-first, ready for sequential delivery.
 
         Args:
-            params: The raw parameter string from the command (e.g. '5 OMalleyLand').
+            params: The raw parameter string from the command (e.g. '5 OMalleyLand'). The channel name may
+                    be left out when *request_channel* is given.
             request_channel: Name of the channel the command was broadcast on, or
                              None for a DM or web request. Only the primary
                              channel's history may be read from anywhere else.
@@ -196,6 +197,9 @@ class BotCommandHelper:
             input, a disallowed request or missing history) or the resolved list of messages.
         """
         parts: list[str] = params.strip().split(None, 1)
+        # A command sent on a channel means that channel unless it names another.
+        if len(parts) == 1 and request_channel is not None:
+            parts.append(request_channel)
         valid: bool = len(parts) == 2 and parts[0].isdigit() and int(parts[0]) > 0
         result: LastCommandResult
         if not valid:
