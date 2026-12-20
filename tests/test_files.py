@@ -8,7 +8,7 @@ import tempfile
 import threading
 import unittest
 from unittest import mock
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from urllib.parse import quote
 
 from meshtastic import channel_pb2
@@ -122,6 +122,9 @@ class FilesPageTests(unittest.TestCase):
         )
         self.server._files = FileBrowser(self.root, cache_seconds=0)
         self.client = self.server._app.test_client()
+        link: mock._patch = patch("web.web_server._FILES_LINK_ENABLED", True)
+        link.start()
+        self.addCleanup(link.stop)
 
     def tearDown(self) -> None:
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -222,6 +225,9 @@ class DriveLoginTests(unittest.TestCase):
             self.server._files, os.path.join(self.dir, ".files-trash"), os.path.join(self.dir, ".files-uploads")
         )
         self.client = self.server._app.test_client()
+        link: mock._patch = patch("web.web_server._FILES_LINK_ENABLED", True)
+        link.start()
+        self.addCleanup(link.stop)
 
     def tearDown(self) -> None:
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -293,6 +299,16 @@ class DriveLoginTests(unittest.TestCase):
         html: str = self.client.get("/").get_data(as_text=True)
         self.assertNotIn("/drive/login", html)
         self.assertNotIn('href="/files"', html)
+
+    def test_disabled_link(self) -> None:
+        with patch("web.web_server._FILES_LINK_ENABLED", False):
+            signed_out: str = self.client.get("/").get_data(as_text=True)
+            self._drive_sign_in()
+            signed_in: str = self.client.get("/").get_data(as_text=True)
+        for html in (signed_out, signed_in):
+            self.assertIn('class="nav-link disabled"', html)
+            self.assertNotIn('href="/files"', html)
+            self.assertNotIn("/drive/login", html)
 
     def test_files_not_in_admin_menu(self) -> None:
         self.client.post("/admin/login", data={"username": USERNAME, "password": PASSWORD})

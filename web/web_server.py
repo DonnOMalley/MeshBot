@@ -217,6 +217,8 @@ from common.constants import (
     _MFA_WORD_TOO_LONG,
     _FILES_CACHE_CONTROL,
     _FILES_DRIVE_LABEL,
+    _FILES_LINK_DISABLED_TITLE,
+    _FILES_LINK_ENABLED,
     _FILES_INLINE_TYPES,
     _FILES_NOSNIFF,
     _FILES_NOT_FOUND,
@@ -1187,6 +1189,8 @@ class WebServer:
             "mesh_admin_enabled": self._mesh_admin_login() is not None,
             "has_file_access": self._has_file_access(),
             "file_access_enabled": self._file_access_login() is not None,
+            "files_link_enabled": _FILES_LINK_ENABLED,
+            "files_link_disabled_title": _FILES_LINK_DISABLED_TITLE,
             "pihole_admin_url": pihole_url,
         }
         return context
