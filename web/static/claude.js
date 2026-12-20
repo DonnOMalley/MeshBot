@@ -317,9 +317,11 @@ function _clCopyButton(text) {
       await navigator.clipboard.writeText(text);
       btn.textContent = "✓";
       btn.title = "Copied";
+      btn.setAttribute("aria-label", "Copied");
       setTimeout(() => {
         btn.textContent = "⧉";
         btn.title = "Copy to clipboard";
+        btn.setAttribute("aria-label", "Copy to clipboard");
       }, 1500);
     } catch (_) {
       prompt("Copy this:", text); // no clipboard access (e.g. plain HTTP)
