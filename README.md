@@ -517,6 +517,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.46 — 2026-12-21
+
+- **Show or hide passwords.** Every password field now has an eye button inside it: the admin sign-in, the verification passkey, the organizer passcode and the locked-channel password.
+
 ### v0.13.45 — 2026-12-20
 
 - **Drive files moved to the 500 GB drive.** The Files page and event pictures now use the `1TB_1-copy` folder on `500GB_M2_1`, and the **Drive** menu link is back on.

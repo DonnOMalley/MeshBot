@@ -20,11 +20,11 @@
       }
       h1 { margin: 0 0 18px; font-size: 1.05rem; font-weight: 600; letter-spacing: 0.04em; color: #9aa3af; }
       form { display: flex; flex-direction: column; gap: 12px; }
-      input[type="password"] {
-        padding: 12px; border-radius: 8px; border: 1px solid #39404b; background: #0f1115;
+      input[name="passkey"] {
+        padding: 12px 38px; border-radius: 8px; border: 1px solid #39404b; background: #0f1115;
         color: inherit; font-size: 1rem; text-align: center;
       }
-      button {
+      button:not(.pw-reveal) {
         padding: 12px; border: 0; border-radius: 8px; background: #3b82f6; color: #fff;
         font-size: 1rem; font-weight: 600; cursor: pointer;
       }
@@ -120,5 +120,6 @@
       </form>
       {% endif %}
     </main>
+    {% include "partials/_password_reveal.html" %}
   </body>
 </html>
