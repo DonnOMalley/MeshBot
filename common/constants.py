@@ -585,8 +585,10 @@ _EVENTS_HISTORY_FILE: str = "events_history.json"
 _EVENTS_IMAGES_SUBDIR: str = "images"
 # Event pictures live on an external drive so the history always loads from it.
 # Layout: <drive mount>/media/events/<event id>/..., plus media/photos and media/videos for general use.
-_EVENTS_MEDIA_DRIVE_LABEL: str = "1TB_1"
-_EVENTS_MEDIA_ROOT_SUBDIR: str = "media"
+_EVENTS_MEDIA_DRIVE_LABEL: str = "500GB_M2_1"
+# Folder on that drive holding media/, Files/ and the Files page's trash and uploads.
+_DRIVE_CONTENT_SUBDIR: str = "1TB_1-copy"
+_EVENTS_MEDIA_ROOT_SUBDIR: str = f"{_DRIVE_CONTENT_SUBDIR}/media"
 _EVENTS_MEDIA_EVENTS_SUBDIR: str = "events"
 _EVENTS_MEDIA_SUBDIRS: tuple[str, ...] = ("events", "photos", "videos")
 _EVENTS_MEDIA_OFFLINE: str = "The external drive that stores event pictures is not connected. Plug it in and try again."
@@ -902,10 +904,10 @@ _EVENTS_DECRYPTION_ERROR: str = (
 
 # region Files
 # The Files page (/files, admin only) browses <drive mount>/Files on this drive and serves its files.
-_FILES_DRIVE_LABEL: str = "1TB_1"
-_FILES_ROOT_SUBDIR: str = "Files"
+_FILES_DRIVE_LABEL: str = "500GB_M2_1"
+_FILES_ROOT_SUBDIR: str = f"{_DRIVE_CONTENT_SUBDIR}/Files"
 # False greys out the Drive menu link, e.g. while the files are being moved between drives.
-_FILES_LINK_ENABLED: bool = False
+_FILES_LINK_ENABLED: bool = True
 _FILES_LINK_DISABLED_TITLE: str = "The Drive is unavailable while its files are being moved"
 _FILES_OFFLINE: str = "The external drive that holds your files is not connected. Plug it in and try again."
 _FILES_NOT_FOUND: str = "No such file or folder."
@@ -951,8 +953,8 @@ _FILES_NOSNIFF: str = "nosniff"
 # Changing files: uploads, new folders, renames and deletes (admin only).
 # Deleted items go to <drive mount>/.files-trash/<time>/<their old path>, outside Files/, so they can be put back by hand.
 # Uploads arrive in chunks into <drive mount>/.files-uploads/<upload id>.part and are moved into place when complete.
-_FILES_TRASH_SUBDIR: str = ".files-trash"
-_FILES_UPLOADS_SUBDIR: str = ".files-uploads"
+_FILES_TRASH_SUBDIR: str = f"{_DRIVE_CONTENT_SUBDIR}/.files-trash"
+_FILES_UPLOADS_SUBDIR: str = f"{_DRIVE_CONTENT_SUBDIR}/.files-uploads"
 _FILES_TRASH_STAMP_FORMAT: str = "%Y-%m-%d_%H%M%S"
 _FILES_PART_SUFFIX: str = ".part"
 # Unfinished uploads older than this are removed when a new upload starts.
