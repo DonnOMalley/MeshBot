@@ -229,7 +229,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
-| Files     | `/files`    | Your personal files in `Files/` on the 1 TB external drive: browse, search, preview, download, upload files or whole folders, new folder, rename and delete. Drive login or admin. |
+| Files     | `/files`    | Your personal files in `1TB_1-copy/Files/` on the 500 GB external drive: browse, search, preview, download, upload files or whole folders, new folder, rename and delete. Drive login or admin. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
 | Bot Test  | `/dm`       | Interactive direct-message session with the bot; includes quick-command buttons and a live chat window.                                    |
 | Settings  | `/settings` | Read-only view of the connected device's LoRa, device, owner, and channel configuration.                                                   |
@@ -351,7 +351,7 @@ The **Storage** page (`/storage`, in the **Administration** menu) shows how much
 
 ### Files
 
-The **Files** page (`/files`, in the **Drive** menu) is a personal cloud drive for the `Files/` folder on the 1 TB external drive (`<drive mount>/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
+The **Files** page (`/files`, in the **Drive** menu) is a personal cloud drive for the `Files/` folder on the 500 GB external drive (`<drive mount>/1TB_1-copy/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
 
 - **Sign-in:** needs the Drive login or the admin login (see [Drive login](#drive-login)). Every listing, search and download checks it.
 - **Browse:** click a folder to open it; the path above the list takes you back up, and the browser's Back button works too (the folder is in the address, so a folder can be bookmarked). Sort by name, size or date by clicking a column heading. Folders always come first.
@@ -516,6 +516,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.45 — 2026-12-20
+
+- **Drive files moved to the 500 GB drive.** The Files page and event pictures now use the `1TB_1-copy` folder on `500GB_M2_1`, and the **Drive** menu link is back on.
 
 ### v0.13.44 — 2026-12-20
 

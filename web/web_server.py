@@ -1433,7 +1433,7 @@ class WebServer:
             data_dir: The bot's data folder (unused here; lets tests keep images inside it).
 
         Returns:
-            The mount point that must be mounted, and ``<mount>/media/events``.
+            The mount point that must be mounted, and ``<mount>/1TB_1-copy/media/events``.
         """
         mount: str = drive_mount_path(_EVENTS_MEDIA_DRIVE_LABEL)
         return mount, os.path.join(mount, _EVENTS_MEDIA_ROOT_SUBDIR, _EVENTS_MEDIA_EVENTS_SUBDIR)
