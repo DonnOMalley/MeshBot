@@ -584,7 +584,7 @@ _EVENTS_FILE: str = "events.json"
 _EVENTS_HISTORY_FILE: str = "events_history.json"
 _EVENTS_IMAGES_SUBDIR: str = "images"
 # Event pictures live on an external drive so the history always loads from it.
-# Layout: <drive mount>/media/events/<event id>/..., plus media/photos and media/videos for general use.
+# Layout: <drive mount>/1TB_1-copy/media/events/<event id>/..., plus media/photos and media/videos for general use.
 _EVENTS_MEDIA_DRIVE_LABEL: str = "500GB_M2_1"
 # Folder on that drive holding media/, Files/ and the Files page's trash and uploads.
 _DRIVE_CONTENT_SUBDIR: str = "1TB_1-copy"
@@ -903,7 +903,7 @@ _EVENTS_DECRYPTION_ERROR: str = (
 # endregion Events
 
 # region Files
-# The Files page (/files, admin only) browses <drive mount>/Files on this drive and serves its files.
+# The Files page (/files, admin only) browses <drive mount>/1TB_1-copy/Files on this drive and serves its files.
 _FILES_DRIVE_LABEL: str = "500GB_M2_1"
 _FILES_ROOT_SUBDIR: str = f"{_DRIVE_CONTENT_SUBDIR}/Files"
 # False greys out the Drive menu link, e.g. while the files are being moved between drives.
@@ -951,8 +951,8 @@ _FILES_CACHE_CONTROL: str = "private, no-store"
 _FILES_SANDBOX_CSP: str = "sandbox"
 _FILES_NOSNIFF: str = "nosniff"
 # Changing files: uploads, new folders, renames and deletes (admin only).
-# Deleted items go to <drive mount>/.files-trash/<time>/<their old path>, outside Files/, so they can be put back by hand.
-# Uploads arrive in chunks into <drive mount>/.files-uploads/<upload id>.part and are moved into place when complete.
+# Deleted items go to <drive mount>/1TB_1-copy/.files-trash/<time>/<their old path>, outside Files/, so they can be put back by hand.
+# Uploads arrive in chunks into <drive mount>/1TB_1-copy/.files-uploads/<upload id>.part and are moved into place when complete.
 _FILES_TRASH_SUBDIR: str = f"{_DRIVE_CONTENT_SUBDIR}/.files-trash"
 _FILES_UPLOADS_SUBDIR: str = f"{_DRIVE_CONTENT_SUBDIR}/.files-uploads"
 _FILES_TRASH_STAMP_FORMAT: str = "%Y-%m-%d_%H%M%S"
