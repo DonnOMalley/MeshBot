@@ -7,7 +7,7 @@
     <span class="bot-description">{{ bot_description }}</span>
   </div>
   <div class="header-right">
-    {% if active_page not in ['about', 'dm', 'admin_login', 'mesh_admin_login', 'drive_login'] %}
+    {% if active_page not in ['about', 'survival', 'dm', 'admin_login', 'mesh_admin_login', 'drive_login'] %}
     <span id="refresh-label">Auto-refresh: …</span>
     <button onclick="refreshAll()">&#8635; Refresh</button>
     {% endif %}
@@ -50,6 +50,7 @@
   <a href="/joy" class="nav-link{% if active_page == 'joy' %} active{% endif %}">&#10024; Joy</a>
   <a href="/history" class="nav-link{% if active_page == 'history' %} active{% endif %}">&#128197; History</a>
   <a href="/events" class="nav-link{% if active_page == 'events' %} active{% endif %}">&#127881; Events</a>
+  <a href="/survival" class="nav-link{% if active_page == 'survival' %} active{% endif %}">&#127957;&#65039; Survival</a>
   {% set _drive_active = active_page in ['files', 'drive_login'] %}
   {% if not files_link_enabled and (has_file_access or file_access_enabled) %}
   <span class="nav-link disabled" aria-disabled="true" title="{{ files_link_disabled_title }}">&#9729;&#65039; Drive</span>

@@ -31,8 +31,10 @@ from common.chat_history import ChatHistory
 from common.client_ip import ClientIp
 from common.config_reader import ConfigReader
 from common.secret_redactor import SecretRedactor
+from common.survival_tips import SurvivalTips
 from common.console_logger import ConsoleLogger
 from common.constants import (
+    _SURVIVAL_MANUALS_SUBDIR,
     CHANNEL_NAME_PRIMARY,
     _CHAT_HISTORY_BOT_SENDER,
     _DEFAULT_BOT_DESCRIPTION,
@@ -2103,6 +2105,25 @@ class WebServer:
                     pass
             events = WebServer._sort_events_newest_first(events)
             return jsonify({"events": events, "month": month, "day": day})
+
+        @self._app.route("/survival")
+        def survival_page():
+            tips: SurvivalTips = SurvivalTips()
+            sources: dict[str, dict] = {tip["source"]: tips.source(tip["source"]) for topic in tips.topics() for tip in topic["tips"]}
+            return render_template("survival.html", bot_name=self._bot_name, bot_description=self._bot_description, topics=tips.topics(), sources=sources)
+
+        @self._app.route("/survival/manual/<key>")
+        def survival_manual(key: str):
+            source: dict | None = SurvivalTips().source(key)
+            folder: str = os.path.abspath(os.path.join(self._data_dir, _SURVIVAL_MANUALS_SUBDIR))
+            response: Response | None = None
+            if source is None:
+                abort(404)
+            elif source["file"] and os.path.isfile(os.path.join(folder, source["file"])):
+                response = send_from_directory(folder, source["file"])
+            else:
+                response = redirect(source["url"])
+            return response
 
         @self._app.route("/events")
         def events_page():

@@ -1,0 +1,233 @@
+{
+  "sources": {
+    "army": {
+      "title": "FM 21-76, US Army Survival Manual (1992)",
+      "short": "Army",
+      "file": "Army FM 21-76 Survival (1992).pdf",
+      "url": "https://archive.org/download/Fm21-76SurvivalManual/FM21-76_SurvivalManual.pdf"
+    },
+    "fema": {
+      "title": "FEMA P-2064, Are You Ready? (2020)",
+      "short": "FEMA",
+      "file": "FEMA Are You Ready P-2064 (2020).pdf",
+      "url": "https://www.ready.gov/sites/default/files/2021-03/are-you-ready-guide.pdf"
+    },
+    "nws": {
+      "title": "National Weather Service, cold safety",
+      "short": "NWS",
+      "file": "",
+      "url": "https://www.weather.gov/safety/cold-during"
+    }
+  },
+  "topics": [
+    {
+      "key": "basics",
+      "title": "First priorities",
+      "tips": [
+        {
+          "text": "Cover food, water, shelter, fire, first aid and signaling, in the order your situation demands. If someone is injured, first aid comes first.",
+          "source": "army",
+          "page": 7
+        },
+        {
+          "text": "A survival kit needs first aid items, water treatment, fire starters, signals, food-gathering gear and shelter items.",
+          "source": "army",
+          "page": 15
+        }
+      ]
+    },
+    {
+      "key": "winter",
+      "title": "Winter storm",
+      "tips": [
+        {
+          "text": "Stay off the roads. If you are trapped, stay in your vehicle.",
+          "source": "fema",
+          "page": 17
+        },
+        {
+          "text": "Car kit: jumper cables, sand, flashlight, water and snacks. Keep the gas tank full.",
+          "source": "fema",
+          "page": 17
+        },
+        {
+          "text": "If your home loses heat for more than a few hours, go to family, friends or a public shelter.",
+          "source": "fema",
+          "page": 17
+        },
+        {
+          "text": "Check on neighbors. Older adults and young children are most at risk in extreme cold.",
+          "source": "fema",
+          "page": 17
+        }
+      ]
+    },
+    {
+      "key": "power",
+      "title": "Power outage",
+      "tips": [
+        {
+          "text": "Run generators, camp stoves and grills outdoors only, at least 20 feet from windows.",
+          "source": "fema",
+          "page": 15
+        },
+        {
+          "text": "Never heat your home with a gas stove or oven.",
+          "source": "fema",
+          "page": 15
+        },
+        {
+          "text": "Throw out food that has been at 40\u00b0F or warmer for 2 hours or more. When in doubt, throw it out.",
+          "source": "fema",
+          "page": 15
+        }
+      ]
+    },
+    {
+      "key": "cold",
+      "title": "Cold injuries",
+      "tips": [
+        {
+          "text": "Hypothermia starts with shivering, then slow thinking and sometimes a false feeling of warmth.",
+          "source": "army",
+          "page": 150
+        },
+        {
+          "text": "Hypothermia: get into dry clothes and warm up gradually. Give warm sweet drinks only if the person is awake.",
+          "source": "army",
+          "page": 150
+        },
+        {
+          "text": "Lost feeling in hands or feet means frostbite. Thawing and then refreezing does more damage.",
+          "source": "army",
+          "page": 151
+        },
+        {
+          "text": "Do not rub or massage frostbitten or very cold skin.",
+          "source": "nws",
+          "page": 0
+        },
+        {
+          "text": "Keep feet dry. Carry spare socks in a waterproof bag.",
+          "source": "army",
+          "page": 151
+        },
+        {
+          "text": "You still dehydrate in the cold. Keep drinking water.",
+          "source": "army",
+          "page": 151
+        }
+      ]
+    },
+    {
+      "key": "water",
+      "title": "Water",
+      "tips": [
+        {
+          "text": "You need at least 2 liters of water a day, even in cold weather.",
+          "source": "army",
+          "page": 53
+        },
+        {
+          "text": "Purify water from lakes, ponds, springs and streams: boil it or use purification tablets.",
+          "source": "army",
+          "page": 61
+        },
+        {
+          "text": "Filtering or settling muddy water clears it but does not make it safe. Purify it afterward.",
+          "source": "army",
+          "page": 62
+        }
+      ]
+    },
+    {
+      "key": "fire",
+      "title": "Fire",
+      "tips": [
+        {
+          "text": "Clear a circle at least 1 meter across down to bare soil before lighting a fire.",
+          "source": "army",
+          "page": 64
+        },
+        {
+          "text": "Do not ring a fire with wet or porous rocks. They can explode.",
+          "source": "army",
+          "page": 64
+        },
+        {
+          "text": "On snow, build the fire on a platform of green logs.",
+          "source": "army",
+          "page": 65
+        }
+      ]
+    },
+    {
+      "key": "shelter",
+      "title": "Shelter",
+      "tips": [
+        {
+          "text": "Keep a shelter small. A large one does not hold your body heat.",
+          "source": "army",
+          "page": 38
+        },
+        {
+          "text": "Avoid ravines and creek beds. Cold air collects in low ground.",
+          "source": "army",
+          "page": 47
+        },
+        {
+          "text": "Debris hut: pile at least 1 meter of leaves or needles over a frame of sticks.",
+          "source": "army",
+          "page": 48
+        },
+        {
+          "text": "Never sleep directly on the ground. Put boughs or dry grass under you.",
+          "source": "army",
+          "page": 153
+        },
+        {
+          "text": "A flame in a shelter can cause carbon monoxide poisoning. Ventilate, and put it out before sleeping.",
+          "source": "army",
+          "page": 153
+        }
+      ]
+    },
+    {
+      "key": "aid",
+      "title": "First aid",
+      "tips": [
+        {
+          "text": "Serious bleeding: call 911 and press directly on the wound. Raising the limb alone is not enough.",
+          "source": "army",
+          "page": 23
+        },
+        {
+          "text": "Rinse wounds with plenty of clean water, cover them and change the dressing daily.",
+          "source": "army",
+          "page": 33
+        },
+        {
+          "text": "Burns: stop the burning first, then cool the skin with water.",
+          "source": "army",
+          "page": 35
+        }
+      ]
+    },
+    {
+      "key": "ready",
+      "title": "Be ready",
+      "tips": [
+        {
+          "text": "Make a family communication plan with an out-of-state contact.",
+          "source": "fema",
+          "page": 18
+        },
+        {
+          "text": "Emergency kit: include medications, glasses, warm blankets, cash and copies of key documents.",
+          "source": "fema",
+          "page": 21
+        }
+      ]
+    }
+  ]
+}

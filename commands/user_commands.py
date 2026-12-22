@@ -5,6 +5,7 @@ from commands.event_command_helper import EventCommandHelper
 from commands.user_command_helper import UserCommandHelper
 from common.encryption_helper import EncryptionHelper
 from common.meshtastic_helper import MeshtasticHelper
+from common.survival_tips import SurvivalTips
 from configuration.node_configuration import NodeConfiguration
 from messaging.command_handler import CommandHandler
 from meshtastic import channel_pb2, mesh_pb2
@@ -20,6 +21,7 @@ from common.constants import (
     CMD_JOKE,
     CMD_HELLO,
     CMD_RANGE,
+    CMD_TIPS,
     CMD_TIH,
     CMD_TIH_LINK,
     _AFFIRM_CONSOLE_SENT,
@@ -43,6 +45,7 @@ from common.constants import (
     _RANGE_TEST_CONSOLE_SENT,
     _RANGE_TEST_SECONDS_PER_MINUTE,
     _RANGE_TEST_WEB_RESPONSE,
+    _SURVIVAL_CONSOLE_SENT,
     _TIH_CONSOLE_SENT,
     _TIH_LINK_CONSOLE_SENT,
 )
@@ -64,6 +67,7 @@ class UserCommands:
     _verbose: bool
     _helper: UserCommandHelper
     _events: EventCommandHelper
+    _tips: SurvivalTips
     _range_test_requests: int
     _range_test_delay_minutes: int
     # endregion Protected Variables
@@ -113,6 +117,7 @@ class UserCommands:
         except (OSError, ValueError) as exc:
             print(f"[EVENTS] Event commands unavailable: {exc}")
         self._events = EventCommandHelper(store)
+        self._tips = SurvivalTips()
     # endregion Constructor
 
     # region Protected Functions
@@ -368,6 +373,25 @@ class UserCommands:
         """Replies to ``!event`` with the next event's name, time and place (one message)."""
         return self._reply_parts(sender, packet, [self._events.compute_next()], "summary")
 
+    def _cmd_tips(self, sender: str, params: str, packet: dict) -> mesh_pb2.MeshPacket | None:
+        """Replies to ``!tips [topic]`` with one survival tip, or the topic list."""
+        result: mesh_pb2.MeshPacket | None = None
+        message: str = self._tips.reply(params)
+        if MeshtasticHelper.is_web_user_packet(packet):
+            packet[_PACKET_KEY_DECODED][_PACKET_KEY_WEB_RESPONSES] = [message]
+        else:
+            result = MeshtasticHelper.send_text_message(
+                iface=self._iface,
+                channelIndex=self._channel.index,
+                packet=packet,
+                message=message,
+                consoleMsg=_SURVIVAL_CONSOLE_SENT.format(sender=sender) if self._verbose else None,
+                destinationId=MeshtasticHelper.get_message_destination_id(packet, sender, self._config.node_id),
+                chat_history=self._chat_history,
+                chat_sender=_CHAT_HISTORY_BOT_SENDER,
+            )
+        return result
+
     def _cmd_events(self, sender: str, params: str, packet: dict) -> mesh_pb2.MeshPacket | None:
         """Replies to ``!events`` with a numbered list of the next few events (one message)."""
         return self._reply_parts(sender, packet, [self._events.compute_list()], "list")
@@ -394,6 +418,7 @@ class UserCommands:
             CMD_JOKE: self._cmd_joke,
             CMD_AFFIRM: self._cmd_affirm,
             CMD_RANGE: self._cmd_range_test,
+            CMD_TIPS: self._cmd_tips,
             CMD_TIH: self._cmd_tih,
             CMD_TIH_LINK: self._cmd_tih_link,
             CMD_EVENT: self._cmd_event,
