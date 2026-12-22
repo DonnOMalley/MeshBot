@@ -167,6 +167,7 @@ Commands are sent in the monitored channel or via DM, prefixed with `!`:
 | `!last N [CHANNEL] [PASSWORD]` | Returns the last N messages from a channel as DMs (max 5). Sent on a channel, it defaults to that channel. Any channel but Primary must be asked on that channel, or by DM with the `ChatPassword` after the name. |
 | `!trace`          | Sends a traceroute to the requester and reports the route, SNR readings, and duration.                              |
 | `!range`          | Sends a series of range-test messages. Count and delay are configured via `RangeTestRequests` and `RangeTestDelay`. |
+| `!tips [topic]`   | One survival tip on the topic, with its source; with no topic, the list of topics.                                  |
 | `!web`            | Replies with the web dashboard URL so any mesh node can find the portal.                                            |
 | `!cmdList`        | Lists all registered commands.                                                                                      |
 
@@ -226,6 +227,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Joy       | `/joy`      | A "Happening now" banner for each event in progress (its picture shown large, with Share photos / Details buttons); all the affirmations, a fresh set of quotes and jokes (↻ for more), and every finished event, repeating ones included, with its shared photo album (the album link and photo thumbnails open the event straight into its photo viewer), plus a link to upcoming events. |
 | History   | `/history`  | Today in History calendar: opens on today's date; pick another day to see its historical events.                                           |
 | Events    | `/events`   | Community events calendar (calendar or agenda view); opens on today's events. Organizers add/edit events, visitors submit events for review, anyone can upload photos while an event is happening, and organizers can add them afterwards. |
+| Survival  | `/survival` | Survival tips by topic (`survival/tips.json`), each linked to its source (a manual page or a web page). Manuals in `data/survival/` are served from there, so they work offline; a missing one links to its online copy. |
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
@@ -259,7 +261,7 @@ Favourites are persisted to `data/favorites.json`.
 
 ### Bot Test (Direct Message)
 
-The **Bot Test** page (`/dm`) lets you send direct messages to the bot from the browser without needing a physical Meshtastic device. A one-time identity setup associates your browser session with a fake Meshtastic node (the same identity used on the Chat page). Quick-command buttons for `!hello`, `!ping`, `!test`, `!last`, `!trace`, `!web`, `!joke`, `!event`, `!events` and `!eventinfo` let you test common commands with one click. Responses appear in a live conversation window that is not saved to the channel chat logs.
+The **Bot Test** page (`/dm`) lets you send direct messages to the bot from the browser without needing a physical Meshtastic device. A one-time identity setup associates your browser session with a fake Meshtastic node (the same identity used on the Chat page). Quick-command buttons for `!hello`, `!ping`, `!test`, `!last`, `!trace`, `!web`, `!tips`, `!joke`, `!event`, `!events` and `!eventinfo` let you test common commands with one click. Responses appear in a live conversation window that is not saved to the channel chat logs.
 
 ### Settings
 
@@ -516,6 +518,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.48 — 2026-12-22
+
+- New **Survival** page and `!tips [topic]` command. Every tip links to where it came from: a page of a FEMA or Army manual, or the National Weather Service site.
 
 ### v0.13.47 — 2026-12-21
 

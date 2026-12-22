@@ -133,6 +133,7 @@ CMD_WEB: str = "web"
 CMD_JOKE: str = "joke"
 CMD_AFFIRM: str = "affirm"
 CMD_RANGE: str = "range"
+CMD_TIPS: str = "tips"
 CMD_TIH: str = "tih"
 CMD_TIH_LINK: str = "tih_link"
 CMD_EVENT: str = "event"
@@ -406,6 +407,7 @@ _CMD_PARAM_HINTS: dict[str, str] = {
     CMD_LAST: "<N> [C] [password]",
     CMD_RANGE: "<N> <M>",
     CMD_EVENT_INFO: "[N]",
+    CMD_TIPS: "[topic]",
 }
 _CMD_LAST_MAX_MESSAGES: int = 5
 _DM_RESPONSE_WAIT_SECS: float = 0.15
@@ -1014,3 +1016,13 @@ _FILES_ERR_NOT_EDITABLE: str = "That kind of file can't be edited here."
 _FILES_ERR_EDIT_TOO_BIG: str = "That file is too big to edit here."
 _FILES_ERR_NOT_FILE: str = "That is not a file."
 # endregion Files
+
+# region Survival Tips
+_SURVIVAL_TIPS_FILE: str = "survival/tips.json"
+_SURVIVAL_MANUALS_SUBDIR: str = "survival"
+_SURVIVAL_REPLY: str = "{title}: {text} ({cite})"
+_SURVIVAL_CITE_PAGE: str = " p.{page}"
+_SURVIVAL_TOPICS_REPLY: str = "Survival tips: send !tips and a topic: {topics}"
+_SURVIVAL_UNAVAILABLE: str = "Survival tips are not available right now."
+_SURVIVAL_CONSOLE_SENT: str = "[BOT] Survival tip sent to {sender}."
+# endregion Survival Tips

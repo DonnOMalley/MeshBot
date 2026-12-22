@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ bot_name }} &mdash; Survival Tips</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+  </head>
+  <body class="about-page">
+    {% set active_page = 'survival' %} {% include "partials/_header.html" %}
+
+    <main>
+      <div class="about-content">
+        <section class="about-section">
+          <div class="about-section-header">Survival Tips</div>
+          <div class="about-section-body">
+            <p>In an emergency, call 911. These tips are not a substitute for first aid training.</p>
+            <p>Each link opens the page the tip came from. Over the mesh, send <code>!tips water</code> (or another topic).</p>
+          </div>
+        </section>
+        {% for topic in topics %}
+        <section class="about-section" id="{{ topic.key }}">
+          <div class="about-section-header">{{ topic.title }}</div>
+          <div class="about-section-body">
+            <ul>
+              {% for tip in topic.tips %}
+              <li>
+                {{ tip.text }}
+                {% set source = sources[tip.source] %}
+                <a href="{% if source.file %}/survival/manual/{{ tip.source }}#page={{ tip.page }}{% else %}{{ source.url }}{% endif %}" target="_blank" rel="noopener">{{ source.short }}{% if tip.page %} p.{{ tip.page }}{% endif %}</a>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </section>
+        {% else %}
+        <p>Survival tips are not available right now.</p>
+        {% endfor %}
+        <section class="about-section">
+          <div class="about-section-header">Sources</div>
+          <div class="about-section-body">
+            <ul>
+              {% for key, source in sources.items() %}
+              <li><a href="{% if source.file %}/survival/manual/{{ key }}{% else %}{{ source.url }}{% endif %}" target="_blank" rel="noopener">{{ source.title }}</a></li>
+              {% endfor %}
+            </ul>
+            <p>The Army manual copy is an unofficial reprint, and some of its first aid advice is out of date. For frostbite, do not rub the area.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

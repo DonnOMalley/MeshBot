@@ -43,7 +43,9 @@
               <p style="color: var(--muted); font-size: 12px; font-family: var(--mono)">{{ bot_description }}</p>
               {% endif %}
               <p>
-                <strong>New in v0.13.47:</strong>
+                <strong>New in v0.13.48:</strong>
+                survival tips, on the new Survival page and with <code>!tips</code>, each linked to its source.
+                v0.13.47:
                 name each file on the Drive, photos included, before it uploads.
                 v0.13.46:
                 every password field has an eye button to show or hide what you type.
@@ -237,6 +239,16 @@
                     <td class="cmd-name">!cmdList</td>
                     <td class="cmd-syntax">!cmdList</td>
                     <td class="cmd-desc">Sends a direct message listing all available commands.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">!tips</td>
+                    <td class="cmd-syntax">!tips [topic]</td>
+                    <td class="cmd-desc">
+                      Replies with one survival tip on the topic and where it came from. With no topic, lists the topics. All tips are on the
+                      <a href="/survival">Survival</a>
+                      page.
+                      <span style="font-size: 10px; color: var(--muted); font-family: var(--mono)">user command</span>
+                    </td>
                   </tr>
                   <tr>
                     <td class="cmd-name">!joke</td>
