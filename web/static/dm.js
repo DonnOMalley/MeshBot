@@ -51,6 +51,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("dm-range-send").addEventListener("click", _sendRangeCommand);
   document.getElementById("dm-range-cancel").addEventListener("click", _hideRange);
 
+  // !tips topic picker wiring
+  document.getElementById("dm-tips-send").addEventListener("click", _sendTipsCommand);
+  document.getElementById("dm-tips-cancel").addEventListener("click", _hideTips);
+
   // !trace params wiring
   document.getElementById("dm-trace-send").addEventListener("click", _sendTraceCommand);
   document.getElementById("dm-trace-cancel").addEventListener("click", _hideTrace);
@@ -220,6 +224,11 @@ async function _loadChannelsIntoDatalist() {
 // ── Command buttons ───────────────────────────────────────────────────────────
 
 function _handleCommandBtn(cmd) {
+  if (cmd === "tips") {
+    _toggleTipsParams();
+    return;
+  }
+  _hideTips();
   if (cmd === "last") {
     _toggleLastParams();
     return;
@@ -237,6 +246,33 @@ function _handleCommandBtn(cmd) {
   const desc = btn ? btn.querySelector(".dm-cmd-desc").textContent.trim() : "";
   const displayText = desc ? `${desc} (!${cmd})` : `Sending ${label} (!${cmd})`;
   _sendDmText("!" + cmd, displayText);
+}
+
+function _toggleTipsParams() {
+  const params = document.getElementById("dm-tips-params");
+  const btn = document.querySelector('.dm-cmd-btn[data-cmd="tips"]');
+  const visible = params.style.display !== "none";
+  _hideLast();
+  _hideRange();
+  params.style.display = visible ? "none" : "";
+  if (btn) btn.classList.toggle("dm-cmd-btn--active", !visible);
+  if (!visible) {
+    document.getElementById("dm-tips-topic").focus();
+  }
+}
+
+function _hideTips() {
+  const params = document.getElementById("dm-tips-params");
+  const btn = document.querySelector('.dm-cmd-btn[data-cmd="tips"]');
+  params.style.display = "none";
+  if (btn) btn.classList.remove("dm-cmd-btn--active");
+}
+
+function _sendTipsCommand() {
+  const select = document.getElementById("dm-tips-topic");
+  const cmdText = `!tips ${select.value}`.trim();
+  _hideTips();
+  _sendDmText(cmdText, `Survival Tips (${cmdText})`);
 }
 
 function _toggleLastParams() {

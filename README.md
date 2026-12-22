@@ -519,6 +519,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.49 — 2026-12-22
+
+- The **Tips** button on Bot Test opens a list of topics, so there is nothing to type.
+
 ### v0.13.48 — 2026-12-22
 
 - New **Survival** page and `!tips [topic]` command. Every tip links to where it came from: a page of a FEMA or Army manual, or the National Weather Service site.

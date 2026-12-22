@@ -102,10 +102,11 @@
                 <span class="dm-cmd-desc">Today in History</span>
               </button>
 
-              <button class="dm-cmd-btn" data-cmd="tips" title="Ask the bot for survival tip topics (type !tips water for a tip)">
+              <button class="dm-cmd-btn dm-cmd-btn--params" data-cmd="tips" title="Ask the bot for a survival tip — tap to pick a topic">
                 <span class="dm-cmd-icon">&#127957;&#65039;</span>
                 <span class="dm-cmd-label">Tips</span>
                 <span class="dm-cmd-desc">Survival Tips</span>
+                <span class="dm-cmd-params-hint">&#9881;&nbsp;pick topic</span>
               </button>
 
               <button class="dm-cmd-btn" data-cmd="joke" title="Ask the bot to tell you a joke">
@@ -157,6 +158,19 @@
                 <span class="dm-cmd-label">Web</span>
                 <span class="dm-cmd-desc">Dashboard URL</span>
               </button>
+            </div>
+
+            <!-- !tips inline topic picker (hidden until button clicked) -->
+            <div id="dm-tips-params" class="dm-last-params" style="display: none">
+              <span class="dm-last-params-label">!tips:</span>
+              <select id="dm-tips-topic" class="dm-last-input" title="Survival tip topic" aria-label="Survival tip topic">
+                {% for topic in tip_topics %}
+                <option value="{{ topic.key }}">{{ topic.title }}</option>
+                {% endfor %}
+                <option value="">List the topics</option>
+              </select>
+              <button id="dm-tips-send" type="button" class="dm-last-send-btn">Send</button>
+              <button id="dm-tips-cancel" type="button" class="dm-last-cancel-btn">Cancel</button>
             </div>
 
             <!-- !range inline parameter builder (hidden until button clicked) -->
