@@ -123,7 +123,7 @@ function _scanReset() {
   _scanBusy = false;
   _scanPages.forEach((p) => URL.revokeObjectURL(p.preview));
   _scanPages = [];
-  document.getElementById("scan-name").value = "";
+  document.getElementById("scan-name").value = scanDefaultName();
   document.getElementById("scan-status").textContent = "";
   _scanRender();
 }
@@ -160,7 +160,7 @@ async function _scanSave(dialog) {
   status.textContent = "Building PDF…";
   const blob = scanBuildPdf(_scanPages);
   const name = scanPdfFileName(document.getElementById("scan-name").value);
-  _flQueueUploads([new File([blob], name, { type: SCAN_PDF_TYPE })]);
+  _flAddUpload(new File([blob], name, { type: SCAN_PDF_TYPE }), _flPath, name); // already named in this dialog
   _scanReset();
   dialog.close();
 }
@@ -171,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const photo = document.getElementById("fl-photo-input");
   document.getElementById("fl-photo").addEventListener("click", () => photo.click());
   photo.addEventListener("change", () => {
-    _flQueueUploads([...photo.files]);
+    _flQueueUploads([...photo.files], true);
     photo.value = "";
   });
   document.getElementById("fl-scan").addEventListener("click", () => {
@@ -184,6 +184,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("scan-gallery").addEventListener("click", () => gallery.click());
   camera.addEventListener("change", () => _scanAddFiles(camera));
   gallery.addEventListener("change", () => _scanAddFiles(gallery));
+  const scanName = document.getElementById("scan-name");
+  scanName.addEventListener("focus", () => scanName.select()); // typing replaces the suggested name
   document.getElementById("scan-save").addEventListener("click", () => _scanSave(dialog));
   document.getElementById("scan-cancel").addEventListener("click", () => {
     _scanReset();

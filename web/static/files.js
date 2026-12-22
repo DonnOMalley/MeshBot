@@ -124,7 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("fl-uploads-clear").addEventListener("click", _flClearFinishedUploads);
   _flSetUpDrop();
   window.addEventListener("beforeunload", (e) => {
-    if (_flUploading) e.preventDefault(); // ask before leaving mid-upload
+    if (_flUploading || flNamesPending()) e.preventDefault(); // ask before leaving mid-upload or mid-naming
   });
   _flOpenFolder(_flPathFromUrl(), false);
 });
@@ -480,11 +480,20 @@ async function _flReadEntry(entry, prefix, found) {
   }
 }
 
-function _flQueueUploads(files) {
+// Asks for a name for each file, then queues them. *photo* files come straight from the camera.
+function _flQueueUploads(files, photo = false) {
   if (!files.length) return;
-  for (const file of files) {
-    _flUploadQueue.push({ file, folder: _flPath, name: file.name, report: _flFileReport(file, _flPath) });
-  }
+  const folder = _flPath;
+  const now = new Date();
+  const items = files.map((file) => ({ file, prefix: "", name: photo ? flPhotoName(file.name, now) : file.name, preview: photo }));
+  flAskNames(items, (kept) => {
+    for (const { item, name } of kept) _flAddUpload(item.file, folder, name);
+  });
+}
+
+// Queues one file to be saved as *name*, without asking.
+function _flAddUpload(file, folder, name) {
+  _flUploadQueue.push({ file, folder, name, report: _flFileReport(file, folder, name) });
   _flStartUploads();
 }
 
@@ -502,9 +511,15 @@ function _flQueueFolder(top, found, target) {
     _flShowMessage(`“${top}” has no files to upload.`, true);
     return;
   }
-  const report = _flFolderReport(top, files, folder);
-  for (const { file, rel } of files) _flUploadQueue.push({ file, folder, name: rel, report });
-  _flStartUploads();
+  const items = files.map(({ file, rel }) => {
+    const slash = rel.lastIndexOf("/") + 1;
+    return { file, prefix: rel.slice(0, slash), name: rel.slice(slash) };
+  });
+  flAskNames(items, (kept) => {
+    const report = _flFolderReport(top, kept.map(({ item }) => item), folder);
+    for (const { item, name } of kept) _flUploadQueue.push({ file: item.file, folder, name: item.prefix + name, report });
+    _flStartUploads();
+  });
 }
 
 function _flStartUploads() {
@@ -536,8 +551,8 @@ function _flUploadRow(label, title) {
   return { li, status, fill };
 }
 
-function _flFileReport(file, folder) {
-  const row = _flUploadRow(file.name, (folder ? "Files/" + folder : "Files") + "/" + file.name);
+function _flFileReport(file, folder, name) {
+  const row = _flUploadRow(name, (folder ? "Files/" + folder : "Files") + "/" + name);
   row.status.textContent = "Waiting · " + _flSize(file.size);
   return {
     progress(sent) {
@@ -550,7 +565,7 @@ function _flFileReport(file, folder) {
     done(job, path) {
       row.li.classList.add("fl-upload-done");
       const saved = path.split("/").pop();
-      row.status.textContent = saved === job.file.name ? "✓ Done" : `✓ Saved as “${saved}”`;
+      row.status.textContent = saved === job.name ? "✓ Done" : `✓ Saved as “${saved}”`;
       return true; // this row is finished
     },
     failed(job, message) {
