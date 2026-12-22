@@ -519,6 +519,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.50 — 2026-12-22
+
+- The Bot Node panel on the mesh dashboard lists only the primary channel and the channel the bot monitors, matching the Settings page.
+
 ### v0.13.49 — 2026-12-22
 
 - The **Tips** button on Bot Test opens a list of topics, so there is nothing to type.

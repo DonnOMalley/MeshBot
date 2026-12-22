@@ -52,7 +52,9 @@ async function _fetchBotInfo() {
 function _renderBotInfo(data) {
   const user = data.user || {};
   const lora = data.lora || {};
-  const channels = data.channels || [];
+  // Same rule as the Settings page: only the primary and the monitored channel are named.
+  const monitored = (data.monitored_channel || "").toLowerCase();
+  const channels = (data.channels || []).filter((ch) => ch.index === 0 || (monitored && (ch.name || "").toLowerCase() === monitored));
 
   document.getElementById("dbi-long-name").textContent = user.long_name || "Unknown";
   document.getElementById("dbi-sub").textContent = [user.short_name, user.node_id].filter(Boolean).join(" — ");
