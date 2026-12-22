@@ -35,7 +35,7 @@ class SurvivalTips:
                 content: dict = json.load(handle)
             self._sources = content["sources"]
             self._topics = content["topics"]
-        except (OSError, ValueError, KeyError) as exc:
+        except (OSError, ValueError, KeyError, TypeError) as exc:
             print(f"[TIPS] Survival tips unavailable: {exc}")
     # endregion Constructor
 
@@ -69,5 +69,5 @@ class SurvivalTips:
             message = _SURVIVAL_REPLY.format(title=topic["title"], text=tip["text"], cite=cite)
         elif self._topics:
             message = _SURVIVAL_TOPICS_REPLY.format(topics=", ".join(t["key"] for t in self._topics))
-        return message[:_MESH_MAX_MESSAGE_CHARS]
+        return message.encode("utf-8")[:_MESH_MAX_MESSAGE_CHARS].decode("utf-8", errors="ignore")
     # endregion Public Functions

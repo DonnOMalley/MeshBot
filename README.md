@@ -227,7 +227,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Joy       | `/joy`      | A "Happening now" banner for each event in progress (its picture shown large, with Share photos / Details buttons); all the affirmations, a fresh set of quotes and jokes (↻ for more), and every finished event, repeating ones included, with its shared photo album (the album link and photo thumbnails open the event straight into its photo viewer), plus a link to upcoming events. |
 | History   | `/history`  | Today in History calendar: opens on today's date; pick another day to see its historical events.                                           |
 | Events    | `/events`   | Community events calendar (calendar or agenda view); opens on today's events. Organizers add/edit events, visitors submit events for review, anyone can upload photos while an event is happening, and organizers can add them afterwards. |
-| Survival  | `/survival` | Survival tips by topic (`survival/tips.json`), each linked to the manual page it came from. Manuals in `data/survival/` are served from there, so they work offline; a missing one links to its online copy. |
+| Survival  | `/survival` | Survival tips by topic (`survival/tips.json`), each linked to its source (a manual page or a web page). Manuals in `data/survival/` are served from there, so they work offline; a missing one links to its online copy. |
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
@@ -521,7 +521,7 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ### v0.13.48 — 2026-12-22
 
-- New **Survival** page and `!tips [topic]` command. Every tip links to the page of the FEMA or Army manual it came from.
+- New **Survival** page and `!tips [topic]` command. Every tip links to where it came from: a page of a FEMA or Army manual, or the National Weather Service site.
 
 ### v0.13.47 — 2026-12-21
 

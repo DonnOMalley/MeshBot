@@ -2107,13 +2107,13 @@ class WebServer:
             return jsonify({"events": events, "month": month, "day": day})
 
         @self._app.route("/survival")
-        def survival_page():
+        def survival_page() -> str:
             tips: SurvivalTips = SurvivalTips()
             sources: dict[str, dict] = {tip["source"]: tips.source(tip["source"]) for topic in tips.topics() for tip in topic["tips"]}
             return render_template("survival.html", bot_name=self._bot_name, bot_description=self._bot_description, topics=tips.topics(), sources=sources)
 
         @self._app.route("/survival/manual/<key>")
-        def survival_manual(key: str):
+        def survival_manual(key: str) -> Response:
             source: dict | None = SurvivalTips().source(key)
             folder: str = os.path.abspath(os.path.join(self._data_dir, _SURVIVAL_MANUALS_SUBDIR))
             response: Response | None = None
