@@ -26,6 +26,7 @@ console.log(JSON.stringify({
   noExtension: ctx.flTypedName("notes", "README"),
   empty: ctx.flTypedName("   ", "a.txt"),
   errors: ["", "..", "a/b.txt", "end.", "x".repeat(256), "fine (2).pdf"].map((n) => !!ctx.flNameError(n)),
+  folders: ["", "Trip/Day 1/", "Trip/Bad:Name/", "end./"].map((p) => !!ctx.flPrefixError(p)),
   camera: ctx.flPhotoName("image.jpeg", new Date(2026, 0, 5, 9, 7, 3)),
   bare: ctx.flPhotoName("image", new Date(2026, 0, 5, 9, 7, 3)),
 }));
@@ -43,6 +44,7 @@ class UploadNameTests(unittest.TestCase):
             "noExtension": "notes",
             "empty": "",
             "errors": [True, True, True, True, True, False],
+            "folders": [False, False, True, True],
             "camera": "Photo 2026-01-05 090703.jpeg",
             "bare": "Photo 2026-01-05 090703.jpg",
         })

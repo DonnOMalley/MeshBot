@@ -47,6 +47,12 @@ function flNameError(name) {
   return error;
 }
 
+// What is wrong with the folders in an upload path ("Trip/Day 1/"), or "" when nothing is.
+function flPrefixError(prefix) {
+  const bad = prefix.split("/").slice(0, -1).find((folder) => flNameError(folder));
+  return bad === undefined ? "" : `Folder “${bad}”: ${flNameError(bad)} Rename it on your device, or remove this file.`;
+}
+
 // Cameras call every picture something like "image.jpg", so photos start with a dated name.
 function flPhotoName(original, date) {
   const p = (n) => String(n).padStart(2, "0");
@@ -129,6 +135,7 @@ function _flNameRow(group, item) {
   li.append(from, line, error);
   row.input = input;
   row.error = error;
+  _flNameCheck(row); // a name from the device may already be one the drive can't take
   return row;
 }
 
@@ -138,7 +145,7 @@ function _flNameRows() {
 
 // Shows what is wrong with a row's name, and returns true when nothing is.
 function _flNameCheck(row) {
-  const message = flNameError(flTypedName(row.input.value, row.item.name));
+  const message = flPrefixError(row.item.prefix) || flNameError(flTypedName(row.input.value, row.item.name));
   row.error.textContent = message;
   row.input.setAttribute("aria-invalid", String(!!message));
   return !message;

@@ -6,7 +6,6 @@ const SCAN_MAX_SIDE_PX = 2200; // longest side of a scanned page after shrinking
 const SCAN_JPEG_QUALITY = 0.8;
 const SCAN_PAGE_LONG_PT = 792; // PDF page: longest side in points (11 in), shape follows the photo
 const SCAN_DEFAULT_PREFIX = "Scan";
-const SCAN_NAME_CLEAN = /[<>:"/\\|?*\x00-\x1f]/g;
 const SCAN_PDF_TYPE = "application/pdf";
 
 // Builds a PDF whose pages are the given JPEGs: [{bytes: Uint8Array, width, height}].
@@ -79,7 +78,7 @@ function scanDefaultName() {
 }
 
 function scanPdfFileName(typed) {
-  const base = typed.replace(SCAN_NAME_CLEAN, "").replace(/\.pdf$/i, "").trim() || scanDefaultName();
+  const base = typed.trim().replace(/\.pdf$/i, "").trim() || scanDefaultName();
   return base + ".pdf";
 }
 
@@ -157,12 +156,17 @@ async function _scanAddFiles(input) {
 
 async function _scanSave(dialog) {
   const status = document.getElementById("scan-status");
-  status.textContent = "Building PDF…";
-  const blob = scanBuildPdf(_scanPages);
   const name = scanPdfFileName(document.getElementById("scan-name").value);
-  _flAddUpload(new File([blob], name, { type: SCAN_PDF_TYPE }), _flPath, name); // already named in this dialog
-  _scanReset();
-  dialog.close();
+  const error = flNameError(name);
+  if (error) {
+    status.textContent = error; // the pages stay, so the name can be corrected
+  } else {
+    status.textContent = "Building PDF…";
+    const blob = scanBuildPdf(_scanPages);
+    _flAddUpload(new File([blob], name, { type: SCAN_PDF_TYPE }), _flPath, name); // already named in this dialog
+    _scanReset();
+    dialog.close();
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
