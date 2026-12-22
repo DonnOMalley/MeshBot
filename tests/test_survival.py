@@ -77,6 +77,7 @@ class SurvivalTipsTests(unittest.TestCase):
         page = client.get("/survival")
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"/survival/manual/army#page=", page.data)
+        self.assertIn(b'<option value="water">Water</option>', client.get("/dm").data)
         self.assertEqual(client.get("/survival/manual/army").status_code, 302)
         self.assertEqual(client.get("/survival/manual/nope").status_code, 404)
         os.makedirs(os.path.join(folder, "survival"))

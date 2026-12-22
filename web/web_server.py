@@ -2622,8 +2622,8 @@ class WebServer:
             return response
 
         @self._app.route("/dm")
-        def dm():
-            return render_template("dm.html", bot_name=self._bot_name, bot_description=self._bot_description)
+        def dm() -> str:
+            return render_template("dm.html", bot_name=self._bot_name, bot_description=self._bot_description, tip_topics=SurvivalTips().topics())
 
         @self._app.route("/api/dm", methods=["POST"])
         def api_dm():
