@@ -29,7 +29,7 @@ vm.runInContext(fs.readFileSync(process.argv[1], "utf8") + "\\nthis.scanBuildPdf
   const pages = [{bytes: jpeg, width: 1000, height: 1400}, {bytes: jpeg, width: 1400, height: 1000}];
   const blob = ctx.scanBuildPdf(pages);
   fs.writeFileSync(process.argv[2], Buffer.from(await blob.arrayBuffer()));
-  console.log(ctx.scanPdfFileName('a/b: "c".pdf'));
+  console.log(ctx.scanPdfFileName('  a/b: "c".PDF '));
 })();
 """
 
@@ -39,7 +39,7 @@ class ScanPdfTests(unittest.TestCase):
     def test_builds_a_valid_two_page_pdf(self) -> None:
         out: str = os.path.join(os.environ.get("TMPDIR", "/tmp"), "scan_test.pdf")
         run = subprocess.run([str(_NODE), "-e", _HARNESS, _SCAN_JS, out, _JPEG_B64], capture_output=True, text=True, check=True)
-        self.assertEqual(run.stdout.strip(), "ab c.pdf")
+        self.assertEqual(run.stdout.strip(), 'a/b: "c".pdf')
         with open(out, "rb") as f:
             data: bytes = f.read()
         os.remove(out)

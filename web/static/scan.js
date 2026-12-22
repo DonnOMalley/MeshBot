@@ -6,7 +6,6 @@ const SCAN_MAX_SIDE_PX = 2200; // longest side of a scanned page after shrinking
 const SCAN_JPEG_QUALITY = 0.8;
 const SCAN_PAGE_LONG_PT = 792; // PDF page: longest side in points (11 in), shape follows the photo
 const SCAN_DEFAULT_PREFIX = "Scan";
-const SCAN_NAME_CLEAN = /[<>:"/\\|?*\x00-\x1f]/g;
 const SCAN_PDF_TYPE = "application/pdf";
 
 // Builds a PDF whose pages are the given JPEGs: [{bytes: Uint8Array, width, height}].
@@ -79,7 +78,7 @@ function scanDefaultName() {
 }
 
 function scanPdfFileName(typed) {
-  const base = typed.replace(SCAN_NAME_CLEAN, "").replace(/\.pdf$/i, "").trim() || scanDefaultName();
+  const base = typed.trim().replace(/\.pdf$/i, "").trim() || scanDefaultName();
   return base + ".pdf";
 }
 
@@ -123,7 +122,7 @@ function _scanReset() {
   _scanBusy = false;
   _scanPages.forEach((p) => URL.revokeObjectURL(p.preview));
   _scanPages = [];
-  document.getElementById("scan-name").value = "";
+  document.getElementById("scan-name").value = scanDefaultName();
   document.getElementById("scan-status").textContent = "";
   _scanRender();
 }
@@ -157,12 +156,17 @@ async function _scanAddFiles(input) {
 
 async function _scanSave(dialog) {
   const status = document.getElementById("scan-status");
-  status.textContent = "Building PDF…";
-  const blob = scanBuildPdf(_scanPages);
   const name = scanPdfFileName(document.getElementById("scan-name").value);
-  _flQueueUploads([new File([blob], name, { type: SCAN_PDF_TYPE })]);
-  _scanReset();
-  dialog.close();
+  const error = flNameError(name);
+  if (error) {
+    status.textContent = error; // the pages stay, so the name can be corrected
+  } else {
+    status.textContent = "Building PDF…";
+    const blob = scanBuildPdf(_scanPages);
+    _flAddUpload(new File([blob], name, { type: SCAN_PDF_TYPE }), _flPath, name); // already named in this dialog
+    _scanReset();
+    dialog.close();
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -171,7 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const photo = document.getElementById("fl-photo-input");
   document.getElementById("fl-photo").addEventListener("click", () => photo.click());
   photo.addEventListener("change", () => {
-    _flQueueUploads([...photo.files]);
+    _flQueueUploads([...photo.files], true);
     photo.value = "";
   });
   document.getElementById("fl-scan").addEventListener("click", () => {
@@ -184,6 +188,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("scan-gallery").addEventListener("click", () => gallery.click());
   camera.addEventListener("change", () => _scanAddFiles(camera));
   gallery.addEventListener("change", () => _scanAddFiles(gallery));
+  const scanName = document.getElementById("scan-name");
+  scanName.addEventListener("focus", () => scanName.select()); // typing replaces the suggested name
   document.getElementById("scan-save").addEventListener("click", () => _scanSave(dialog));
   document.getElementById("scan-cancel").addEventListener("click", () => {
     _scanReset();

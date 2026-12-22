@@ -92,7 +92,7 @@
         </div>
         <p class="cl-muted" id="scan-count">No pages yet</p>
         <ol class="scan-pages" id="scan-pages"></ol>
-        <input type="text" id="scan-name" class="scan-name" placeholder="File name (optional)" aria-label="PDF file name" maxlength="100" />
+        <input type="text" id="scan-name" class="scan-name" placeholder="File name" aria-label="PDF file name" maxlength="100" />
         <p class="fl-message" id="scan-status" role="status"></p>
         <div class="fl-preview-actions">
           <button type="button" class="fl-button" id="scan-cancel">Cancel</button>
@@ -101,8 +101,21 @@
       </div>
     </dialog>
 
+    <dialog class="ev-dialog names-dialog" id="names-dialog" aria-labelledby="names-title">
+      <form class="ev-dialog-inner" id="names-form" novalidate>
+        <h2 id="names-title">&#9999;&#65039; Name before uploading</h2>
+        <p class="cl-muted">Change any name, then upload. A name that is already taken is saved as &ldquo;name (1)&rdquo;; nothing is replaced.</p>
+        <ol class="names-list" id="names-list"></ol>
+        <div class="fl-preview-actions">
+          <button type="button" class="fl-button" id="names-cancel">Cancel</button>
+          <button type="submit" class="fl-button fl-button-primary" id="names-save">&#11014;&#65039; Upload</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="/static/marked.min.js"></script>
     <script src="/static/files.js"></script>
+    <script src="/static/upload_names.js"></script>
     <script src="/static/scan.js"></script>
   </body>
 </html>

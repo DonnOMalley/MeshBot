@@ -586,3 +586,76 @@ button.fl-button.fl-button-primary {
   box-sizing: border-box;
   margin: 6px 0;
 }
+
+/* Naming files before they are uploaded */
+.names-dialog {
+  width: min(560px, calc(100vw - 24px));
+}
+
+.names-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 55vh;
+  max-height: 55dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.names-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.names-preview {
+  align-self: center;
+  max-width: 100%;
+  max-height: 30vh;
+  max-height: 30dvh;
+  border-radius: 4px;
+}
+
+.names-from {
+  color: var(--muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.names-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.names-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  padding: 8px 10px;
+  font-size: 16px; /* smaller text makes iPhones zoom in on focus */
+}
+
+.names-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.names-input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.names-ext {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.names-error {
+  color: var(--error);
+  font-size: 12px;
+}
