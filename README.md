@@ -519,6 +519,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.53 — 2026-12-24
+
+- The verification code page releases the passkey when it closes. A code is shown only right after the passkey is entered, so reopening the app or refreshing the page always asks for it again (before, reopening within about 90 seconds went straight back to the code). Switching to another app without closing it keeps the code on screen.
+- Tests: reopening asks for the passkey, and closing the page releases it.
+
 ### v0.13.52 — 2026-12-24
 
 - The Administration menu has a **Verification code** link, shown only to a signed-in admin when `EncryptionKey` is set. The page itself is still open to anyone who knows the address.
