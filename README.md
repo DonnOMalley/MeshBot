@@ -519,6 +519,12 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.52 — 2026-12-24
+
+- The Administration menu has a **Verification code** link, shown only to a signed-in admin when `EncryptionKey` is set. The page itself is still open to anyone who knows the address.
+- The verification code page can be installed as its own app (**Verify**) on a phone or computer, over HTTPS. In Chrome or Edge use **Install app** (or **Add to Home screen**) in the browser menu; on iPhone use Share → **Add to Home Screen**. It still asks for the passkey at each launch.
+- Tests: the manifest and icons are served, and the menu link shows only for an admin.
+
 ### v0.13.51 — 2026-12-24
 
 - The verification code page no longer leaves an expired code on screen. It asks for the next code 5 seconds before the current one runs out and switches to it on time. If the new code hasn't arrived, the code is blanked and the page shows "Reconnecting…", retrying every second until it does. The server includes the next code only in the last 10 seconds of a period.
