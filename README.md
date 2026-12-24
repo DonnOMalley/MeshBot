@@ -519,6 +519,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.51 — 2026-12-24
+
+- The verification code page no longer leaves an expired code on screen. It asks for the next code 5 seconds before the current one runs out and switches to it on time. If the new code hasn't arrived, the code is blanked and the page shows "Reconnecting…", retrying every second until it does. The server includes the next code only in the last 10 seconds of a period.
+- Tests: the next code appears only near the end of a period.
+
 ### v0.13.50 — 2026-12-22
 
 - The Bot Node panel on the mesh dashboard lists only the primary channel and the channel the bot monitors, matching the Settings page.
