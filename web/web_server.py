@@ -206,11 +206,13 @@ from common.constants import (
     _MFA_CODE_DIGITS,
     _MFA_CODE_PERIOD_SECONDS,
     _MFA_FORM_ACTION,
+    _MFA_FORM_TOKEN,
     _MFA_FORM_WORD,
     _MFA_HEARTBEAT_SECONDS,
     _MFA_NEXT_CODE_LEAD_SECONDS,
     _MFA_PREFETCH_SECONDS,
     _MFA_SECRET_FINGERPRINT_PURPOSE,
+    _MFA_SESSION_FRESH_KEY,
     _MFA_SESSION_KEY,
     _MFA_SESSION_SECRET_KEY,
     _MFA_SUBMIT_LIMITED,
@@ -1881,15 +1883,29 @@ class WebServer:
                     self._mfa_clear()
                     session[_MFA_SESSION_KEY] = self._mfa_sessions.join(MfaCode.secret_for(server_secret, passkey))
                     session[_MFA_SESSION_SECRET_KEY] = self._passcode_fingerprint(server_secret, _MFA_SECRET_FINGERPRINT_PURPOSE)
+                    session[_MFA_SESSION_FRESH_KEY] = True
                     return redirect("/mfa")
-            secret: bytes | None = self._mfa_secret(server_secret)
+            # Only the load right after entering a passkey shows its code. Any
+            # other load (reopening the app, a refresh) releases it and asks again.
+            fresh: bool = request.method == "GET" and bool(session.pop(_MFA_SESSION_FRESH_KEY, False))
+            if not fresh:
+                self._mfa_clear()
+            secret: bytes | None = self._mfa_secret(server_secret) if fresh else None
             page: str = render_template(
                 "mfa.html", signed_in=secret is not None, error=error,
                 code=self._mfa_code_payload(secret) if secret is not None else None,
                 heartbeat=_MFA_HEARTBEAT_SECONDS,
+                token=str(session.get(_MFA_SESSION_KEY, "")),
                 prefetch=_MFA_PREFETCH_SECONDS,
             )
             return self._no_store(Response(page, status=status, mimetype="text/html"))
+
+        @self._app.route("/mfa/release", methods=["POST"])
+        def mfa_release() -> Response:
+            # Sent as a page closes, naming that page's own session, so an old
+            # tab can't release a passkey entered since. The cookie is left alone.
+            self._mfa_sessions.leave(str(request.form.get(_MFA_FORM_TOKEN, "")))
+            return self._no_store(Response(status=204))
 
         @self._app.route("/mfa/code")
         def mfa_code():

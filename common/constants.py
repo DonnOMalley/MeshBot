@@ -742,6 +742,9 @@ _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
 _MFA_SECRET_FINGERPRINT_PURPOSE: str = "meshbot-mfa-secret:"
 _MFA_SESSION_KEY: str = "mfa"
 _MFA_SESSION_SECRET_KEY: str = "mfa_v"
+# Set when a passkey is entered and used up by the one page load that follows, so
+# reopening the page always asks for the passkey again.
+_MFA_SESSION_FRESH_KEY: str = "mfa_new"
 _MFA_SUBMIT_MAX_PER_WINDOW: int = 10
 _MFA_SUBMIT_WINDOW_SECONDS: float = 900.0
 _MFA_SUBMIT_LIMITED: str = "Too many passkeys from this connection. Try again in {minutes} minute(s)."
@@ -756,6 +759,7 @@ _MFA_NEXT_CODE_LEAD_SECONDS: int = 10
 _MFA_WORD_MAX_LEN: int = 256
 _MFA_FORM_WORD: str = "passkey"
 _MFA_FORM_ACTION: str = "action"
+_MFA_FORM_TOKEN: str = "token"
 _MFA_ACTION_CLEAR: str = "clear"
 _MFA_AUTH_REQUIRED: str = "Enter a passkey to see its code."
 _MFA_WORD_EMPTY: str = "Enter a passkey."
