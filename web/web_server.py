@@ -206,6 +206,7 @@ from common.constants import (
     _MFA_CODE_DIGITS,
     _MFA_CODE_PERIOD_SECONDS,
     _MFA_FORM_ACTION,
+    _MFA_FORM_TOKEN,
     _MFA_FORM_WORD,
     _MFA_HEARTBEAT_SECONDS,
     _MFA_NEXT_CODE_LEAD_SECONDS,
@@ -1894,15 +1895,16 @@ class WebServer:
                 "mfa.html", signed_in=secret is not None, error=error,
                 code=self._mfa_code_payload(secret) if secret is not None else None,
                 heartbeat=_MFA_HEARTBEAT_SECONDS,
+                token=str(session.get(_MFA_SESSION_KEY, "")),
                 prefetch=_MFA_PREFETCH_SECONDS,
             )
             return self._no_store(Response(page, status=status, mimetype="text/html"))
 
         @self._app.route("/mfa/release", methods=["POST"])
-        def mfa_release():
-            # Sent as the page closes. The cookie is left alone, so a late
-            # arrival can't undo a passkey entered since.
-            self._mfa_sessions.leave(str(session.get(_MFA_SESSION_KEY, "")))
+        def mfa_release() -> Response:
+            # Sent as a page closes, naming that page's own session, so an old
+            # tab can't release a passkey entered since. The cookie is left alone.
+            self._mfa_sessions.leave(str(request.form.get(_MFA_FORM_TOKEN, "")))
             return self._no_store(Response(status=204))
 
         @self._app.route("/mfa/code")

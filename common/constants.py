@@ -759,6 +759,7 @@ _MFA_NEXT_CODE_LEAD_SECONDS: int = 10
 _MFA_WORD_MAX_LEN: int = 256
 _MFA_FORM_WORD: str = "passkey"
 _MFA_FORM_ACTION: str = "action"
+_MFA_FORM_TOKEN: str = "token"
 _MFA_ACTION_CLEAR: str = "clear"
 _MFA_AUTH_REQUIRED: str = "Enter a passkey to see its code."
 _MFA_WORD_EMPTY: str = "Enter a passkey."

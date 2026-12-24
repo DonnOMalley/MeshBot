@@ -168,12 +168,21 @@ class MfaPageTests(unittest.TestCase):
 
     def test_closing_the_page_releases_the_passkey(self) -> None:
         self.client.post("/mfa", data={"passkey": WORD})
-        self.client.get("/mfa")
-        res = self.client.post("/mfa/release")
+        page: str = self.client.get("/mfa").get_data(as_text=True)
+        token: str = page.split('URLSearchParams({ token: "')[1].split('"')[0]
+        res = self.client.post("/mfa/release", data={"token": token})
         self.assertEqual(res.status_code, 204)
         self.assertNotIn("Set-Cookie", res.headers)
         self.assertEqual(self.server._mfa_sessions.passkey_count, 0)
         self.assertEqual(self.client.get("/mfa/code").status_code, 403)
+
+    def test_an_old_page_cannot_release_a_newer_passkey(self) -> None:
+        self.client.post("/mfa", data={"passkey": WORD})
+        page: str = self.client.get("/mfa").get_data(as_text=True)
+        old: str = page.split('URLSearchParams({ token: "')[1].split('"')[0]
+        self.client.post("/mfa", data={"passkey": OTHER_WORD})
+        self.client.post("/mfa/release", data={"token": old})
+        self.assertEqual(self.client.get("/mfa/code").status_code, 200)
 
     def test_same_word_same_code_across_visitors(self) -> None:
         other = self.server._app.test_client()

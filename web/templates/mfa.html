@@ -157,7 +157,8 @@
           }
 
           // Closing the app or leaving the page releases the passkey at once.
-          window.addEventListener("pagehide", function () { navigator.sendBeacon("/mfa/release"); });
+          var own = new URLSearchParams({ token: {{ token | tojson }} });
+          window.addEventListener("pagehide", function () { navigator.sendBeacon("/mfa/release", own); });
           // A page brought back from the browser's memory has been released too.
           window.addEventListener("pageshow", function (event) {
             if (event.persisted) { window.location.reload(); }
