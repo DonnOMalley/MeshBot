@@ -1,6 +1,7 @@
 """Tests for the hidden MFA page (/mfa): the code generator and the passkey routes."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
@@ -95,7 +96,7 @@ class MfaPageTests(unittest.TestCase):
         html: str = res.get_data(as_text=True)
         self.assertIn('name="passkey"', html)
         self.assertNotIn("<a ", html)
-        self.assertNotIn("<link", html)
+        self.assertNotIn('rel="stylesheet"', html)
         self.assertNotIn("mfa-first", html)
         self.assertEqual(res.headers["Cache-Control"], "no-store")
         self.assertEqual(self.client.get("/mfa/code").status_code, 403)
@@ -136,6 +137,25 @@ class MfaPageTests(unittest.TestCase):
         self.assertEqual(late["next_first"] + late["next_second"], MfaCode.code_at(_id(WORD), 60))
         self.assertIn(late["next_first"], page)
         self.assertIn("prefetchSeconds = 5;", page)
+
+    def test_page_is_installable(self) -> None:
+        self.assertIn('rel="manifest" href="/static/mfa.webmanifest"', self.client.get("/mfa").get_data(as_text=True))
+        res = self.client.get("/static/mfa.webmanifest")
+        manifest: dict = json.loads(res.get_data(as_text=True))
+        res.close()
+        self.assertEqual((manifest["start_url"], manifest["display"]), ("/mfa", "standalone"))
+        for icon in manifest["icons"]:
+            served = self.client.get(icon["src"])
+            self.assertEqual(served.status_code, 200)
+            served.close()
+
+    def test_menu_link_only_for_a_signed_in_admin(self) -> None:
+        link: str = 'href="/mfa"'
+        self.assertNotIn(link, self.client.get("/about").get_data(as_text=True))
+        with patch.object(self.server, "_is_admin", return_value=True):
+            self.assertIn(link, self.client.get("/about").get_data(as_text=True))
+            self._set_encryption_key(None)
+            self.assertNotIn(link, self.client.get("/about").get_data(as_text=True))
 
     def test_same_word_same_code_across_visitors(self) -> None:
         other = self.server._app.test_client()
