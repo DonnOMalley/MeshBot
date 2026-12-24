@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import time
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from meshtastic import channel_pb2
 
@@ -122,6 +122,20 @@ class MfaPageTests(unittest.TestCase):
         self.assertEqual(data["period"], 60)
         self.assertTrue(any(f'id="mfa-first">{c[:3]}<' in page and f'id="mfa-second">{c[3:]}<' in page for c in codes))
         self.assertNotIn("<a ", page)
+
+    def test_next_code_only_near_the_end_of_a_period(self) -> None:
+        self.client.post("/mfa", data={"passkey": WORD})
+        with patch("web.web_server.time", MagicMock(time=lambda: 49.0)):
+            early: dict = self.client.get("/mfa/code").get_json()
+        with patch("web.web_server.time", MagicMock(time=lambda: 55.0)):
+            late: dict = self.client.get("/mfa/code").get_json()
+            page: str = self.client.get("/mfa").get_data(as_text=True)
+        self.assertIn("first", early)
+        self.assertNotIn("next_first", early)
+        self.assertNotIn("next_second", early)
+        self.assertEqual(late["next_first"] + late["next_second"], MfaCode.code_at(_id(WORD), 60))
+        self.assertIn(late["next_first"], page)
+        self.assertIn("prefetchSeconds = 5;", page)
 
     def test_same_word_same_code_across_visitors(self) -> None:
         other = self.server._app.test_client()

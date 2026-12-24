@@ -748,6 +748,11 @@ _MFA_SUBMIT_LIMITED: str = "Too many passkeys from this connection. Try again in
 _MFA_SECRET_PURPOSE: str = "meshbot-mfa:"
 _MFA_CODE_DIGITS: int = 6
 _MFA_CODE_PERIOD_SECONDS: int = 60
+# The page asks for the next code _MFA_PREFETCH_SECONDS before the current one
+# runs out. The server only hands it out in the last _MFA_NEXT_CODE_LEAD_SECONDS,
+# which is wider to allow for network delay.
+_MFA_PREFETCH_SECONDS: int = 5
+_MFA_NEXT_CODE_LEAD_SECONDS: int = 10
 _MFA_WORD_MAX_LEN: int = 256
 _MFA_FORM_WORD: str = "passkey"
 _MFA_FORM_ACTION: str = "action"
