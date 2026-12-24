@@ -208,6 +208,8 @@ from common.constants import (
     _MFA_FORM_ACTION,
     _MFA_FORM_WORD,
     _MFA_HEARTBEAT_SECONDS,
+    _MFA_NEXT_CODE_LEAD_SECONDS,
+    _MFA_PREFETCH_SECONDS,
     _MFA_SECRET_FINGERPRINT_PURPOSE,
     _MFA_SESSION_KEY,
     _MFA_SESSION_SECRET_KEY,
@@ -1161,16 +1163,25 @@ class WebServer:
 
     @staticmethod
     def _mfa_code_payload(secret: bytes) -> dict[str, str | float | int]:
-        """The current MFA code split into two halves, and seconds until it changes."""
+        """The current MFA code split into two halves, and seconds until it changes.
+
+        In the last ``_MFA_NEXT_CODE_LEAD_SECONDS`` of a period the next code is
+        included too, so an open page can switch to it on time.
+        """
         now: float = time.time()
         code: str = MfaCode.code_at(secret, now)
+        remaining: float = MfaCode.seconds_left(now)
         half: int = _MFA_CODE_DIGITS // 2
         payload: dict[str, str | float | int] = {
             "first": code[:half],
             "second": code[half:],
-            "seconds_left": round(MfaCode.seconds_left(now), 3),
+            "seconds_left": round(remaining, 3),
             "period": _MFA_CODE_PERIOD_SECONDS,
         }
+        if remaining <= _MFA_NEXT_CODE_LEAD_SECONDS:
+            following: str = MfaCode.code_at(secret, now + _MFA_CODE_PERIOD_SECONDS)
+            payload["next_first"] = following[:half]
+            payload["next_second"] = following[half:]
         return payload
 
     def _pihole_enabled(self) -> bool:
@@ -1875,6 +1886,7 @@ class WebServer:
                 "mfa.html", signed_in=secret is not None, error=error,
                 code=self._mfa_code_payload(secret) if secret is not None else None,
                 heartbeat=_MFA_HEARTBEAT_SECONDS,
+                prefetch=_MFA_PREFETCH_SECONDS,
             )
             return self._no_store(Response(page, status=status, mimetype="text/html"))
 

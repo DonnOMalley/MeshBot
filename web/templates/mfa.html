@@ -62,51 +62,100 @@
           var bar = document.getElementById("mfa-bar");
           var left = document.getElementById("mfa-left");
           var period = {{ code.period | tojson }};
+          var prefetchSeconds = {{ prefetch | tojson }};
           // Server time decides when the code changes; the browser only counts down.
           var expiresAt = Date.now() + {{ code.seconds_left | tojson }} * 1000;
+          // The next code, held from shortly before the current one runs out.
+          var next = null;
+          // True while the code on screen has run out and no new one has arrived.
+          var stale = false;
           // The server drops sessions it has not heard from in a while (and the
           // passkey with its last session), so an open page checks in regularly.
           var heartbeatMs = {{ heartbeat | tojson }} * 1000;
+          var retryMs = 1000;
+          var timeoutMs = 4000;
+          var blank = "\u2013\u2013\u2013";
           var lastFetch = Date.now();
           var fetching = false;
 
-          function apply(data) {
-            first.textContent = data.first;
-            second.textContent = data.second;
+          function show(code) {
+            first.textContent = code.first;
+            second.textContent = code.second;
+            stale = false;
+          }
+
+          function nextFrom(data) {
+            return data.next_first ? { first: data.next_first, second: data.next_second } : null;
+          }
+
+          // sentAt is when the request left; the server answered about half way
+          // through the round trip, so count from there.
+          function apply(data, sentAt) {
+            var expires = (sentAt + Date.now()) / 2 + data.seconds_left * 1000;
+            var following = nextFrom(data);
             period = data.period;
-            expiresAt = Date.now() + data.seconds_left * 1000;
+            if (expires > Date.now()) {
+              expiresAt = expires;
+              next = following;
+              show(data);
+            } else if (following && expires + period * 1000 > Date.now()) {
+              // The reply arrived after its code ran out: go straight to the next.
+              expiresAt = expires + period * 1000;
+              next = null;
+              show(following);
+            }
           }
 
           function refresh() {
+            var sentAt = Date.now();
+            var abort = new AbortController();
+            var timer = setTimeout(function () { abort.abort(); }, timeoutMs);
             fetching = true;
-            lastFetch = Date.now();
-            fetch("/mfa/code", { cache: "no-store", credentials: "same-origin" })
+            lastFetch = sentAt;
+            fetch("/mfa/code", { cache: "no-store", credentials: "same-origin", signal: abort.signal })
               .then(function (res) {
                 if (res.status === 403 || res.status === 404) { window.location.reload(); return null; }
                 return res.ok ? res.json() : null;
               })
-              .then(function (data) { if (data) { apply(data); } })
+              .then(function (data) { if (data) { apply(data, sentAt); } })
               .catch(function () {})
-              .then(function () { fetching = false; });
+              .then(function () { clearTimeout(timer); fetching = false; });
+          }
+
+          // Never leave a code on screen after it has run out.
+          function expire() {
+            if (next && Date.now() < expiresAt + period * 1000) {
+              expiresAt += period * 1000;
+              show(next);
+            } else {
+              first.textContent = blank;
+              second.textContent = blank;
+              stale = true;
+            }
+            next = null;
           }
 
           function tick() {
+            if (!stale && Date.now() >= expiresAt) { expire(); }
             var remaining = Math.max(0, (expiresAt - Date.now()) / 1000);
+            var sinceFetch = Date.now() - lastFetch;
+            var wanted = stale || (!next && remaining <= prefetchSeconds);
             bar.style.transform = "scaleX(" + (remaining / period) + ")";
             bar.classList.toggle("low", remaining <= 10);
-            left.textContent = "New code in " + Math.ceil(remaining) + "s";
-            if (remaining <= 0 && !fetching) {
-              expiresAt = Date.now() + 2000; // retry in 2 s if the request fails
-              refresh();
-            } else if (Date.now() - lastFetch >= heartbeatMs && !fetching) {
+            left.textContent = stale ? "Reconnecting\u2026" : "New code in " + Math.ceil(remaining) + "s";
+            if (!fetching && ((wanted && sinceFetch >= retryMs) || sinceFetch >= heartbeatMs)) {
               refresh();
             }
           }
 
           // Phones pause timers in the background; resync when the page is shown again.
           document.addEventListener("visibilitychange", function () {
-            if (!document.hidden) { refresh(); }
+            if (!document.hidden) {
+              tick();
+              if (!fetching) { refresh(); }
+            }
           });
+          next = nextFrom({{ code | tojson }});
           tick();
           setInterval(tick, 250);
         })();
