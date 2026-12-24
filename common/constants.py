@@ -738,7 +738,7 @@ _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same
 # code at the same time on bots that share EncryptionKey, which is mixed into
-# each passkey's ID. Not linked from any page; off (404) without EncryptionKey.
+# each passkey's ID. Linked only from the Administration menu; off (404) without EncryptionKey.
 _MFA_SECRET_FINGERPRINT_PURPOSE: str = "meshbot-mfa-secret:"
 _MFA_SESSION_KEY: str = "mfa"
 _MFA_SESSION_SECRET_KEY: str = "mfa_v"

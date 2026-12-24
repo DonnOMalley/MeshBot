@@ -1205,6 +1205,7 @@ class WebServer:
             "files_link_enabled": _FILES_LINK_ENABLED,
             "files_link_disabled_title": _FILES_LINK_DISABLED_TITLE,
             "pihole_admin_url": pihole_url,
+            "mfa_enabled": self._mfa_server_secret() is not None,
         }
         return context
 
@@ -1854,8 +1855,8 @@ class WebServer:
 
         @self._app.route("/mfa", methods=["GET", "POST"])
         def mfa_page():
-            # Hidden page: no menu entry or link anywhere. With no EncryptionKey set
-            # it answers exactly like an unknown URL.
+            # Open to anyone, but only linked from the Administration menu. With no
+            # EncryptionKey set it answers exactly like an unknown URL.
             server_secret: str | None = self._mfa_server_secret()
             if server_secret is None:
                 abort(404)
