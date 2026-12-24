@@ -211,6 +211,7 @@ from common.constants import (
     _MFA_NEXT_CODE_LEAD_SECONDS,
     _MFA_PREFETCH_SECONDS,
     _MFA_SECRET_FINGERPRINT_PURPOSE,
+    _MFA_SESSION_FRESH_KEY,
     _MFA_SESSION_KEY,
     _MFA_SESSION_SECRET_KEY,
     _MFA_SUBMIT_LIMITED,
@@ -1881,8 +1882,14 @@ class WebServer:
                     self._mfa_clear()
                     session[_MFA_SESSION_KEY] = self._mfa_sessions.join(MfaCode.secret_for(server_secret, passkey))
                     session[_MFA_SESSION_SECRET_KEY] = self._passcode_fingerprint(server_secret, _MFA_SECRET_FINGERPRINT_PURPOSE)
+                    session[_MFA_SESSION_FRESH_KEY] = True
                     return redirect("/mfa")
-            secret: bytes | None = self._mfa_secret(server_secret)
+            # Only the load right after entering a passkey shows its code. Any
+            # other load (reopening the app, a refresh) releases it and asks again.
+            fresh: bool = request.method == "GET" and bool(session.pop(_MFA_SESSION_FRESH_KEY, False))
+            if not fresh:
+                self._mfa_clear()
+            secret: bytes | None = self._mfa_secret(server_secret) if fresh else None
             page: str = render_template(
                 "mfa.html", signed_in=secret is not None, error=error,
                 code=self._mfa_code_payload(secret) if secret is not None else None,
@@ -1890,6 +1897,13 @@ class WebServer:
                 prefetch=_MFA_PREFETCH_SECONDS,
             )
             return self._no_store(Response(page, status=status, mimetype="text/html"))
+
+        @self._app.route("/mfa/release", methods=["POST"])
+        def mfa_release():
+            # Sent as the page closes. The cookie is left alone, so a late
+            # arrival can't undo a passkey entered since.
+            self._mfa_sessions.leave(str(session.get(_MFA_SESSION_KEY, "")))
+            return self._no_store(Response(status=204))
 
         @self._app.route("/mfa/code")
         def mfa_code():

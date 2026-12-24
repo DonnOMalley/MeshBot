@@ -157,6 +157,24 @@ class MfaPageTests(unittest.TestCase):
             self._set_encryption_key(None)
             self.assertNotIn(link, self.client.get("/about").get_data(as_text=True))
 
+    def test_reopening_asks_for_the_passkey_again(self) -> None:
+        self.client.post("/mfa", data={"passkey": WORD})
+        self.assertIn('id="mfa-first"', self.client.get("/mfa").get_data(as_text=True))
+        again: str = self.client.get("/mfa").get_data(as_text=True)
+        self.assertIn('name="passkey"', again)
+        self.assertNotIn('id="mfa-first"', again)
+        self.assertEqual(self.client.get("/mfa/code").status_code, 403)
+        self.assertEqual(self.server._mfa_sessions.session_count, 0)
+
+    def test_closing_the_page_releases_the_passkey(self) -> None:
+        self.client.post("/mfa", data={"passkey": WORD})
+        self.client.get("/mfa")
+        res = self.client.post("/mfa/release")
+        self.assertEqual(res.status_code, 204)
+        self.assertNotIn("Set-Cookie", res.headers)
+        self.assertEqual(self.server._mfa_sessions.passkey_count, 0)
+        self.assertEqual(self.client.get("/mfa/code").status_code, 403)
+
     def test_same_word_same_code_across_visitors(self) -> None:
         other = self.server._app.test_client()
         third = self.server._app.test_client()
