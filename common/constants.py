@@ -774,9 +774,25 @@ _MFA_SESSION_TOKEN_BYTES: int = 32
 _STORAGE_CACHE_SECONDS: float = 15.0
 _STORAGE_TOP_FILES: int = 10
 _STORAGE_FOLDER_FILES_MAX: int = 500
+# An external drive takes minutes to scan, so it is scanned in the background and the
+# result is kept this long. The page's Refresh button scans it again sooner.
+_STORAGE_DRIVE_CACHE_SECONDS: float = 3600.0
+# Plain-English labels for known folders at the top of an external drive, keyed by folder name.
+_STORAGE_DRIVE_FOLDER_LABELS: dict[str, str] = {
+    "Files": "Drive page files",
+    "media": "Bot media (event photos)",
+    "immich-library": "Immich photo library",
+    ".files-trash": "Drive page trash",
+    ".files-uploads": "Drive page uploads in progress",
+    ".Trash-1000": "Desktop trash",
+}
 # File-type groups by extension (lower case, no dot). Anything else is "Other".
 _STORAGE_CATEGORIES: dict[str, tuple[str, ...]] = {
-    "Images": ("png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "svg"),
+    "Images": ("png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "svg", "cr2", "psd", "xcf"),
+    "Videos": ("mp4", "mpg", "mpeg", "avi", "mov", "m4v", "mkv", "webm", "wmv"),
+    "Audio": ("mp3", "wav", "flac", "m4a", "aac", "ogg", "wma"),
+    "Documents": ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "epub"),
+    "Archives": ("zip", "7z", "rar", "tar", "gz", "bz2", "xz", "iso"),
     "Data": ("json", "csv", "bin", "db", "sqlite"),
     "Text & chat": ("txt", "md"),
     "Logs": ("log",),
