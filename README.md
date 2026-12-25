@@ -230,7 +230,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Survival  | `/survival` | Survival tips by topic (`survival/tips.json`), each linked to its source (a manual page or a web page). Manuals in `data/survival/` are served from there, so they work offline; a missing one links to its online copy. |
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
-| Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders: overview, folder tree or file-type groups, and details for each. Admin only. |
+| Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders, or of an external drive: overview, folder tree or file-type groups, and details for each. Admin only. |
 | Files     | `/files`    | Your personal files in `1TB_1-copy/Files/` on the 500 GB external drive: browse, search, preview, download, upload files or whole folders, new folder, rename and delete. Drive login or admin. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
 | Bot Test  | `/dm`       | Interactive direct-message session with the bot; includes quick-command buttons and a live chat window.                                    |
@@ -343,13 +343,14 @@ The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude
 
 ### Storage
 
-The **Storage** page (`/storage`, in the **Administration** menu) shows how much space the bot's own folders use: `data/` (node database, chat history, map tile cache, events and their photos, caches) and `log/` (console logs).
+The **Storage** page (`/storage`, in the **Administration** menu) shows how much space the bot's own folders use: `data/` (node database, chat history, map tile cache, events and their photos, caches) and `log/` (console logs). It can also show what is on each external drive.
 
 - **Sign-in:** needs the admin login (see [Menus and admin sign-in](#menus-and-admin-sign-in)).
-- **Overview** (top of the page): total size, file and folder counts, the largest folder, each top folder's size, free disk space, the most recent change, and a **By file type** bar. Click a file type under the bar to open it.
-- **Folders / File types** (left): switch between a folder tree (click ▸ to expand; each row has a bar showing its share of its parent) and file-type groups (Images, Data, Text & chat, Logs, Runtime, Other) with their extensions. The filter box narrows either list.
+- **Drives** (top of the page): pick the system disk (the default) or a connected external drive. The overview, folders, file types and details below show the one you picked. An external drive is scanned in the background, so its first view says *Scanning* until that finishes (a few minutes for a large drive). The result is kept for an hour, or until the web server restarts; **Refresh** scans the drive again.
+- **Overview** (below the drives): total size, file and folder counts, the largest folder, each top folder's size, free disk space, the most recent change, and a **By file type** bar. Click a file type under the bar to open it.
+- **Folders / File types** (left): switch between a folder tree (click ▸ to expand; each row has a bar showing its share of its parent) and file-type groups (Images, Videos, Audio, Documents, Archives, Data, Text & chat, Logs, Runtime, Other) with their extensions. The filter box narrows either list.
 - **Details** (right): for a folder, its size, file-type mix, subfolders, its own files, and the largest and most recently changed files inside it; for a file type, its total and average size, its extensions, the folders it lives in (click one to open it) and its largest files. Known folders and files get a plain-English label (for example *Map tile cache*, *Node database*).
-- **Read-only:** the page only reads names, sizes and dates. It never opens, downloads or deletes a file, and only folders inside `data/` and `log/` can be looked up. Symlinks are skipped. Results are cached for 15 seconds and the page refreshes every minute.
+- **Read-only:** the page only reads names, sizes and dates. It never opens, downloads or deletes a file, and only folders inside `data/`, `log/` and the external drives can be looked up. Symlinks are skipped. Results for `data/` and `log/` are cached for 15 seconds and the page refreshes every minute.
 
 ### Files
 
@@ -471,7 +472,8 @@ web/
     claude_run.py               One Ask Claude request (process + its events)
     claude_run_error.py         Error for a request that cannot start
     claude_runner.py            Starts, limits, keeps and stops Ask Claude requests
-    storage_scanner.py          Read-only sizes of data/ and log/ for the Storage page
+    storage_scanner.py          Read-only sizes of folders for the Storage page
+    drive_storage.py            Background scans of the external drives for the Storage page
     file_browser.py             Read-only browser for Files/ on the external drive (Files page)
     file_manager.py             Uploads, new folders, renames and deletes (to .files-trash) for the Files page
     file_action_error.py        Error for a Files page change that can't be made
@@ -518,6 +520,13 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.54 — 2026-12-25
+
+- **Storage** page: the drive tiles can now be picked. The system disk is selected by default and shows MeshBot's own folders, as before. Picking a connected external drive shows the same overview, folder tree, file types and details for everything on it.
+- A drive is scanned in the background and the result is kept for an hour; **Refresh** scans it again.
+- New file-type groups: Videos, Audio, Documents and Archives. `cr2`, `psd` and `xcf` files now count as Images.
+- Tests: background drive scans, rescans, unplugged and unknown drives.
 
 ### v0.13.53 — 2026-12-24
 
