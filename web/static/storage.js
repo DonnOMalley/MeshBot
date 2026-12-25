@@ -10,6 +10,10 @@ const _ST_DRIVE_TILES = 4; // how many of a drive's biggest folders get a tile
 // One fixed colour per file-type group (validated for the dark surface; never re-assigned by rank).
 const _ST_COLORS = {
   Images: "#338ced",
+  Videos: "#d9534f",
+  Audio: "#b565d9",
+  Documents: "#8f9e24",
+  Archives: "#a87b5d",
   Data: "#e76624",
   "Text & chat": "#00a888",
   Logs: "#d28e05",
@@ -17,7 +21,7 @@ const _ST_COLORS = {
   Runtime: "#0aac23",
   Other: "#9887ef",
 };
-const _ST_ICONS = { Images: "🖼️", Data: "🧾","Text & chat": "💬", Logs: "📜",Runtime: "⚙️", Other: "📦" };
+const _ST_ICONS = { Images: "🖼️", Videos: "🎬", Audio: "🎵", Documents: "📄", Archives: "🗜️", Data: "🧾","Text & chat": "💬", Logs: "📜",Runtime: "⚙️", Other: "📦" };
 
 let _stSystem = null; // the bot's own folders, plus the size of every drive
 let _stDrive = null; // the external drive being shown; null is the system disk

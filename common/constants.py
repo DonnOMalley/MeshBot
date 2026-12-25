@@ -788,7 +788,11 @@ _STORAGE_DRIVE_FOLDER_LABELS: dict[str, str] = {
 }
 # File-type groups by extension (lower case, no dot). Anything else is "Other".
 _STORAGE_CATEGORIES: dict[str, tuple[str, ...]] = {
-    "Images": ("png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "svg"),
+    "Images": ("png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "svg", "cr2", "psd", "xcf"),
+    "Videos": ("mp4", "mpg", "mpeg", "avi", "mov", "m4v", "mkv", "webm", "wmv"),
+    "Audio": ("mp3", "wav", "flac", "m4a", "aac", "ogg", "wma"),
+    "Documents": ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "epub"),
+    "Archives": ("zip", "7z", "rar", "tar", "gz", "bz2", "xz", "iso"),
     "Data": ("json", "csv", "bin", "db", "sqlite"),
     "Text & chat": ("txt", "md"),
     "Logs": ("log",),

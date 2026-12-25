@@ -117,7 +117,7 @@ class StorageScannerTests(unittest.TestCase):
 
     def test_categories_in_fixed_order(self) -> None:
         cats: list[dict] = self.scanner.summary()["categories"]
-        self.assertEqual([c["name"] for c in cats], ["Images", "Data", "Text & chat", "Logs", "Other"])
+        self.assertEqual([c["name"] for c in cats], ["Images", "Videos", "Data", "Text & chat", "Logs", "Other"])
         self.assertEqual(cats[0]["size"], 1500)
         self.assertEqual(cats[0]["exts"], [{"ext": "png", "size": 1500, "files": 2}])
 
