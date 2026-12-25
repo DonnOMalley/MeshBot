@@ -282,6 +282,8 @@ importlib.reload(_claude_run_error_module)
 importlib.reload(_claude_run_module)
 importlib.reload(_claude_runner_module)
 importlib.reload(_storage_scanner_module)
+import web.drive_storage as _drive_storage_module
+importlib.reload(_drive_storage_module)
 importlib.reload(_file_browser_module)
 importlib.reload(_file_action_error_module)
 importlib.reload(_file_manager_module)
@@ -294,6 +296,7 @@ from web.claude_run import ClaudeRun  # noqa: E402  (after the reload on purpose
 from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload on purpose)
 from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on purpose)
 from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  (after the reload on purpose)
+from web.drive_storage import DriveStorage  # noqa: E402
 from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
 from web.file_action_error import FileActionError  # noqa: E402  (after the reload on purpose)
 from web.file_manager import FileManager  # noqa: E402  (after the reload on purpose)
@@ -572,6 +575,7 @@ class WebServer:
         self._claude_runner = ClaudeRunner()
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
+        self._drive_storage = DriveStorage()
         files_drive: str = drive_mount_path(_FILES_DRIVE_LABEL)
         self._files = FileBrowser(os.path.join(files_drive, _FILES_ROOT_SUBDIR))
         self._file_manager = FileManager(
@@ -2245,28 +2249,57 @@ class WebServer:
             return render_template("storage.html", bot_name=self._bot_name, bot_description=self._bot_description)
 
         @self._app.route("/api/storage", methods=["GET"])
-        def api_storage():
+        def api_storage() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
+            drive: str | None = request.args.get("drive")
             if not self._is_admin():
-                return self._admin_auth_error()
-            return self._no_store(jsonify(self._storage.summary()))
+                result = self._admin_auth_error()
+            elif drive is None:
+                result = self._no_store(jsonify(self._storage.summary()))
+            else:
+                summary: dict | None = self._drive_storage.summary(drive, rescan="rescan" in request.args)
+                if summary is None:
+                    result = self._no_store(jsonify({"error": "No such drive."})), 404
+                else:
+                    result = self._no_store(jsonify(summary))
+            return result
 
         @self._app.route("/api/storage/folder", methods=["GET"])
-        def api_storage_folder():
+        def api_storage_folder() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
             if not self._is_admin():
-                return self._admin_auth_error()
-            detail: dict | None = self._storage.folder(request.args.get("path", ""))
-            if detail is None:
-                return self._no_store(jsonify({"error": "No such folder."})), 404
-            return self._no_store(jsonify(detail))
+                result = self._admin_auth_error()
+            else:
+                drive: str | None = request.args.get("drive")
+                path: str = request.args.get("path", "")
+                detail: dict | None = (
+                    self._storage.folder(path) if drive is None else self._drive_storage.folder(drive, path)
+                )
+                if detail is None:
+                    result = self._no_store(jsonify({"error": "No such folder."})), 404
+                else:
+                    result = self._no_store(jsonify(detail))
+            return result
 
         @self._app.route("/api/storage/type", methods=["GET"])
-        def api_storage_type():
+        def api_storage_type() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
             if not self._is_admin():
-                return self._admin_auth_error()
-            detail: dict | None = self._storage.file_type(request.args.get("category"), request.args.get("ext"))
-            if detail is None:
-                return self._no_store(jsonify({"error": "No files of that type."})), 404
-            return self._no_store(jsonify(detail))
+                result = self._admin_auth_error()
+            else:
+                drive: str | None = request.args.get("drive")
+                category: str | None = request.args.get("category")
+                ext: str | None = request.args.get("ext")
+                detail: dict | None = (
+                    self._storage.file_type(category, ext)
+                    if drive is None
+                    else self._drive_storage.file_type(drive, category, ext)
+                )
+                if detail is None:
+                    result = self._no_store(jsonify({"error": "No files of that type."})), 404
+                else:
+                    result = self._no_store(jsonify(detail))
+            return result
 
         @self._app.route("/files")
         def files_page() -> Response | str:

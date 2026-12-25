@@ -1,10 +1,12 @@
-// ── Storage page — read-only sizes of the bot's data/ and log/ folders ──
+// ── Storage page — read-only sizes of the bot's folders and of each external drive ──
 // Admin only: the server returns 403 to anyone not signed in as admin.
 // Every name shown here comes from the file system, so it is set as text, never HTML.
 
 "use strict";
 
 const _ST_REFRESH_MS = 60_000;
+const _ST_SCAN_POLL_MS = 3_000; // how often to check on a drive that is being scanned
+const _ST_DRIVE_TILES = 4; // how many of a drive's biggest folders get a tile
 // One fixed colour per file-type group (validated for the dark surface; never re-assigned by rank).
 const _ST_COLORS = {
   Images: "#338ced",
@@ -15,9 +17,12 @@ const _ST_COLORS = {
   Runtime: "#0aac23",
   Other: "#9887ef",
 };
-const _ST_ICONS = { Images: "🖼️", Data: "🧾", "Text & chat": "💬", Logs: "📜",Runtime: "⚙️", Other: "📦" };
+const _ST_ICONS = { Images: "🖼️", Data: "🧾","Text & chat": "💬", Logs: "📜",Runtime: "⚙️", Other: "📦" };
 
-let _stSummary = null;
+let _stSystem = null; // the bot's own folders, plus the size of every drive
+let _stDrive = null; // the external drive being shown; null is the system disk
+let _stSummary = null; // the overview on screen: _stSystem or a scanned drive
+let _stPoll = null;
 let _stView = "folders"; // or "types"
 let _stSelected = null; // {kind: "folder", path} | {kind: "category", name} | {kind: "ext", name}
 const _stExpanded = new Set(["data", "log"]);
@@ -34,9 +39,9 @@ document.addEventListener("DOMContentLoaded", () => {
   _stTimer = setInterval(_stLoad, _ST_REFRESH_MS);
 });
 
-// Header "Refresh" button.
+// Header "Refresh" button: also scans the selected drive again.
 function refreshAll() {
-  _stLoad();
+  _stLoad(true);
 }
 
 async function _stFetch(url) {
@@ -44,6 +49,7 @@ async function _stFetch(url) {
   const result = await res.json();
   if (res.status === 403 && result.auth_required) {
     clearInterval(_stTimer);
+    clearTimeout(_stPoll);
     window.location.href = "/admin/login?next=" + encodeURIComponent("/storage");
     throw new Error(result.error);
   }
@@ -51,16 +57,73 @@ async function _stFetch(url) {
   return result;
 }
 
-async function _stLoad() {
+async function _stLoad(rescan) {
+  clearTimeout(_stPoll);
+  const drive = _stDrive;
   try {
-    _stSummary = await _stFetch("/api/storage");
+    _stSystem = await _stFetch("/api/storage");
+    _stRenderDrives();
+    let summary = _stSystem;
+    if (drive) summary = await _stFetch(_stUrl("/api/storage", rescan === true ? { rescan: 1 } : {}, drive));
+    if (drive !== _stDrive) return; // another disk was picked meanwhile
+    if (drive && !summary.connected) {
+      _stSelectDrive(null);
+      return;
+    }
+    if (drive && summary.scanning) {
+      clearTimeout(_stPoll); // an overlapping load may have set one
+      _stPoll = setTimeout(_stLoad, _ST_SCAN_POLL_MS);
+    }
+    if (drive && !summary.ready) {
+      _stShowPlaceholder(`Scanning drive ${drive}… the first scan of a large drive can take several minutes.`);
+      return;
+    }
+    _stSummary = summary;
     _stRenderSummary();
     _stRenderList();
     if (_stSelected) _stOpen(_stSelected, true, true); // quiet refresh: don't swap panels on phones
-    else if (_stSummary.tree.length) _stOpen({ kind: "folder", path: _stSummary.tree[0].path }, true, true);
+    else if (summary.tree.length) _stOpen({ kind: "folder", path: summary.tree[0].path }, true, true);
   } catch (ex) {
-    document.getElementById("st-list").replaceChildren(_stEl("li", "cl-error", ex.message));
+    if (drive === _stDrive) document.getElementById("st-list").replaceChildren(_stEl("li", "cl-error", ex.message));
   }
+}
+
+// An API address for the system disk, or for *drive* when one is selected.
+function _stUrl(path, params, drive = _stDrive) {
+  const query = new URLSearchParams(drive ? { drive, ...params } : params).toString();
+  return query ? `${path}?${query}` : path;
+}
+
+// Switches everything below the Drives panel to another disk.
+function _stSelectDrive(name) {
+  if (name === _stDrive) return;
+  _stDrive = name;
+  _stSummary = null;
+  _stSelected = null;
+  _stExpanded.clear();
+  (name ? [name] : ["data", "log"]).forEach((p) => _stExpanded.add(p));
+  document.getElementById("st-filter").value = "";
+  document.body.classList.remove("cl-reading");
+  _stRenderDrives();
+  _stShowPlaceholder("Loading…");
+  _stLoad();
+}
+
+// Fills the overview, list and details while there is nothing to show for the selected disk.
+function _stShowPlaceholder(message) {
+  _stRenderOverviewTitle();
+  document.getElementById("st-scanned").textContent = "";
+  document.getElementById("st-mix").hidden = true;
+  document.getElementById("st-summary-grid").replaceChildren(_stEl("p", "cl-muted", message));
+  document.getElementById("st-list").replaceChildren(_stEl("li", "cl-muted st-empty", message));
+  document.getElementById("st-list-count").textContent = "";
+  document.getElementById("st-detail-title").textContent = "Details";
+  document.getElementById("st-detail-body").replaceChildren(_stEl("p", "cl-muted", message));
+}
+
+function _stRenderOverviewTitle() {
+  const what = _stDrive ? `drive ${_stDrive}` : "MeshBot on the system disk";
+  document.getElementById("st-overview-title").textContent = `🗄️ Storage overview: ${what}`;
 }
 
 function _stSetView(view) {
@@ -72,29 +135,49 @@ function _stSetView(view) {
   _stRenderList();
 }
 
-// ── Drives: the size and free space of every disk, kept together ──
+// ── Drives: the size and free space of every disk; picking one shows what is on it ──
 function _stRenderDrives() {
-  const s = _stSummary;
+  const s = _stSystem;
+  if (!s) return;
+  const focused = document.activeElement?.dataset?.drive;
   const tiles = [];
   if (s.disk) {
     const tile = _stTile("System disk", _stSize(s.disk.free) + " free", `of ${_stSize(s.disk.total)} · ${_stPct(s.disk.used, s.disk.total)} in use · MeshBot uses ${_stPct(s.total.size, s.disk.total)}`, "The disk MeshBot's data and log folders are on");
     tile.append(_stMeter(s.disk.used, s.disk.total));
-    tiles.push(tile);
+    tiles.push(_stSelectable(tile, null));
   }
   tiles.push(..._stDriveTiles(s.drives));
   const drives = s.drives || [];
   document.getElementById("st-drives-count").textContent = drives.length ? `${drives.filter((d) => d.connected).length} of ${drives.length} external connected` : "";
   document.getElementById("st-drives-grid").replaceChildren(...(tiles.length ? tiles : [_stEl("p", "cl-muted", "No drive information available.")]));
+  // the tiles were rebuilt, so put keyboard focus back
+  if (focused !== undefined) [...document.querySelectorAll("#st-drives-grid [data-drive]")].find((t) => t.dataset.drive === focused)?.focus();
 }
 
-// ── Overview: what MeshBot itself stores ──
+// Makes a disk's tile a button that shows that disk below.
+function _stSelectable(tile, name) {
+  tile.classList.add("st-drive");
+  tile.dataset.drive = name || "";
+  tile.tabIndex = 0;
+  tile.setAttribute("role", "button");
+  tile.setAttribute("aria-pressed", String(name === _stDrive));
+  tile.addEventListener("click", () => _stSelectDrive(name));
+  tile.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    _stSelectDrive(name);
+  });
+  return tile;
+}
+
+// ── Overview: what MeshBot stores, or what is on the selected drive ──
 function _stRenderSummary() {
   const s = _stSummary;
   const grid = document.getElementById("st-summary-grid");
-  document.getElementById("st-scanned").textContent = s.scanned_at ? `scanned ${_stTime(s.scanned_at)}` : "";
-  _stRenderDrives();
+  _stRenderOverviewTitle();
+  document.getElementById("st-scanned").textContent = s.scanned_at ? `scanned ${_stTime(s.scanned_at)}${s.scanning ? " · scanning again…" : ""}` : "";
   if (!s.tree.length) {
-    grid.replaceChildren(_stEl("p", "cl-muted", "No data or log folders found."));
+    grid.replaceChildren(_stEl("p", "cl-muted", "No folders found."));
     document.getElementById("st-mix").hidden = true;
     return;
   }
@@ -104,7 +187,9 @@ function _stRenderSummary() {
     _stTile("Total stored", _stSize(total), `${s.total.files.toLocaleString()} files in ${s.total.folders.toLocaleString()} folders`, `${total.toLocaleString()} bytes`),
     _stTile("Largest folder", top.label || top.name, `${_stSize(top.size)} · ${_stPct(top.size, total)} of the total`, top.path),
   ];
-  s.tree.forEach((r) => tiles.push(_stTile(r.label || r.name, _stSize(r.size), `${r.files.toLocaleString()} files · ${r.path}/`, "")));
+  // the bot's two folders, or the biggest folders at the top of a drive
+  const shown = _stDrive ? s.tree[0].children.slice(0, _ST_DRIVE_TILES) : s.tree;
+  shown.forEach((r) => tiles.push(_stTile(r.label || r.name, _stSize(r.size), `${r.files.toLocaleString()} files · ${r.path}/`, "")));
   const nf = s.total.newest_file;
   tiles.push(_stTile("Last change", nf ? _stAgo(nf.modified) : "—", nf ? nf.path : "", nf ? _stDate(nf.modified) : ""));
   grid.replaceChildren(...tiles);
@@ -129,7 +214,7 @@ function _stDriveTiles(drives) {
     if (!d.connected) return _stTile(`Drive ${d.name}`, "Not connected", d.path, "");
     const tile = _stTile(`Drive ${d.name}`, _stSize(d.free) + " free", `of ${_stSize(d.total)} · ${_stPct(d.used, d.total)} in use · ${d.path}`, `${_stPct(d.used, d.total)} in use`);
     tile.append(_stMeter(d.used, d.total));
-    return tile;
+    return _stSelectable(tile, d.name);
   });
 }
 
@@ -281,8 +366,8 @@ async function _stOpen(sel, quiet, noSwap) {
   if (!quiet) body.replaceChildren(_stEl("p", "cl-muted", "Loading…"));
   const url =
     sel.kind === "folder"
-      ? "/api/storage/folder?path=" + encodeURIComponent(sel.path)
-      : "/api/storage/type?" + (sel.kind === "ext" ? "ext=" : "category=") + encodeURIComponent(sel.name);
+      ? _stUrl("/api/storage/folder", { path: sel.path })
+      : _stUrl("/api/storage/type", { [sel.kind === "ext" ? "ext" : "category"]: sel.name });
   try {
     const detail = await _stFetch(url);
     if (_stSelected !== sel) return; // another item was picked meanwhile

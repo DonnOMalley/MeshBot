@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from common.constants import (
     _STORAGE_CACHE_SECONDS,
     _STORAGE_CATEGORIES,
+    _STORAGE_DRIVE_FOLDER_LABELS,
     _STORAGE_DRIVE_MOUNT_ROOT,
     _STORAGE_EXTERNAL_DRIVES,
     _STORAGE_FOLDER_FILES_MAX,
@@ -76,6 +77,13 @@ class StorageScanner:
         self._snap_time: float = 0.0
 
     # region Public
+    def refresh(self) -> None:
+        """Scans now. Readers keep getting the previous scan until this one is done."""
+        snap: dict = self._scan()
+        with self._lock:
+            self._snap = snap
+            self._snap_time = time.monotonic()
+
     def summary(self) -> dict:
         """Totals, disk space, the folder tree (sizes only) and the file-type groups."""
         snap: dict = self._snapshot()
@@ -246,7 +254,8 @@ class StorageScanner:
             return "Chat history (encrypted)"
         if path.startswith("data/tiles/") and path.count("/") == 2:
             return "Zoom level " + path.rsplit("/", 1)[-1]
-        return None
+        root, _, rest = path.partition("/")
+        return None if root in ("data", "log") else _STORAGE_DRIVE_FOLDER_LABELS.get(rest)
 
     def _folder_out(self, node: dict) -> dict:
         return {"path": node["path"], "name": node["name"], "label": self._label(node["path"]),

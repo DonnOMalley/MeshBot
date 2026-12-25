@@ -6,6 +6,25 @@
   white-space: nowrap;
 }
 
+/* Disk tiles are buttons; the selected one is what the rest of the page shows */
+.st-drive {
+  cursor: pointer;
+}
+
+.st-drive:hover,
+.st-drive[aria-pressed="true"] {
+  background: var(--accent-dim);
+}
+
+.st-drive[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.st-drive:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
 .st-meter {
   height: 6px;
   margin-top: 8px;

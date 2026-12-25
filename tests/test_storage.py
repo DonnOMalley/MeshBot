@@ -12,6 +12,7 @@ from meshtastic import channel_pb2
 
 from web.web_server import WebServer  # first: it reloads web.storage_scanner on import
 from web.storage_scanner import StorageScanner, default_drives, file_ext
+from web.drive_storage import DriveStorage
 
 USERNAME: str = "donn"
 PASSWORD: str = "admin only"
@@ -35,6 +36,52 @@ def _make_tree(root: str) -> tuple[str, str]:
     _write(os.path.join(log, "console_1.log"), 50)
     os.makedirs(os.path.join(data, "empty"))
     return data, log
+
+
+class DriveStorageTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir: str = tempfile.mkdtemp()
+        _write(os.path.join(self.dir, "Files", "a.txt"), 100)
+        _write(os.path.join(self.dir, ".files-trash", "b.txt"), 20)
+        self.mounted: bool = True
+        patcher = mock.patch("web.drive_storage.os.path.ismount", lambda _path: self.mounted)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.drives: DriveStorage = DriveStorage((("USB", self.dir),))
+
+    def _wait(self) -> None:
+        for thread in list(self.drives._threads.values()):
+            thread.join(timeout=5)
+
+    def test_first_request_scans_in_the_background(self) -> None:
+        self.assertIsNone(self.drives.folder("USB", "USB"), "nothing scanned yet")
+        self.assertTrue(self.drives.summary("USB")["connected"])
+        self._wait()
+        s: dict = self.drives.summary("USB")
+        self.assertEqual((s["ready"], s["scanning"], s["total"]["size"]), (True, False, 120))
+        labels: dict = {c["name"]: c["label"] for c in s["tree"][0]["children"]}
+        self.assertEqual(labels, {"Files": "Drive page files", ".files-trash": "Drive page trash"})
+        self.assertEqual(self.drives.folder("USB", "USB/Files")["folder"]["size"], 100)
+        self.assertEqual(self.drives.file_type("USB", ext="txt")["files"], 2)
+
+    def test_rescan_and_cache(self) -> None:
+        self.drives.summary("USB")
+        self._wait()
+        _write(os.path.join(self.dir, "new.txt"), 5)
+        self.assertEqual(self.drives.summary("USB")["total"]["size"], 120, "cached")
+        self.drives.summary("USB", rescan=True)
+        self._wait()
+        self.assertEqual(self.drives.summary("USB")["total"]["size"], 125)
+
+    def test_unmounted_and_unknown(self) -> None:
+        self.drives.summary("USB")
+        self._wait()
+        self.mounted = False
+        self.assertEqual(self.drives.summary("USB"), {"connected": False, "ready": False, "scanning": False})
+        self.assertIsNone(self.drives.folder("USB", "USB"))
+        self.assertIsNone(self.drives.summary("nope"))
+        self.assertIsNone(self.drives.file_type("nope", ext="txt"))
 
 
 class StorageScannerTests(unittest.TestCase):
@@ -171,7 +218,8 @@ class StoragePageTests(unittest.TestCase):
         res = self.client.get("/storage")
         self.assertEqual(res.status_code, 302)
         self.assertTrue(res.headers["Location"].endswith("/admin/login?next=/storage"))
-        for url in ("/api/storage", "/api/storage/folder?path=data", "/api/storage/type?ext=png"):
+        for url in ("/api/storage", "/api/storage/folder?path=data", "/api/storage/type?ext=png",
+                    "/api/storage?drive=1TB_1"):
             res = self.client.get(url)
             self.assertEqual(res.status_code, 403, url)
             self.assertNotIn("nodes.json", res.get_data(as_text=True))
@@ -189,6 +237,9 @@ class StoragePageTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/storage/type?category=Logs").get_json()["files"], 1)
         self.assertEqual(self.client.get("/api/storage/type?ext=exe").status_code, 404)
         self.assertEqual(self.client.get("/api/storage/type").status_code, 404)
+        for url in ("/api/storage?drive=nope", "/api/storage/folder?drive=nope&path=nope",
+                    "/api/storage/type?drive=nope&ext=png"):
+            self.assertEqual(self.client.get(url).status_code, 404, url)
 
 
 if __name__ == "__main__":
