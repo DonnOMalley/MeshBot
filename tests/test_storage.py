@@ -74,6 +74,22 @@ class DriveStorageTests(unittest.TestCase):
         self._wait()
         self.assertEqual(self.drives.summary("USB")["total"]["size"], 125)
 
+    def test_scan_is_discarded_if_the_drive_is_unplugged_during_it(self) -> None:
+        def unplug(_scanner: StorageScanner) -> None:
+            self.mounted = False
+
+        with mock.patch.object(StorageScanner, "refresh", unplug):
+            self.drives.summary("USB")
+            self._wait()
+        self.mounted = True
+        self.assertIsNone(self.drives.folder("USB", "USB"))
+
+    def test_scan_is_dropped_when_another_device_is_mounted(self) -> None:
+        self.drives.summary("USB")
+        self._wait()
+        with mock.patch.object(DriveStorage, "_device", return_value=-1):
+            self.assertIsNone(self.drives.folder("USB", "USB"))
+
     def test_unmounted_and_unknown(self) -> None:
         self.drives.summary("USB")
         self._wait()

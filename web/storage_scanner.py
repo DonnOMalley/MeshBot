@@ -254,6 +254,8 @@ class StorageScanner:
             return "Chat history (encrypted)"
         if path.startswith("data/tiles/") and path.count("/") == 2:
             return "Zoom level " + path.rsplit("/", 1)[-1]
+        root: str
+        rest: str
         root, _, rest = path.partition("/")
         return None if root in ("data", "log") else _STORAGE_DRIVE_FOLDER_LABELS.get(rest)
 

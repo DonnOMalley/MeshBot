@@ -24,6 +24,8 @@ class DriveStorage:
     _lock: threading.Lock
     _scanners: dict[str, StorageScanner]
     _scanned_at: dict[str, float]
+    _devices: dict[str, int]
+    _unmounts: dict[str, int]
     _threads: dict[str, threading.Thread]
     # endregion Protected Variables
 
@@ -44,27 +46,48 @@ class DriveStorage:
         self._lock = threading.Lock()
         self._scanners = {}
         self._scanned_at = {}
+        self._devices = {}
+        self._unmounts = {}
         self._threads = {}
     # endregion Constructor
 
     # region Protected Functions
+    def _device(self, name: str) -> int | None:
+        """The device number of a configured drive, or None if it is not mounted."""
+        device: int | None = None
+        path: str = self._drives.get(name, "")
+        if path and os.path.ismount(path):
+            try:
+                device = os.stat(path).st_dev
+            except OSError:
+                device = None
+        return device
+
     def _mounted(self, name: str) -> bool:
-        """True for a configured drive that is mounted; forgets the scan of one that is not."""
-        mounted: bool = name in self._drives and os.path.ismount(self._drives[name])
-        if not mounted:
-            with self._lock:
+        """True for a mounted drive; forgets a scan that no longer belongs to what is mounted."""
+        device: int | None = self._device(name)
+        with self._lock:
+            if device is None:
+                self._unmounts[name] = self._unmounts.get(name, 0) + 1
+            if device is None or self._devices.get(name, device) != device:
                 self._scanners.pop(name, None)
                 self._scanned_at.pop(name, None)
-        return mounted
+                self._devices.pop(name, None)
+        return device is not None
 
     def _scan(self, name: str) -> None:
-        """Walks one drive and publishes the result."""
+        """Walks one drive and publishes the result, unless the drive went away meanwhile."""
+        device: int | None = self._device(name)
+        unmounts: int = self._unmounts.get(name, 0)
         # No expiry of its own: only this thread replaces a drive's scan.
         scanner: StorageScanner = StorageScanner({name: self._drives[name]}, cache_seconds=float("inf"), drives=())
         scanner.refresh()
+        unchanged: bool = device is not None and self._device(name) == device
         with self._lock:
-            self._scanners[name] = scanner
-            self._scanned_at[name] = time.monotonic()
+            if unchanged and self._unmounts.get(name, 0) == unmounts:
+                self._scanners[name] = scanner
+                self._scanned_at[name] = time.monotonic()
+                self._devices[name] = device
 
     def _start_if_due(self, name: str, rescan: bool) -> bool:
         """Starts a scan when one is wanted and returns whether one is running."""
