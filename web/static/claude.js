@@ -294,8 +294,19 @@ function _clRenderDetail(detail) {
   box.dataset.session = s.id;
 }
 
-// Permanently deletes a session, after asking.
+// Permanently deletes a session, after asking. The server is asked first whether
+// it may be running, so nobody confirms a delete that would be refused.
 async function _clDelete(id, title) {
+  try {
+    const blocked = (await _clFetch("/api/claude/sessions/" + encodeURIComponent(id))).delete_blocked;
+    if (blocked) {
+      alert(blocked);
+      return;
+    }
+  } catch (ex) {
+    alert(ex.message);
+    return;
+  }
   const ok = confirm(
     `Permanently delete "${title}"?\n\nIts conversation, subagent logs, file checkpoints and your prompts from it are erased from this computer. This cannot be undone.\n\nFiles Claude created or changed, and memory notes it saved, are kept.`
   );
