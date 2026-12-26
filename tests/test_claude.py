@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 from meshtastic import channel_pb2
 
 from web.web_server import WebServer  # first: it reloads web.claude_sessions on import
+from web.claude_session_purger import ClaudeSessionPurger
 from web.claude_sessions import ClaudeSessionReader
 
 SID: str = "11111111-2222-3333-4444-555555555555"
@@ -140,6 +141,9 @@ class AdminAndClaudePageTests(unittest.TestCase):
             passphrase="test-passphrase", config_file=self.config_path,
         )
         self.server._claude_reader = ClaudeSessionReader(self.home)
+        self.server._claude_purger = ClaudeSessionPurger(
+            self.home, os.path.join(self.home, "tmp"), os.path.join(self.home, "cache")
+        )
         self.client = self.server._app.test_client()
 
     def tearDown(self) -> None:
@@ -196,6 +200,27 @@ class AdminAndClaudePageTests(unittest.TestCase):
         detail = self.client.get(f"/api/claude/sessions/{SID}").get_json()
         self.assertEqual(detail["messages"][0]["text"], "Fix the map page")
         self.assertEqual(self.client.get("/api/claude/sessions/99999999-2222-3333-4444-555555555555").status_code, 404)
+
+    def test_delete_needs_admin_and_json(self) -> None:
+        url: str = f"/api/claude/sessions/{SID}"
+        self.assertEqual(self.client.delete(url, json={}).status_code, 403)
+        self._sign_in()
+        self.assertEqual(self.client.delete(url).status_code, 415)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_delete_session(self) -> None:
+        self._sign_in()
+        url: str = f"/api/claude/sessions/{SID}"
+        self.assertEqual(self.client.delete(url, json={}).status_code, 200)
+        self.assertEqual(self.client.get("/api/claude/sessions").get_json()["sessions"], [])
+        self.assertEqual(self.client.delete(url, json={}).status_code, 404)
+
+    def test_running_session_is_not_deleted(self) -> None:
+        self._sign_in()
+        _write_session(self.home, pid=os.getpid())
+        url: str = f"/api/claude/sessions/{SID}"
+        self.assertEqual(self.client.delete(url, json={}).status_code, 409)
+        self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_wrong_username_or_password(self) -> None:
         self.assertEqual(self._sign_in("nope").status_code, 401)

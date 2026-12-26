@@ -140,6 +140,10 @@ from common.constants import (
     _FILE_ACCESS_SESSION_KEY,
     _FILE_ACCESS_USERNAME_CONFIG_KEY,
     _CLAUDE_ALLOW_BYPASS_CONFIG_KEY,
+    _CLAUDE_DELETE_ERR_FAILED,
+    _CLAUDE_DELETE_ERR_LIVE,
+    _CLAUDE_DELETE_ERR_NOT_FOUND,
+    _CLAUDE_DELETE_LOG,
     _CLAUDE_HOME_DIR,
     _CLAUDE_MODE_BYPASS,
     _CLAUDE_PATH_CONFIG_KEY,
@@ -260,6 +264,7 @@ from messaging.command_register import CommandRegister
 from web.tile_cache import TileCache
 import web.event_store as _event_store_module
 import web.claude_sessions as _claude_sessions_module
+import web.claude_session_purger as _claude_session_purger_module
 import web.claude_stream_parser as _claude_stream_parser_module
 import web.claude_usage as _claude_usage_module
 import web.claude_run_error as _claude_run_error_module
@@ -276,6 +281,7 @@ import web.pihole_client as _pihole_client_module
 # Re-read helper modules from disk whenever this module is (hot) reloaded.
 importlib.reload(_event_store_module)
 importlib.reload(_claude_sessions_module)
+importlib.reload(_claude_session_purger_module)
 importlib.reload(_claude_stream_parser_module)
 importlib.reload(_claude_usage_module)
 importlib.reload(_claude_run_error_module)
@@ -291,6 +297,7 @@ importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
+from web.claude_session_purger import ClaudeSessionPurger  # noqa: E402  (after the reload on purpose)
 from web.claude_usage import ClaudeUsage  # noqa: E402  (after the reload on purpose)
 from web.claude_run import ClaudeRun  # noqa: E402  (after the reload on purpose)
 from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload on purpose)
@@ -465,6 +472,7 @@ class WebServer:
     _mfa_sessions: MfaSessions
     _claude_runner: ClaudeRunner
     _claude_usage: ClaudeUsage
+    _claude_purger: ClaudeSessionPurger
     _pihole: PiholeClient
     _files: FileBrowser
     _file_manager: FileManager
@@ -573,6 +581,7 @@ class WebServer:
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
         self._claude_usage = ClaudeUsage(_CLAUDE_HOME_DIR)
         self._claude_runner = ClaudeRunner()
+        self._claude_purger = ClaudeSessionPurger(_CLAUDE_HOME_DIR)
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
         self._drive_storage = DriveStorage()
@@ -688,8 +697,8 @@ class WebServer:
         self._mfa_sessions.restore(state.get(_RELOAD_STATE_MFA_SESSIONS, {}) or {})
         runner: object = state.get(_RELOAD_STATE_CLAUDE_RUNNER)
         if runner is not None:
-            # Keep the same runner, so requests still running stay visible and stoppable.
-            self._claude_runner = cast(ClaudeRunner, runner)
+            # Keep the same requests, so ones still running stay visible and stoppable.
+            self._claude_runner.adopt(cast(ClaudeRunner, runner))
 
     def update_iface(self, iface: MeshInterface, channel: channel_pb2.Channel) -> None:
         """Replaces the active interface and channel after a reconnect.
@@ -1279,6 +1288,26 @@ class WebServer:
         ))
         threading.Thread(target=self._claude_log_finish, args=(run,), daemon=True).start()
         return run
+
+    def _claude_delete_session(self, session_id: str) -> tuple[Response, int]:
+        """Permanently deletes a session that is not running, and replies with the outcome."""
+        error: str = ""
+        status: int = 200
+        removed: int = 0
+        if self._claude_reader.get_session(session_id) is None:
+            error, status = _CLAUDE_DELETE_ERR_NOT_FOUND, 404
+        elif (any(s["session_id"] == session_id for s in self._claude_reader.live_sessions())
+                or self._claude_runner.is_session_running(session_id)):
+            error, status = _CLAUDE_DELETE_ERR_LIVE, 409
+        else:
+            try:
+                removed = self._claude_purger.purge(session_id)
+                self._claude_runner.forget_session(session_id)
+                print(_CLAUDE_DELETE_LOG.format(session_id=session_id, removed=removed))
+            except OSError as exc:
+                error, status = _CLAUDE_DELETE_ERR_FAILED.format(error=exc), 500
+        body: dict = {"error": error} if error else {"deleted": session_id, "removed": removed}
+        return self._no_store(jsonify(body)), status
 
     @staticmethod
     def _claude_log_finish(run: ClaudeRun) -> None:
@@ -2187,6 +2216,17 @@ class WebServer:
             if detail is None:
                 return self._no_store(jsonify({"error": "No such Claude session."})), 404
             return self._no_store(jsonify(detail))
+
+        @self._app.route("/api/claude/sessions/<session_id>", methods=["DELETE"])
+        def api_claude_session_delete(session_id: str) -> tuple[Response, int]:
+            result: tuple[Response, int]
+            if not self._is_admin():
+                result = self._admin_auth_error()
+            elif not request.is_json:  # as for runs: another site cannot send this without a preflight
+                result = self._no_store(jsonify({"error": _CLAUDE_RUN_ERR_JSON})), 415
+            else:
+                result = self._claude_delete_session(session_id)
+            return result
 
         @self._app.route("/api/claude/usage", methods=["GET"])
         def api_claude_usage():
