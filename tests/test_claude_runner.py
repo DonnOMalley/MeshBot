@@ -315,7 +315,17 @@ class ClaudeRunApiTests(_FakeClaudeMixin, unittest.TestCase):
             passphrase="test-passphrase", config_file=self.config_path,
         )
         other.import_reload_state(state)
-        self.assertIs(other._claude_runner, self.server._claude_runner)
+        self.assertIs(other._claude_runner._runs, self.server._claude_runner._runs)
+
+    def test_forget_session_drops_its_finished_requests(self) -> None:
+        self._sign_in()
+        run_id: str = self._post({"prompt": "hi", "mode": "dontAsk"}).get_json()["id"]
+        runner = self.server._claude_runner
+        _wait_until_finished(runner.get(run_id))
+        session_id: str = runner.get(run_id).summary()["session_id"]
+        self.assertFalse(runner.is_session_running(session_id))
+        runner.forget_session(session_id)
+        self.assertIsNone(runner.get(run_id))
 
 
 if __name__ == "__main__":

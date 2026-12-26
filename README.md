@@ -229,7 +229,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Events    | `/events`   | Community events calendar (calendar or agenda view); opens on today's events. Organizers add/edit events, visitors submit events for review, anyone can upload photos while an event is happening, and organizers can add them afterwards. |
 | Survival  | `/survival` | Survival tips by topic (`survival/tips.json`), each linked to its source (a manual page or a web page). Manuals in `data/survival/` are served from there, so they work offline; a missing one links to its online copy. |
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
-| Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read the Claude Code sessions stored here. Admin only. |
+| Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read or delete the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders, or of an external drive: overview, folder tree or file-type groups, and details for each. Admin only. |
 | Files     | `/files`    | Your personal files in `1TB_1-copy/Files/` on the 500 GB external drive: browse, search, preview, download, upload files or whole folders, new folder, rename and delete. Drive login or admin. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
@@ -331,6 +331,7 @@ The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude
 - **Sign-in:** needs the admin login (see [Menus and admin sign-in](#menus-and-admin-sign-in)).
 - **All sessions summary** (top of the page): recorded cost, tokens in (new input plus cache writes), cache reads, tokens out, and the date range from the first session's start to the last activity. Totals cover every stored session, not just the filtered list, and include the tokens used by each session's subagents. Hover a token total for the exact count.
 - **List:** every session, most recent first, with its title, folder, last activity, number of turns, tokens used and subagents. Sessions that are open right now are marked **● open** or **● working**. Filter by title, folder or first prompt, and by date with **From**/**To** (filled in automatically with the first and last day in the history; a session shows when any of its activity falls in the range; **All dates** goes back to the full range). The list refreshes every 30 seconds.
+- **Delete session:** permanently erases the picked session from the computer: its conversation and subagent logs, file checkpoints, session folders, cached log lines and your prompts from it. Files Claude created or changed and memory notes it saved are kept, and Anthropic's own records are not affected. A running session cannot be deleted.
 - **Conversation:** click a session to read your prompts, Claude's replies and a one-line summary of each tool call (hide them with **Show tool calls**). Tool *results* (command output, file contents) and Claude's thinking are never sent to the browser, since that is where secrets are most likely to appear. Very long sessions show their newest 1,500 entries.
 - **Ask Claude** (top of the page): type a request, pick the **Folder** Claude works in (recent session folders are suggested) and the **Permissions**, then **Send** (or Ctrl+Enter). The server runs `claude -p` as the bot's user and streams everything back: replies, tool calls with their input, tool results (collapsed), and a final summary with cost, time, turns, tokens and denied tools. **Stop** ends the request and the commands it started. Recent requests are listed as chips, and reloading the page reattaches to one still running.
   - **Read only** (default) lets Claude read and search, and denies edits and shell commands. **Plan** only investigates and proposes. **Allow file edits** lets it edit files but not run commands. **Allow everything** (any command, no questions) appears only with `ClaudeAllowBypassPermissions = yes` in `meshbot.config`.
@@ -468,6 +469,7 @@ web/
     web_server.py               Flask web server
     event_store.py              Event storage (encrypted event JSON, plain images + EXIF)
     claude_sessions.py          Read-only reader for Claude Code sessions (~/.claude)
+    claude_session_purger.py    Permanently deletes one session and its traces
     claude_stream_parser.py     Turns `claude -p` stream-json into page events
     claude_run.py               One Ask Claude request (process + its events)
     claude_run_error.py         Error for a request that cannot start
@@ -520,6 +522,13 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.55 — 2026-12-26
+
+- **Claude** page: a signed-in admin can permanently delete a whole session with **Delete session** in the conversation header, after confirming.
+- It erases the conversation and subagent logs, file checkpoints, session folders, background job record, cached MCP log lines, and your prompts (and pasted text) from Claude Code's input history. Files the session created or changed, and memory notes it saved, are kept.
+- A session that is still running cannot be deleted.
+- Tests: the purge leaves other sessions alone, and the delete API is admin-only, JSON-only and refuses running sessions.
 
 ### v0.13.54 — 2026-12-25
 

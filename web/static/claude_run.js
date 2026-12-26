@@ -16,6 +16,7 @@ const _CL_RUN_STATUS_TEXT = {
 
 let _clRunModes = [];
 let _clRunId = null; // run shown in the output area
+let _clRunSession = null; // session of that run
 let _clRunNext = 0; // events of that run already shown
 let _clRunPoll = null;
 let _clRunTools = {}; // tool_use id → its row, so results attach under their call
@@ -65,6 +66,19 @@ function clAskContinue(id, title, cwd) {
   document.body.classList.remove("cl-reading");
   document.getElementById("cl-ask").scrollIntoView({ behavior: "smooth", block: "start" });
   document.getElementById("cl-prompt").focus();
+}
+
+// Called by claude.js after a session is deleted: drop whatever still shows it.
+function clAskForget(sessionId) {
+  if (_clResume && _clResume.id === sessionId) _clRunSetResume(null);
+  if (_clRunSession === sessionId) {
+    clearTimeout(_clRunPoll);
+    _clRunId = null;
+    _clRunSession = null;
+    document.getElementById("cl-run-messages").replaceChildren();
+    document.getElementById("cl-run-output").hidden = true;
+  }
+  _clRunLoadRuns(false);
 }
 
 // Like _clFetch, but for any method; sends JSON and sends a lapsed admin to sign in.
@@ -216,6 +230,7 @@ function _clRunApply(snapshot) {
   const wasAtBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   snapshot.events.forEach((e) => _clRunRender(box, e));
   _clRunNext = snapshot.next;
+  _clRunSession = snapshot.session_id;
   if (wasAtBottom) box.scrollTop = box.scrollHeight;
   _clRunHead(snapshot);
 

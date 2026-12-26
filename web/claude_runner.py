@@ -25,6 +25,7 @@ from common.constants import (
     _CLAUDE_RUN_MODE_ARG,
     _CLAUDE_RUN_PROMPT_MAX_LEN,
     _CLAUDE_RUN_RESUME_ARG,
+    _CLAUDE_RUN_STATUS_RUNNING,
     _CLAUDE_RUN_TIMEOUT_SECONDS,
 )
 from web.claude_run import ClaudeRun
@@ -174,6 +175,43 @@ class ClaudeRunner:
         with self._lock:
             result: ClaudeRun | None = self._runs.get(run_id)
         return result
+
+    def is_session_running(self, session_id: str) -> bool:
+        """Whether a request that is still running belongs to the session.
+
+        Args:
+            session_id: A Claude session ID.
+
+        Returns:
+            True while such a request runs.
+        """
+        return any(
+            s["status"] == _CLAUDE_RUN_STATUS_RUNNING and session_id in (s["session_id"], s["resume_id"])
+            for s in self.list_runs()
+        )
+
+    def forget_session(self, session_id: str) -> None:
+        """Drops the finished requests of a session, with their prompts and output.
+
+        Args:
+            session_id: A Claude session ID.
+        """
+        with self._lock:
+            for run in list(self._runs.values()):
+                summary: dict = run.summary()
+                if not run.is_running and session_id in (summary["session_id"], summary["resume_id"]):
+                    del self._runs[run.id]
+
+    def adopt(self, other: ClaudeRunner) -> None:
+        """Takes over the requests of the runner from before a web reload.
+
+        The old object keeps its old class, so newer methods would be missing on it.
+
+        Args:
+            other: The runner being replaced.
+        """
+        self._runs = other._runs
+        self._lock = other._lock
 
     def list_runs(self) -> list[dict]:
         """Summaries of the kept runs, newest first.
