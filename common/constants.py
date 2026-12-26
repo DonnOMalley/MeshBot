@@ -918,6 +918,13 @@ _CLAUDE_HISTORY_FILE: str = "history.jsonl"
 _CLAUDE_PASTE_CACHE_DIR: str = "paste-cache"
 _CLAUDE_DELETE_LOG: str = "[CLAUDE] Admin deleted session {session_id} ({removed} items)"
 _CLAUDE_DELETE_ERR_LIVE: str = "That session is still running. Stop or close it, then delete it."
+# A session must be quiet this long before it can be deleted: the backstop for a
+# running session that neither a status file nor a process command line reveals.
+_CLAUDE_DELETE_QUIET_SECONDS: float = 900.0
+_CLAUDE_PROC_DIR: str = "/proc"
+_CLAUDE_DELETE_ERR_RECENT: str = (
+    "That session was active recently, so it may still be running. It can be deleted in {minutes} min."
+)
 _CLAUDE_DELETE_ERR_NOT_FOUND: str = "No such Claude session."
 _CLAUDE_DELETE_ERR_FAILED: str = "Some of the session could not be deleted: {error}"
 # Plan usage (session and weekly limits), read from the account usage endpoint Claude Code's /usage uses.

@@ -265,6 +265,7 @@ from web.tile_cache import TileCache
 import web.event_store as _event_store_module
 import web.claude_sessions as _claude_sessions_module
 import web.claude_session_purger as _claude_session_purger_module
+import web.claude_session_guard as _claude_session_guard_module
 import web.claude_stream_parser as _claude_stream_parser_module
 import web.claude_usage as _claude_usage_module
 import web.claude_run_error as _claude_run_error_module
@@ -282,6 +283,7 @@ import web.pihole_client as _pihole_client_module
 importlib.reload(_event_store_module)
 importlib.reload(_claude_sessions_module)
 importlib.reload(_claude_session_purger_module)
+importlib.reload(_claude_session_guard_module)
 importlib.reload(_claude_stream_parser_module)
 importlib.reload(_claude_usage_module)
 importlib.reload(_claude_run_error_module)
@@ -298,6 +300,7 @@ importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
 from web.claude_session_purger import ClaudeSessionPurger  # noqa: E402  (after the reload on purpose)
+from web.claude_session_guard import ClaudeSessionGuard  # noqa: E402  (after the reload on purpose)
 from web.claude_usage import ClaudeUsage  # noqa: E402  (after the reload on purpose)
 from web.claude_run import ClaudeRun  # noqa: E402  (after the reload on purpose)
 from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload on purpose)
@@ -473,6 +476,7 @@ class WebServer:
     _claude_runner: ClaudeRunner
     _claude_usage: ClaudeUsage
     _claude_purger: ClaudeSessionPurger
+    _claude_guard: ClaudeSessionGuard
     _claude_session_lock: threading.Lock  # a session cannot be continued while it is deleted
     _pihole: PiholeClient
     _files: FileBrowser
@@ -583,6 +587,7 @@ class WebServer:
         self._claude_usage = ClaudeUsage(_CLAUDE_HOME_DIR)
         self._claude_runner = ClaudeRunner()
         self._claude_purger = ClaudeSessionPurger(_CLAUDE_HOME_DIR)
+        self._claude_guard = ClaudeSessionGuard(_CLAUDE_HOME_DIR)
         self._claude_session_lock = threading.Lock()
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
@@ -1291,6 +1296,11 @@ class WebServer:
         threading.Thread(target=self._claude_log_finish, args=(run,), daemon=True).start()
         return run
 
+    def _claude_delete_blocked(self, session_id: str) -> str:
+        """Why the session cannot be deleted now, or an empty string when it can."""
+        running: bool = self._claude_runner.is_session_running(session_id)
+        return _CLAUDE_DELETE_ERR_LIVE if running else self._claude_guard.blocked_reason(session_id)
+
     def _claude_delete_session(self, session_id: str) -> tuple[Response, int]:
         """Permanently deletes a session that is not running, and replies with the outcome."""
         error: str = ""
@@ -1298,10 +1308,10 @@ class WebServer:
         removed: int = 0
         if self._claude_reader.get_session(session_id) is None:
             error, status = _CLAUDE_DELETE_ERR_NOT_FOUND, 404
-        elif (any(s["session_id"] == session_id for s in self._claude_reader.live_sessions())
-                or self._claude_runner.is_session_running(session_id)):
-            error, status = _CLAUDE_DELETE_ERR_LIVE, 409
         else:
+            error = self._claude_delete_blocked(session_id)
+            status = 409 if error else 200
+        if not error:
             try:
                 removed = self._claude_purger.purge(session_id)
                 self._claude_runner.forget_session(session_id)
@@ -2217,6 +2227,7 @@ class WebServer:
             detail: dict | None = self._claude_reader.get_session(session_id)
             if detail is None:
                 return self._no_store(jsonify({"error": "No such Claude session."})), 404
+            detail["delete_blocked"] = self._claude_delete_blocked(session_id)
             return self._no_store(jsonify(detail))
 
         @self._app.route("/api/claude/sessions/<session_id>", methods=["DELETE"])

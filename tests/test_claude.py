@@ -5,12 +5,14 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from unittest.mock import MagicMock
 
 from meshtastic import channel_pb2
 
 from web.web_server import WebServer  # first: it reloads web.claude_sessions on import
+from web.claude_session_guard import ClaudeSessionGuard
 from web.claude_session_purger import ClaudeSessionPurger
 from web.claude_sessions import ClaudeSessionReader
 
@@ -141,6 +143,9 @@ class AdminAndClaudePageTests(unittest.TestCase):
             passphrase="test-passphrase", config_file=self.config_path,
         )
         self.server._claude_reader = ClaudeSessionReader(self.home)
+        self.server._claude_guard = ClaudeSessionGuard(
+            self.home, os.path.join(self.home, "tmp"), os.path.join(self.home, "proc")
+        )
         self.server._claude_purger = ClaudeSessionPurger(
             self.home, os.path.join(self.home, "tmp"), os.path.join(self.home, "cache")
         )
@@ -201,6 +206,19 @@ class AdminAndClaudePageTests(unittest.TestCase):
         self.assertEqual(detail["messages"][0]["text"], "Fix the map page")
         self.assertEqual(self.client.get("/api/claude/sessions/99999999-2222-3333-4444-555555555555").status_code, 404)
 
+    def _make_quiet(self) -> None:
+        then: float = time.time() - 3600
+        for folder, _folders, files in os.walk(os.path.join(self.home, "projects")):
+            for path in [folder, *(os.path.join(folder, name) for name in files)]:
+                os.utime(path, (then, then))
+
+    def test_recent_session_is_not_deleted(self) -> None:
+        self._sign_in()
+        url: str = f"/api/claude/sessions/{SID}"
+        self.assertIn("active recently", self.client.get(url).get_json()["delete_blocked"])
+        self.assertEqual(self.client.delete(url, json={}).status_code, 409)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
     def test_delete_needs_admin_and_json(self) -> None:
         url: str = f"/api/claude/sessions/{SID}"
         self.assertEqual(self.client.delete(url, json={}).status_code, 403)
@@ -210,6 +228,7 @@ class AdminAndClaudePageTests(unittest.TestCase):
 
     def test_delete_session(self) -> None:
         self._sign_in()
+        self._make_quiet()
         url: str = f"/api/claude/sessions/{SID}"
         self.assertEqual(self.client.delete(url, json={}).status_code, 200)
         self.assertEqual(self.client.get("/api/claude/sessions").get_json()["sessions"], [])
@@ -217,6 +236,7 @@ class AdminAndClaudePageTests(unittest.TestCase):
 
     def test_delete_holds_the_session_lock(self) -> None:
         self._sign_in()
+        self._make_quiet()
         held: list[bool] = []
         self.server._claude_purger.purge = lambda _sid: held.append(self.server._claude_session_lock.locked()) or 0
         self.client.delete(f"/api/claude/sessions/{SID}", json={})

@@ -45,23 +45,6 @@ class ClaudeSessionPurger:
     # endregion Constructor
 
     # region Protected Functions
-    def _session_paths(self, session_id: str) -> list[str]:
-        """Every file and folder that belongs to this session alone."""
-        paths: list[str] = []
-        home: str = glob.escape(self._home)
-        for pattern in _CLAUDE_PURGE_PATTERNS:
-            paths += glob.glob(os.path.join(home, pattern.format(id=session_id)))
-        paths += glob.glob(os.path.join(glob.escape(self._temp), "*", session_id))
-        # Background jobs and the status files of ended processes name their session inside.
-        for path in glob.glob(os.path.join(home, "jobs", "*", "state.json")):
-            if self._names_session(path, session_id):
-                paths.append(os.path.dirname(path))
-        for path in glob.glob(os.path.join(home, "sessions", "*.json")):
-            if self._names_session(path, session_id):
-                stem: str = path[: -len(".json")]
-                paths += [path, *glob.glob(glob.escape(stem) + ".*.key")]
-        return paths
-
     @staticmethod
     def _names_session(path: str, session_id: str) -> bool:
         """Whether the JSON file at *path* says it belongs to the session."""
@@ -170,6 +153,23 @@ class ClaudeSessionPurger:
     # endregion Protected Functions
 
     # region Public Functions
+    def session_paths(self, session_id: str) -> list[str]:
+        """Every file and folder that belongs to this session alone."""
+        paths: list[str] = []
+        home: str = glob.escape(self._home)
+        for pattern in _CLAUDE_PURGE_PATTERNS:
+            paths += glob.glob(os.path.join(home, pattern.format(id=session_id)))
+        paths += glob.glob(os.path.join(glob.escape(self._temp), "*", session_id))
+        # Background jobs and the status files of ended processes name their session inside.
+        for path in glob.glob(os.path.join(home, "jobs", "*", "state.json")):
+            if self._names_session(path, session_id):
+                paths.append(os.path.dirname(path))
+        for path in glob.glob(os.path.join(home, "sessions", "*.json")):
+            if self._names_session(path, session_id):
+                stem: str = path[: -len(".json")]
+                paths += [path, *glob.glob(glob.escape(stem) + ".*.key")]
+        return paths
+
     def purge(self, session_id: str) -> int:
         """Permanently deletes the session.
 
@@ -186,7 +186,7 @@ class ClaudeSessionPurger:
             OSError: When something could not be deleted or rewritten.
         """
         count: int = self._purge_history(session_id) + self._purge_logs(session_id)
-        paths: list[str] = self._session_paths(session_id)
+        paths: list[str] = self.session_paths(session_id)
         transcript: str = session_id + ".jsonl"
         for path in sorted(paths, key=lambda p: os.path.basename(p) == transcript):
             self._remove(path)
