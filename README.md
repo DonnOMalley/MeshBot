@@ -331,7 +331,7 @@ The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude
 - **Sign-in:** needs the admin login (see [Menus and admin sign-in](#menus-and-admin-sign-in)).
 - **All sessions summary** (top of the page): recorded cost, tokens in (new input plus cache writes), cache reads, tokens out, and the date range from the first session's start to the last activity. Totals cover every stored session, not just the filtered list, and include the tokens used by each session's subagents. Hover a token total for the exact count.
 - **List:** every session, most recent first, with its title, folder, last activity, number of turns, tokens used and subagents. Sessions that are open right now are marked **● open** or **● working**. Filter by title, folder or first prompt, and by date with **From**/**To** (filled in automatically with the first and last day in the history; a session shows when any of its activity falls in the range; **All dates** goes back to the full range). The list refreshes every 30 seconds.
-- **Delete session:** permanently erases the picked session from the computer: its conversation and subagent logs, file checkpoints, session folders, cached log lines and your prompts from it. Files Claude created or changed and memory notes it saved are kept, and Anthropic's own records are not affected. A running session cannot be deleted.
+- **Delete session:** permanently erases the picked session from the computer: its conversation and subagent logs, file checkpoints, session folders, cached log lines and your prompts from it. Files Claude created or changed and memory notes it saved are kept, and Anthropic's own records are not affected. A running session cannot be deleted, and as a safety buffer neither can one that was active in the last 15 minutes.
 - **Conversation:** click a session to read your prompts, Claude's replies and a one-line summary of each tool call (hide them with **Show tool calls**). Tool *results* (command output, file contents) and Claude's thinking are never sent to the browser, since that is where secrets are most likely to appear. Very long sessions show their newest 1,500 entries.
 - **Ask Claude** (top of the page): type a request, pick the **Folder** Claude works in (recent session folders are suggested) and the **Permissions**, then **Send** (or Ctrl+Enter). The server runs `claude -p` as the bot's user and streams everything back: replies, tool calls with their input, tool results (collapsed), and a final summary with cost, time, turns, tokens and denied tools. **Stop** ends the request and the commands it started. Recent requests are listed as chips, and reloading the page reattaches to one still running.
   - **Read only** (default) lets Claude read and search, and denies edits and shell commands. **Plan** only investigates and proposes. **Allow file edits** lets it edit files but not run commands. **Allow everything** (any command, no questions) appears only with `ClaudeAllowBypassPermissions = yes` in `meshbot.config`.
@@ -469,6 +469,7 @@ web/
     web_server.py               Flask web server
     event_store.py              Event storage (encrypted event JSON, plain images + EXIF)
     claude_sessions.py          Read-only reader for Claude Code sessions (~/.claude)
+    claude_session_guard.py     Refuses to delete a session that may be running
     claude_session_purger.py    Permanently deletes one session and its traces
     claude_stream_parser.py     Turns `claude -p` stream-json into page events
     claude_run.py               One Ask Claude request (process + its events)
@@ -522,6 +523,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.56 — 2026-12-26
+
+- **Claude** page: a session that may still be running can no longer be deleted. Besides the running sessions Claude Code reports, a session named on a running process's command line is refused, and so is one whose files changed in the last 15 minutes. The message says how long to wait.
+- Tests: each of those checks.
 
 ### v0.13.55 — 2026-12-26
 
