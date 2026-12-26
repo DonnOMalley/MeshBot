@@ -295,6 +295,20 @@ body.claude-page main.cl-main {
   margin-left: auto;
 }
 
+.cl-delete-btn {
+  margin-left: 0;
+  color: var(--error);
+}
+
+.cl-delete-btn:hover {
+  border-color: var(--error);
+}
+
+.cl-delete-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .cl-detail-meta {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

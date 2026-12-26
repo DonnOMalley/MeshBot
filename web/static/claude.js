@@ -1,4 +1,4 @@
-// ── Claude page — read-only list of the Claude Code sessions on this computer ──
+// ── Claude page — read (and delete) the Claude Code sessions on this computer ──
 // Admin only: the server returns 403 to anyone not signed in as admin.
 
 "use strict";
@@ -52,8 +52,8 @@ function refreshAll() {
 
 // Fetches JSON; a 403 means the admin sign-in lapsed (login changed or signed
 // out in another tab), so go to the sign-in page and come back here after.
-async function _clFetch(url) {
-  const res = await fetch(url);
+async function _clFetch(url, opts) {
+  const res = await fetch(url, opts);
   const result = await res.json();
   if (res.status === 403 && result.auth_required) {
     clearInterval(_clTimer);
@@ -266,6 +266,12 @@ function _clRenderDetail(detail) {
   cont.hidden = !s.cwd || typeof clAskContinue !== "function";
   cont.onclick = () => clAskContinue(s.id, s.title || s.first_prompt || "Untitled session", s.cwd);
 
+  const del = document.getElementById("cl-delete");
+  del.hidden = false;
+  del.disabled = Boolean(s.live);
+  del.title = s.live ? "A running session cannot be deleted" : "Permanently delete this session from this computer";
+  del.onclick = () => _clDelete(s.id, s.title || s.first_prompt || "Untitled session");
+
   const box = document.getElementById("cl-messages");
   const wasAtBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   const nodes = [];
@@ -286,6 +292,41 @@ function _clRenderDetail(detail) {
   box.replaceChildren(...nodes);
   if (wasAtBottom || !box.dataset.session || box.dataset.session !== s.id) box.scrollTop = box.scrollHeight;
   box.dataset.session = s.id;
+}
+
+// Permanently deletes a session, after asking.
+async function _clDelete(id, title) {
+  const ok = confirm(
+    `Permanently delete "${title}"?\n\nIts conversation, subagent logs, file checkpoints and your prompts from it are erased from this computer. This cannot be undone.\n\nFiles Claude created or changed, and memory notes it saved, are kept.`
+  );
+  if (!ok) return;
+  const button = document.getElementById("cl-delete");
+  button.disabled = true;
+  try {
+    await _clFetch("/api/claude/sessions/" + encodeURIComponent(id), { method: "DELETE", headers: { "Content-Type": "application/json" } });
+    _clSessions = _clSessions.filter((s) => s.id !== id);
+    if (_clSelected === id) _clCloseDetail();
+    if (typeof clAskForget === "function") clAskForget(id);
+    _clRenderList();
+    _clLoadList();
+  } catch (ex) {
+    button.disabled = false;
+    alert(ex.message);
+  }
+}
+
+// Empties the conversation panel.
+function _clCloseDetail() {
+  _clSelected = null;
+  _clSetExpanded(false);
+  document.body.classList.remove("cl-reading");
+  document.getElementById("cl-detail-title").textContent = "Conversation";
+  document.getElementById("cl-detail-meta").replaceChildren();
+  document.getElementById("cl-continue").hidden = true;
+  document.getElementById("cl-delete").hidden = true;
+  const box = document.getElementById("cl-messages");
+  delete box.dataset.session;
+  box.replaceChildren(_clEl("p", "cl-muted", "Pick a session to read it."));
 }
 
 // ── Small helpers ──
