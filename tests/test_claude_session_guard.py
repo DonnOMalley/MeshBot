@@ -49,6 +49,11 @@ class ClaudeSessionGuardTests(unittest.TestCase):
             os.remove(full)
             self._write(path)
 
+    def test_recent_job_record_blocks(self) -> None:
+        self._write(f"home/projects/-p/{SID}.jsonl")
+        self._write("home/jobs/aa/state.json", f'{{"sessionId": "{SID}"}}', age=60)
+        self.assertIn("active recently", self.guard.blocked_reason(SID))
+
     def test_process_naming_the_session_blocks_however_old(self) -> None:
         self._write(f"home/projects/-p/{SID}.jsonl")
         self._write("proc/123/cmdline", f"claude\0--resume={SID}\0")

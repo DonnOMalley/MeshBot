@@ -11,9 +11,8 @@ from common.constants import (
     _CLAUDE_DELETE_ERR_RECENT,
     _CLAUDE_DELETE_QUIET_SECONDS,
     _CLAUDE_PROC_DIR,
-    _CLAUDE_PURGE_PATTERNS,
-    _CLAUDE_TEMP_DIR,
 )
+from web.claude_session_purger import ClaudeSessionPurger
 from web.claude_sessions import ClaudeSessionReader
 
 _SECONDS_PER_MINUTE: int = 60
@@ -28,9 +27,8 @@ class ClaudeSessionGuard:
     """
 
     # region Protected Variables
-    _home: str
-    _temp: str
     _proc: str
+    _purger: ClaudeSessionPurger
     _reader: ClaudeSessionReader
     # endregion Protected Variables
 
@@ -43,8 +41,7 @@ class ClaudeSessionGuard:
             temp_dir: Claude Code's per-user temporary folder.
             proc_dir: Where the running processes are listed.
         """
-        self._home = os.path.expanduser(home_dir)
-        self._temp = temp_dir or _CLAUDE_TEMP_DIR.format(uid=os.getuid())
+        self._purger = ClaudeSessionPurger(home_dir, temp_dir)
         self._proc = proc_dir
         self._reader = ClaudeSessionReader(home_dir)
     # endregion Constructor
@@ -66,9 +63,7 @@ class ClaudeSessionGuard:
 
     def _last_activity(self, session_id: str) -> float:
         """When anything belonging to the session last changed (epoch seconds, 0 if nothing)."""
-        roots: list[str] = glob.glob(os.path.join(glob.escape(self._temp), "*", session_id))
-        for pattern in _CLAUDE_PURGE_PATTERNS:
-            roots += glob.glob(os.path.join(glob.escape(self._home), pattern.format(id=session_id)))
+        roots: list[str] = self._purger.session_paths(session_id)
         paths: list[str] = list(roots)
         for root in roots:
             for folder, folders, files in os.walk(root):
