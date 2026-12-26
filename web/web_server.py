@@ -473,6 +473,7 @@ class WebServer:
     _claude_runner: ClaudeRunner
     _claude_usage: ClaudeUsage
     _claude_purger: ClaudeSessionPurger
+    _claude_session_lock: threading.Lock  # a session cannot be continued while it is deleted
     _pihole: PiholeClient
     _files: FileBrowser
     _file_manager: FileManager
@@ -582,6 +583,7 @@ class WebServer:
         self._claude_usage = ClaudeUsage(_CLAUDE_HOME_DIR)
         self._claude_runner = ClaudeRunner()
         self._claude_purger = ClaudeSessionPurger(_CLAUDE_HOME_DIR)
+        self._claude_session_lock = threading.Lock()
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
         self._drive_storage = DriveStorage()
@@ -2225,7 +2227,8 @@ class WebServer:
             elif not request.is_json:  # as for runs: another site cannot send this without a preflight
                 result = self._no_store(jsonify({"error": _CLAUDE_RUN_ERR_JSON})), 415
             else:
-                result = self._claude_delete_session(session_id)
+                with self._claude_session_lock:
+                    result = self._claude_delete_session(session_id)
             return result
 
         @self._app.route("/api/claude/usage", methods=["GET"])
@@ -2255,7 +2258,8 @@ class WebServer:
                 return self._no_store(jsonify({"error": _CLAUDE_RUN_ERR_JSON})), 415
             body: dict = request.get_json(silent=True) or {}
             try:
-                run: ClaudeRun = self._claude_start_run(body if isinstance(body, dict) else {})
+                with self._claude_session_lock:
+                    run: ClaudeRun = self._claude_start_run(body if isinstance(body, dict) else {})
             except ClaudeRunError as exc:
                 return self._no_store(jsonify({"error": str(exc)})), 400
             return self._no_store(jsonify(run.snapshot(0))), 201

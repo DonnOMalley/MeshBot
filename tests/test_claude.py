@@ -215,6 +215,13 @@ class AdminAndClaudePageTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/claude/sessions").get_json()["sessions"], [])
         self.assertEqual(self.client.delete(url, json={}).status_code, 404)
 
+    def test_delete_holds_the_session_lock(self) -> None:
+        self._sign_in()
+        held: list[bool] = []
+        self.server._claude_purger.purge = lambda _sid: held.append(self.server._claude_session_lock.locked()) or 0
+        self.client.delete(f"/api/claude/sessions/{SID}", json={})
+        self.assertEqual(held, [True])
+
     def test_running_session_is_not_deleted(self) -> None:
         self._sign_in()
         _write_session(self.home, pid=os.getpid())
