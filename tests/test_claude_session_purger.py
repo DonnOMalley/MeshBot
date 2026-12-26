@@ -56,7 +56,7 @@ class ClaudeSessionPurgerTests(unittest.TestCase):
             "home/history.jsonl",
             {"sessionId": SID, "display": "secret", "pastedContents": {
                 "1": {"contentHash": "only"}, "2": {"contentHash": "shared"}}},
-            {"sessionId": OTHER, "display": "keep", "pastedContents": {"1": {"contentHash": "shared"}}},
+            {"sessionId": OTHER, "display": "keep only", "pastedContents": {"1": {"contentHash": "shared"}}},
             "not json",
         )
         only: str = self._write("home/paste-cache/only.txt", "x")

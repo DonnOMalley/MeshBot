@@ -123,6 +123,19 @@ class ClaudeSessionPurger:
                     hashes.add(name)
         return hashes
 
+    @staticmethod
+    def _records(lines: list[bytes]) -> list[dict]:
+        """The JSON objects among *lines*; anything else is skipped."""
+        records: list[dict] = []
+        for line in lines:
+            try:
+                rec: object = json.loads(line)
+            except ValueError:
+                rec = None
+            if isinstance(rec, dict):
+                records.append(rec)
+        return records
+
     def _purge_history(self, session_id: str) -> int:
         """Removes the session's prompts, and pasted text nothing else uses; returns how many."""
         path: str = os.path.join(self._home, _CLAUDE_HISTORY_FILE)
@@ -133,9 +146,9 @@ class ClaudeSessionPurger:
             kept, dropped = self._split_lines(path, session_id)
             if dropped:
                 unused: set[str] = self._paste_hashes(dropped)
-                for name in unused:
-                    if not any(name.encode() in line for line in kept):
-                        self._remove(os.path.join(self._home, _CLAUDE_PASTE_CACHE_DIR, name + ".txt"))
+                used: set[str] = self._paste_hashes(self._records(kept))
+                for name in unused - used:
+                    self._remove(os.path.join(self._home, _CLAUDE_PASTE_CACHE_DIR, name + ".txt"))
                 self._rewrite(path, kept)
                 count = len(dropped)
         return count
