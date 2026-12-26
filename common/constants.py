@@ -906,6 +906,20 @@ _CLAUDE_RUN_ERR_START: str = "Claude Code could not be started: {error}"
 _CLAUDE_RUN_ERR_NOT_FOUND: str = "That Claude request is no longer kept on the server."
 _CLAUDE_RUN_ERR_JSON: str = "Send the request as JSON."
 _CLAUDE_RUN_ERR_EXIT: str = "Claude Code exited with code {code}."
+# Deleting a session: every place under ~/.claude (and beside it) that holds its content.
+# {id} is the session ID; each pattern is a glob relative to the Claude home folder.
+_CLAUDE_PURGE_PATTERNS: tuple[str, ...] = (
+    "projects/*/{id}.jsonl", "projects/*/{id}", "file-history/{id}", "session-env/{id}",
+    "plans/{id}-drafts", "tasks/{id}", "todos/{id}*.json", "debug/{id}.txt",
+)
+_CLAUDE_TEMP_DIR: str = "/tmp/claude-{uid}"
+_CLAUDE_CLI_CACHE_DIR: str = "~/.cache/claude-cli-nodejs"
+_CLAUDE_HISTORY_FILE: str = "history.jsonl"
+_CLAUDE_PASTE_CACHE_DIR: str = "paste-cache"
+_CLAUDE_DELETE_LOG: str = "[CLAUDE] Admin deleted session {session_id} ({removed} items)"
+_CLAUDE_DELETE_ERR_LIVE: str = "That session is still running. Stop or close it, then delete it."
+_CLAUDE_DELETE_ERR_NOT_FOUND: str = "No such Claude session."
+_CLAUDE_DELETE_ERR_FAILED: str = "Some of the session could not be deleted: {error}"
 # Plan usage (session and weekly limits), read from the account usage endpoint Claude Code's /usage uses.
 _CLAUDE_CREDENTIALS_FILE: str = ".credentials.json"
 _CLAUDE_USAGE_URL: str = "https://api.anthropic.com/api/oauth/usage"
