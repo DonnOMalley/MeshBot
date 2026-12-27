@@ -164,6 +164,10 @@ class ClaudeOrphanCleaner:
     # endregion Protected Functions
 
     # region Public Functions
+    def use_lock(self, lock: threading.Lock) -> None:
+        """Replaces the lock held while a session is checked and deleted."""
+        self._lock = lock
+
     def orphans(self) -> list[str]:
         """Sessions with traces but no transcript, quiet long enough to delete.
 
@@ -193,7 +197,8 @@ class ClaudeOrphanCleaner:
             if stopped.is_set():
                 break
             with self._lock:
-                if session_id not in self._transcripts() and not self._blocked(session_id):
+                # Scanned again under the lock: the session may have been used since.
+                if session_id in self.orphans() and not self._blocked(session_id):
                     try:
                         removed += self._purger.purge(session_id)
                         self._forget(session_id)

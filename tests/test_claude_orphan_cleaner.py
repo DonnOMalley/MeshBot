@@ -110,6 +110,22 @@ class ClaudeOrphanCleanerTests(unittest.TestCase):
             self.cleaner.stop()
         self.assertEqual(done, [True])
 
+    def test_session_used_after_the_scan_is_left(self) -> None:
+        self._write(f"home/projects/-p/{KEPT}.jsonl", {})
+        self._history(GONE)
+        test: ClaudeOrphanCleanerTests = self
+
+        class TouchingLock:
+            def __enter__(self) -> None:
+                test._history(GONE, stamp=time.time())
+
+            def __exit__(self, *args: object) -> None:
+                pass
+
+        self.cleaner.use_lock(TouchingLock())
+        self.assertEqual(self.cleaner.clean(), 0)
+        self.assertIn(GONE, self._read(self._path("home/history.jsonl")))
+
     def test_running_sessions_are_left(self) -> None:
         self._write(f"home/projects/-p/{KEPT}.jsonl", {})
         history: str = self._history(GONE)

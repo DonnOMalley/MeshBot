@@ -157,6 +157,7 @@ from common.constants import (
     _CLAUDE_RUN_STARTED_LOG,
     _CONFIG_TRUE_VALUES,
     _RELOAD_STATE_CLAUDE_RUNNER,
+    _RELOAD_STATE_CLAUDE_LOCK,
     _LOG_DIR,
     _CONFIG_SECTION,
     _DEFAULT_CONFIG_FILE,
@@ -700,6 +701,7 @@ class WebServer:
             },
             _RELOAD_STATE_MFA_SESSIONS: self._mfa_sessions.snapshot(),
             _RELOAD_STATE_CLAUDE_RUNNER: self._claude_runner,
+            _RELOAD_STATE_CLAUDE_LOCK: self._claude_session_lock,
         }
 
     def import_reload_state(self, state: dict) -> None:
@@ -717,6 +719,11 @@ class WebServer:
         if runner is not None:
             # Keep the same requests, so ones still running stay visible and stoppable.
             self._claude_runner.adopt(cast(ClaudeRunner, runner))
+        lock: object = state.get(_RELOAD_STATE_CLAUDE_LOCK)
+        if lock is not None:
+            # Requests still running on the old server hold this lock, so share it.
+            self._claude_session_lock = cast(threading.Lock, lock)
+            self._claude_cleaner.use_lock(self._claude_session_lock)
 
     def update_iface(self, iface: MeshInterface, channel: channel_pb2.Channel) -> None:
         """Replaces the active interface and channel after a reconnect.
