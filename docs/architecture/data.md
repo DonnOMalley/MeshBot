@@ -1,0 +1,41 @@
+# Data and integrations
+
+There is no database server. State is JSON and text files.
+
+| Data | Where | Written by | Encrypted with `EncryptionKey` |
+|---|---|---|---|
+| Node database | `data/nodes.json` | node monitor, web purge | Yes |
+| Favourites | `data/favorites.json` | web | Yes |
+| Chat history | `data/<channel>.txt`, one per channel | monitors, web send | Yes |
+| Events | `data/Events/events.json`, `events_history.json` | web (bot commands only read) | Yes |
+| Event pictures, photos, EXIF | external drive 500GB_M2_1, under `media/` | web | No |
+| Drive files, trash, partial uploads | external drive 500GB_M2_1 | web | No |
+| Quote, joke, affirmation, history caches | `data/` | feed classes | No |
+| Map tiles | `data/tiles/` | tile cache | No |
+| Survival manuals | `data/survival/` | added by hand | No |
+| Console logs | `log/console_*.log` | console logger | No |
+| Encryption salt | `data/salt.bin` | encryption helper | Needed to read anything encrypted |
+| Claude Code sessions | `~/.claude` | Claude Code; web can delete | No |
+
+Writes are guarded by in-process locks. That is safe only while **one process** owns these files;
+splitting the application means giving each file a single owner first (see the
+[migration plan](../recommendation/migration-plan.md)).
+
+Losing `data/salt.bin` or the `EncryptionKey` makes the encrypted files unreadable, so any backup
+needs `data/` plus a safely stored copy of the key.
+
+## Outside services
+
+| Service | Used for | Offline behaviour |
+|---|---|---|
+| zenquotes.io, today.zenquotes.io | Quotes, Today in History | Cached copy |
+| jokeapi.dev, affirmations.dev | Jokes, affirmations | Cached copy |
+| opentopomap.org | Map tiles | Cached tiles |
+| Pi-hole API (local network) | Admin summary | Panel shows an error |
+| api.anthropic.com, Claude Code CLI | Claude page | Unavailable |
+| Cloudflare | Public access | Local network access still works |
+
+## Python dependencies
+
+`meshtastic` (which brings pypubsub and protobuf), `flask`, `cryptography`, `requests`.
+Versions are not pinned in `requirements.txt`.
