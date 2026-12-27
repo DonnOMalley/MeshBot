@@ -138,9 +138,14 @@ class ClaudeOrphanCleaner:
         return found
 
     def _transcripts(self) -> set[str]:
-        """IDs of the sessions that still have a transcript."""
-        paths: list[str] = glob.glob(os.path.join(glob.escape(self._home), "projects", "*", "*.jsonl"))
+        """IDs of the sessions that still have a transcript, their own or a subagent's."""
+        projects: str = os.path.join(glob.escape(self._home), "projects", "*")
+        paths: list[str] = glob.glob(os.path.join(projects, "*.jsonl"))
         names: set[str] = {os.path.basename(p)[: -len(".jsonl")] for p in paths}
+        # projects/<folder>/<sessionId>/subagents/...: keeping the session keeps these.
+        subagents: list[str] = glob.glob(os.path.join(projects, "*", "subagents", "**", "*.jsonl"), recursive=True)
+        root: str = os.path.join(self._home, "projects")
+        names.update(os.path.relpath(p, root).split(os.sep)[1] for p in subagents)
         # Other files must not count, or they would switch off the "no transcripts" safeguard.
         return {name for name in names if ClaudeSessionReader.is_valid_id(name)}
 

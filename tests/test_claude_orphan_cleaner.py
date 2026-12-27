@@ -128,6 +128,13 @@ class ClaudeOrphanCleanerTests(unittest.TestCase):
         self.assertEqual(self.cleaner.clean(), 0)
         self.assertIn(GONE, self._read(self._path("home/history.jsonl")))
 
+    def test_session_with_only_a_subagent_transcript_is_left(self) -> None:
+        self._write(f"home/projects/-p/{KEPT}.jsonl", {})
+        agent: str = self._write(f"home/projects/-p/{GONE}/subagents/agent-1.jsonl", {"sessionId": GONE})
+        self._history(GONE)
+        self.assertEqual(self.cleaner.clean(), 0)
+        self.assertTrue(os.path.exists(agent))
+
     def test_running_sessions_are_left(self) -> None:
         self._write(f"home/projects/-p/{KEPT}.jsonl", {})
         history: str = self._history(GONE)
