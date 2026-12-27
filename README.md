@@ -91,7 +91,7 @@ RangeTestDelay    = 1
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
 | `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
 | `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
-| `FileAccessUsername`    | Username for the Drive login (the **Drive** menu's Files page). Opens no Administration pages. |
+| `FileAccessUsername`    | Username for the Drive login (the **OL Cloud** menu: the Files page and the Photos link). Opens no Administration pages. |
 | `FileAccessPassword`    | Password for the Drive login. Leaving either key blank closes the Drive to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
@@ -303,7 +303,7 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 
 ### Menus and admin sign-in
 
-The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat), **Joy**, **History**, **Events**, **Drive** and **Administration**. A gear at its right end opens **Settings**, which holds the Settings, Bot Test and About pages. On a phone they all sit in the ☰ menu.
+The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat), **Joy**, **History**, **Events**, **OL Cloud** and **Administration**. A gear at its right end opens **Settings**, which holds the Settings, Bot Test and About pages. On a phone they all sit in the ☰ menu.
 
 - **Administration** (Dashboard, Console, Claude and Storage pages) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
 - Once you're signed in, Administration becomes a menu with Console, Claude, Storage and **Sign out**. You stay signed in until the browser closes or you sign out.
@@ -321,8 +321,10 @@ A second, narrower login for managing the mesh, set as `MeshAdminUsername` and `
 
 The **Drive** (the Files page) has its own login, set as `FileAccessUsername` and `FileAccessPassword` in `meshbot.config`, so you can open your files without the site admin login. It opens no Administration pages. While it is set, a signed-in site admin can use the Drive too.
 
-- Click **🔒 Drive** in the menu bar to sign in (`/drive/login`); opening `/files` while signed out goes there too. Once signed in, **Drive** becomes a menu with **Files** and **Sign out**.
-- Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs everyone out of the Drive. With either key blank the Drive is closed to everyone, admin included (there is no fallback to another login): the Drive menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
+- Click **🔒 OL Cloud** (OMalleyLand Cloud) in the menu bar to sign in (`/drive/login`); opening `/files` while signed out goes there too. Once signed in, **OL Cloud** becomes a menu with **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Sign out is on the Files page.
+- The Drive login only controls whether the menu shows the Photos link. The photo library has its own sign-in, which is what protects it.
+- `drive.omalleyland.com` can be pointed at the Files page by the reverse proxy; each host name has its own sign-in cookie.
+- Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs everyone out of the Drive. With either key blank the Drive is closed to everyone, admin included (there is no fallback to another login): the OL Cloud menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 
 ### Claude Sessions
 
@@ -355,7 +357,7 @@ The **Storage** page (`/storage`, in the **Administration** menu) shows how much
 
 ### Files
 
-The **Files** page (`/files`, in the **Drive** menu) is a personal cloud drive for the `Files/` folder on the 500 GB external drive (`<drive mount>/1TB_1-copy/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
+The **Files** page (`/files`, **Drive** in the **OL Cloud** menu) is a personal cloud drive for the `Files/` folder on the 500 GB external drive (`<drive mount>/1TB_1-copy/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
 
 - **Sign-in:** needs the Drive login or the admin login (see [Drive login](#drive-login)). Every listing, search and download checks it.
 - **Browse:** click a folder to open it; the path above the list takes you back up, and the browser's Back button works too (the folder is in the address, so a folder can be bookmarked). Sort by name, size or date by clicking a column heading. Folders always come first.
