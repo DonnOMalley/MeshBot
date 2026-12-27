@@ -524,6 +524,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.58 — 2026-12-27
+
+- Developer documentation added to the repository: the current architecture, and a proposal for splitting and hosting the application. No change to how MeshBot runs.
+
 ### v0.13.56 — 2026-12-26
 
 - **Claude** page: a session that may still be running can no longer be deleted. Besides the running sessions Claude Code reports, a session named on a running process's command line is refused, and so is one whose files changed in the last 15 minutes. The message says how long to wait.
