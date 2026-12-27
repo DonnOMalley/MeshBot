@@ -526,6 +526,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.59 — 2026-12-27
+
+- The **Drive** menu is now **OL Cloud** (OMalleyLand Cloud), holding **Drive** (the Files page) and **Photos**, which opens photos.omalleyland.com in a new tab. The menu appears after the Drive sign-in; the photo library keeps its own sign-in.
+
 ### v0.13.58 — 2026-12-27
 
 - Developer documentation added to the repository: the current architecture, and a proposal for splitting and hosting the application. No change to how MeshBot runs.
