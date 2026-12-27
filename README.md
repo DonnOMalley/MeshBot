@@ -340,6 +340,7 @@ The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude
   - **Continue this session** (on a conversation) sends the next request into that session, in its folder. After a request finishes, the next one continues it until you click **New session**.
   - Two requests can run at once, each for up to an hour. Requests are logged to the console. If `claude` is not found, set `ClaudePath` in `meshbot.config`.
   - Unlike stored conversations, the live output includes tool results, so treat the page like a terminal on this computer.
+- **Daily cleanup:** what is left of a session whose transcript is gone (prompts and pasted text in the input history, checkpoints, session folders, cached log lines) is permanently removed, first about a minute after the web server starts and then daily. Sessions with a transcript, running ones and any changed in the last 24 hours are left alone, and nothing is removed if no transcript can be found at all.
 - Claude Code deletes old sessions after `cleanupPeriodDays` in `~/.claude/settings.json` (30 days by default), so they also disappear from this page.
 - The session file format is internal to Claude Code and may change between versions; records the page does not recognise are skipped.
 - Like the Events passcode, the admin password and the session text travel unencrypted over plain HTTP. Use HTTPS (e.g. a reverse proxy) before signing in over the internet.
@@ -473,6 +474,7 @@ web/
     claude_sessions.py          Read-only reader for Claude Code sessions (~/.claude)
     claude_session_guard.py     Refuses to delete a session that may be running
     claude_session_purger.py    Permanently deletes one session and its traces
+    claude_orphan_cleaner.py    Daily removal of leftovers from sessions with no transcript
     claude_stream_parser.py     Turns `claude -p` stream-json into page events
     claude_run.py               One Ask Claude request (process + its events)
     claude_run_error.py         Error for a request that cannot start
