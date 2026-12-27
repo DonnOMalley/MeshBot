@@ -528,6 +528,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.61 — 2026-12-27
+
+- Visiting **drive.omalleyland.com** now gives a files-only view: a light **OL Cloud** header and no menu. Other pages and requests are not available on that host name; the rest of MeshBot is unchanged on its other addresses.
+
 ### v0.13.60 — 2026-12-27
 
 - Once a day the web server removes what is left of Claude Code sessions whose transcript is gone, for example after Claude Code deletes an old one: typed prompts and pasted text in its input history, checkpoints, session folders and cached log lines. It first runs a minute after the web server starts.
