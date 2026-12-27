@@ -88,8 +88,18 @@ class ClaudeOrphanCleaner:
             records = []
         return records
 
+    @staticmethod
+    def _mtime(path: str) -> float:
+        """When the file last changed; now if it cannot be read, so its sessions are left alone."""
+        result: float
+        try:
+            result = os.path.getmtime(path)
+        except OSError:
+            result = time.time()
+        return result
+
     def _traces(self) -> dict[str, float]:
-        """Every session ID found anywhere, with the time of its last prompt (0 if none)."""
+        """Every session ID found anywhere, with the time it was last known to be active (0 if unknown)."""
         found: dict[str, float] = {}
         home: str = glob.escape(self._home)
         patterns: list[str] = [os.path.join(home, p) for p in _CLAUDE_PURGE_PATTERNS]
@@ -99,12 +109,19 @@ class ClaudeOrphanCleaner:
             for path in glob.glob(pattern.format(id="*")):
                 found.setdefault(os.path.basename(path)[:_SESSION_ID_LEN], 0.0)
         logs: list[str] = glob.glob(os.path.join(glob.escape(self._cache), "*", "*", "*.jsonl"))
-        for path in [os.path.join(self._home, _CLAUDE_HISTORY_FILE), *logs]:
+        history: str = os.path.join(self._home, _CLAUDE_HISTORY_FILE)
+        for path in [history, *logs]:
+            # Every prompt rewrites the history file, so its own time only counts
+            # for a record that has no usable timestamp.
+            changed: float = ClaudeOrphanCleaner._mtime(path) if os.path.exists(path) else 0.0
             for rec in self._json_records(path):
                 session_id: object = rec.get("sessionId")
                 if isinstance(session_id, str):
                     stamp: object = rec.get("timestamp")
-                    used: float = stamp / _MS_PER_SECOND if isinstance(stamp, (int, float)) else 0.0
+                    timed: bool = isinstance(stamp, (int, float))
+                    used: float = stamp / _MS_PER_SECOND if timed else changed
+                    if path != history:
+                        used = max(used, changed)
                     found[session_id] = max(found.get(session_id, 0.0), used)
         for path in [*glob.glob(os.path.join(home, "jobs", "*", "state.json")),
                      *glob.glob(os.path.join(home, "sessions", "*.json"))]:
@@ -171,7 +188,10 @@ class ClaudeOrphanCleaner:
         """
         sessions: int = 0
         removed: int = 0
+        stopped: threading.Event = self._stopped
         for session_id in self.orphans():
+            if stopped.is_set():
+                break
             with self._lock:
                 if session_id not in self._transcripts() and not self._blocked(session_id):
                     try:
@@ -191,7 +211,13 @@ class ClaudeOrphanCleaner:
         self._thread.start()
 
     def stop(self) -> None:
-        """Ends the daily cleanup. Safe to call twice."""
+        """Ends the daily cleanup and waits for one in progress. Safe to call twice.
+
+        A clean in progress stops after the session it is on, so a replacement
+        server never purges alongside this one.
+        """
         self._stopped.set()
-        self._thread = None
+        if self._thread is not None:
+            self._thread.join()
+            self._thread = None
     # endregion Public Functions

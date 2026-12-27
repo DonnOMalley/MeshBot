@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 from web.claude_orphan_cleaner import ClaudeOrphanCleaner
 
@@ -82,6 +83,32 @@ class ClaudeOrphanCleanerTests(unittest.TestCase):
         self._history(GONE)
         self._write(f"home/session-env/{GONE}/env", {}, mtime=time.time())
         self.assertEqual(self.cleaner.clean(), 0)
+
+    def test_recently_written_trace_without_a_numeric_timestamp_is_left(self) -> None:
+        self._write(f"home/projects/-p/{KEPT}.jsonl", {})
+        log: str = self._write("cache/-p/mcp/1.jsonl", {"sessionId": GONE, "timestamp": "text"}, mtime=time.time())
+        self.assertEqual(self.cleaner.orphans(), [])
+        os.utime(log, (OLD, OLD))
+        self.assertEqual(self.cleaner.orphans(), [GONE])
+        self._write("home/history.jsonl", {"sessionId": GONE}, mtime=time.time())
+        self.assertEqual(self.cleaner.orphans(), [])
+
+    def test_stop_waits_for_a_clean_in_progress(self) -> None:
+        started: threading.Event = threading.Event()
+        done: list[bool] = []
+
+        def slow_clean() -> int:
+            started.set()
+            time.sleep(0.2)
+            done.append(True)
+            return 0
+
+        with patch("web.claude_orphan_cleaner._CLAUDE_CLEANUP_FIRST_DELAY_SECONDS", 0.0), \
+                patch.object(self.cleaner, "clean", slow_clean):
+            self.cleaner.start()
+            self.assertTrue(started.wait(5))
+            self.cleaner.stop()
+        self.assertEqual(done, [True])
 
     def test_running_sessions_are_left(self) -> None:
         self._write(f"home/projects/-p/{KEPT}.jsonl", {})
