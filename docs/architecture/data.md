@@ -15,7 +15,7 @@ There is no database server. State is JSON and text files.
 | Survival manuals | `data/survival/` | added by hand | No |
 | Console logs | `log/console_*.log` | console logger | No |
 | Encryption salt | `data/salt.bin` | encryption helper | Needed to read anything encrypted |
-| Claude Code sessions | `~/.claude` | Claude Code; web can delete | No |
+| Claude Code sessions | `~/.claude` | Claude Code; web deletes on request and cleans up leftovers daily | No |
 
 Writes are guarded by in-process locks. That is safe only while **one process** owns these files;
 splitting the application means giving each file a single owner first (see the

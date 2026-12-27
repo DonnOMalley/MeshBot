@@ -316,6 +316,8 @@ class ClaudeRunApiTests(_FakeClaudeMixin, unittest.TestCase):
         )
         other.import_reload_state(state)
         self.assertIs(other._claude_runner._runs, self.server._claude_runner._runs)
+        self.assertIs(other._claude_session_lock, self.server._claude_session_lock)
+        self.assertIs(other._claude_cleaner._lock, self.server._claude_session_lock)
 
     def test_forget_session_drops_its_finished_requests(self) -> None:
         self._sign_in()

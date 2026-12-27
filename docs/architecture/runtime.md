@@ -10,6 +10,7 @@
 | Feed pollers | `ZenQuotesApi`, `TodayInHistoryApi` | Refresh cached content |
 | Tile refresh | `TileCache` | Keeps cached map tiles current |
 | Reply timers | command handlers | Space out multi-part replies and range tests |
+| Claude cleanup | `ClaudeOrphanCleaner` | Daily removal of leftovers from sessions with no transcript |
 | Claude runs | `ClaudeRunner` | One subprocess per request, with reader threads |
 | Drive scans | `DriveStorage` | Background size scan of an external drive |
 

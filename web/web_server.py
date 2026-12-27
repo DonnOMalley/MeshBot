@@ -157,6 +157,7 @@ from common.constants import (
     _CLAUDE_RUN_STARTED_LOG,
     _CONFIG_TRUE_VALUES,
     _RELOAD_STATE_CLAUDE_RUNNER,
+    _RELOAD_STATE_CLAUDE_LOCK,
     _LOG_DIR,
     _CONFIG_SECTION,
     _DEFAULT_CONFIG_FILE,
@@ -267,6 +268,7 @@ import web.event_store as _event_store_module
 import web.claude_sessions as _claude_sessions_module
 import web.claude_session_purger as _claude_session_purger_module
 import web.claude_session_guard as _claude_session_guard_module
+import web.claude_orphan_cleaner as _claude_orphan_cleaner_module
 import web.claude_stream_parser as _claude_stream_parser_module
 import web.claude_usage as _claude_usage_module
 import web.claude_run_error as _claude_run_error_module
@@ -285,6 +287,7 @@ importlib.reload(_event_store_module)
 importlib.reload(_claude_sessions_module)
 importlib.reload(_claude_session_purger_module)
 importlib.reload(_claude_session_guard_module)
+importlib.reload(_claude_orphan_cleaner_module)
 importlib.reload(_claude_stream_parser_module)
 importlib.reload(_claude_usage_module)
 importlib.reload(_claude_run_error_module)
@@ -302,6 +305,7 @@ importlib.reload(_pihole_client_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
 from web.claude_session_purger import ClaudeSessionPurger  # noqa: E402  (after the reload on purpose)
 from web.claude_session_guard import ClaudeSessionGuard  # noqa: E402  (after the reload on purpose)
+from web.claude_orphan_cleaner import ClaudeOrphanCleaner  # noqa: E402  (after the reload on purpose)
 from web.claude_usage import ClaudeUsage  # noqa: E402  (after the reload on purpose)
 from web.claude_run import ClaudeRun  # noqa: E402  (after the reload on purpose)
 from web.claude_run_error import ClaudeRunError  # noqa: E402  (after the reload on purpose)
@@ -478,6 +482,7 @@ class WebServer:
     _claude_usage: ClaudeUsage
     _claude_purger: ClaudeSessionPurger
     _claude_guard: ClaudeSessionGuard
+    _claude_cleaner: ClaudeOrphanCleaner
     _claude_session_lock: threading.Lock  # a session cannot be continued while it is deleted
     _pihole: PiholeClient
     _files: FileBrowser
@@ -590,6 +595,10 @@ class WebServer:
         self._claude_purger = ClaudeSessionPurger(_CLAUDE_HOME_DIR)
         self._claude_guard = ClaudeSessionGuard(_CLAUDE_HOME_DIR)
         self._claude_session_lock = threading.Lock()
+        self._claude_cleaner = ClaudeOrphanCleaner(
+            _CLAUDE_HOME_DIR, self._claude_delete_blocked,
+            lambda session_id: self._claude_runner.forget_session(session_id), self._claude_session_lock,
+        )
         log_dir: str = os.path.dirname(console_logger.log_path) if console_logger is not None else _LOG_DIR
         self._storage = StorageScanner({"data": data_dir, "log": log_dir})
         self._drive_storage = DriveStorage()
@@ -657,10 +666,12 @@ class WebServer:
         self._http_server = make_server(_WEB_SERVER_HOST, self._port, self._app, threaded=True)
         self._server_thread = threading.Thread(target=self._http_server.serve_forever, daemon=True)
         self._server_thread.start()
+        self._claude_cleaner.start()
         print(_WEB_SERVER_STARTED.format(web_url=build_web_dashboard_url(self._display_host, self._port)))
 
     def stop(self) -> None:
         """Stops serving requests and releases the port. Safe to call twice."""
+        self._claude_cleaner.stop()
         if self._http_server is not None:
             self._http_server.shutdown()
             self._http_server.server_close()
@@ -690,6 +701,7 @@ class WebServer:
             },
             _RELOAD_STATE_MFA_SESSIONS: self._mfa_sessions.snapshot(),
             _RELOAD_STATE_CLAUDE_RUNNER: self._claude_runner,
+            _RELOAD_STATE_CLAUDE_LOCK: self._claude_session_lock,
         }
 
     def import_reload_state(self, state: dict) -> None:
@@ -707,6 +719,11 @@ class WebServer:
         if runner is not None:
             # Keep the same requests, so ones still running stay visible and stoppable.
             self._claude_runner.adopt(cast(ClaudeRunner, runner))
+        lock: object = state.get(_RELOAD_STATE_CLAUDE_LOCK)
+        if lock is not None:
+            # Requests still running on the old server hold this lock, so share it.
+            self._claude_session_lock = cast(threading.Lock, lock)
+            self._claude_cleaner.use_lock(self._claude_session_lock)
 
     def update_iface(self, iface: MeshInterface, channel: channel_pb2.Channel) -> None:
         """Replaces the active interface and channel after a reconnect.

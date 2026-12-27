@@ -455,6 +455,7 @@ _RELOAD_STATE_SECRET_KEY: str = "secret_key"
 _RELOAD_STATE_WEB_USERS: str = "web_users"
 _RELOAD_STATE_MFA_SESSIONS: str = "mfa_sessions"
 _RELOAD_STATE_CLAUDE_RUNNER: str = "claude_runner"
+_RELOAD_STATE_CLAUDE_LOCK: str = "claude_session_lock"
 # Written only by a bot that handles SIGUSR1; reload_web.sh refuses to signal without it.
 _WEB_RELOAD_PID_FILE: str = "data/meshbot.pid"
 _MSG_WEB_RELOAD_REQUESTED: str = "[WEB] Reload requested - reloading dashboard code..."
@@ -928,6 +929,14 @@ _CLAUDE_DELETE_ERR_RECENT: str = (
     "That session was active recently, so it may still be running. It can be deleted in {minutes} min."
 )
 _CLAUDE_DELETE_ERR_NOT_FOUND: str = "No such Claude session."
+# Daily cleanup of what is left of sessions whose transcript Claude Code has removed.
+# The first run waits a little, so a server that is started and stopped at once never cleans.
+_CLAUDE_CLEANUP_FIRST_DELAY_SECONDS: float = 60.0
+_CLAUDE_CLEANUP_INTERVAL_SECONDS: float = 86400.0
+# A session without a transcript is left alone until it has been quiet this long.
+_CLAUDE_CLEANUP_MIN_AGE_SECONDS: float = 86400.0
+_CLAUDE_CLEANUP_LOG: str = "[CLAUDE] Daily cleanup removed what was left of {sessions} session(s) ({removed} items)"
+_CLAUDE_CLEANUP_ERR_LOG: str = "[CLAUDE] Daily cleanup failed: {error}"
 _CLAUDE_DELETE_ERR_FAILED: str = "Some of the session could not be deleted: {error}"
 # Plan usage (session and weekly limits), read from the account usage endpoint Claude Code's /usage uses.
 _CLAUDE_CREDENTIALS_FILE: str = ".credentials.json"
