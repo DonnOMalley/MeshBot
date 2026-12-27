@@ -1752,6 +1752,10 @@ main > section:last-child #chat-messages {
   .bot-description {
     display: none;
   }
+  /* The Drive's own host name keeps it: it says the page belongs to the bot. */
+  .bot-description.drive-host-note {
+    display: inline;
+  }
   #refresh-label {
     display: none;
   }

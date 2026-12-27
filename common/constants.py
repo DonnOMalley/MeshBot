@@ -737,6 +737,11 @@ _FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set FileAccessUserna
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
 # The photo library linked from the OL Cloud menu. It has its own sign-in.
 _PHOTOS_URL: str = "https://photos.omalleyland.com"
+# Visitors who arrive by this host name get the Drive and nothing else.
+_DRIVE_HOST: str = "drive.omalleyland.com"
+_DRIVE_HOST_HOME: str = "/files"
+_DRIVE_HOST_PATHS: tuple[str, ...] = (_DRIVE_HOST_HOME, _FILE_ACCESS_LOGIN_PATH, _FILE_ACCESS_LOGOUT_PATH, "/api/files")
+_DRIVE_HOST_PATH_PREFIXES: tuple[str, ...] = ("/api/files/", "/static/", "/images/")
 # endregion Drive login
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same

@@ -137,6 +137,10 @@ from common.constants import (
     _FILE_ACCESS_LOGIN_TITLE,
     _FILE_ACCESS_LOGOUT_PATH,
     _PHOTOS_URL,
+    _DRIVE_HOST,
+    _DRIVE_HOST_HOME,
+    _DRIVE_HOST_PATHS,
+    _DRIVE_HOST_PATH_PREFIXES,
     _FILE_ACCESS_PASSWORD_CONFIG_KEY,
     _FILE_ACCESS_SESSION_KEY,
     _FILE_ACCESS_USERNAME_CONFIG_KEY,
@@ -1229,6 +1233,29 @@ class WebServer:
         value: str = (self._config_passcode(_PIHOLE_ENABLED_CONFIG_KEY) or "").lower()
         return value in _CONFIG_TRUE_VALUES
 
+    @staticmethod
+    def _is_drive_host() -> bool:
+        """True when this request came in by the Drive's own host name."""
+        host: str = request.host.split(":")[0].rstrip(".").lower()
+        return host == _DRIVE_HOST
+
+    def _limit_drive_host(self) -> Response | tuple[str, int] | None:
+        """On the Drive's host name, refuses everything that is not part of the Drive.
+
+        Returns:
+            None to carry on with the request; otherwise a redirect to the Files
+            page for a page visit, or "not found" for API calls and changes.
+        """
+        result: Response | tuple[str, int] | None = None
+        path: str = request.path
+        allowed: bool = path in _DRIVE_HOST_PATHS or path.startswith(_DRIVE_HOST_PATH_PREFIXES)
+        if self._is_drive_host() and not allowed:
+            if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
+                result = redirect(_DRIVE_HOST_HOME)
+            else:
+                result = ("", HTTPStatus.NOT_FOUND)
+        return result
+
     def _template_context(self) -> dict[str, object]:
         """Values every page template gets: admin sign-in state and the Pi-hole link.
 
@@ -1245,6 +1272,7 @@ class WebServer:
             "files_link_enabled": _FILES_LINK_ENABLED,
             "files_link_disabled_title": _FILES_LINK_DISABLED_TITLE,
             "photos_url": _PHOTOS_URL,
+            "drive_only": self._is_drive_host(),
             "pihole_admin_url": pihole_url,
             "mfa_enabled": self._mfa_server_secret() is not None,
         }
@@ -1613,6 +1641,7 @@ class WebServer:
 
     def _register_routes(self) -> None:
         """Registers all URL routes on the Flask application."""
+        self._app.before_request(self._limit_drive_host)
 
         @self._app.route("/")
         def index():
