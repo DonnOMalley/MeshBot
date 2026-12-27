@@ -34,8 +34,9 @@ sequenceDiagram
     M->>M: write PID file, wait in main loop
 ```
 
-On Ctrl+C or a service stop (SIGINT) the bot stops its monitors, sends a sign-off, restores the
-radio's original settings and saves the node database.
+On Ctrl+C or a service stop (SIGINT) the bot stops its monitors and saves the node database. Only
+when a bot channel was found does it also send a sign-off and, unless `NoNodeInit` is set, restore
+the radio's original settings.
 
 Two channels are in play. The **primary** channel is listen-only: its messages are logged and shown
 publicly. The **bot channel** (the `Channel` config key) is where commands are answered; reading or
@@ -81,7 +82,7 @@ transports. Handlers also check for web packets so they do not start timers or r
 stateDiagram-v2
     [*] --> Running
     Running --> Reconnecting: connection lost
-    Reconnecting --> Running: serial reopened, monitors rebuilt, web server given new interface
+    Reconnecting --> Running: serial reopened, bot channel, DM and node monitors rebuilt (not the primary one)
     Running --> Reloading: SIGUSR1 (reload_web.sh)
     Reloading --> Running: new WebServer, session state carried over
     Running --> [*]: SIGINT
