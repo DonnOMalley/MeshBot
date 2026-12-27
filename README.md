@@ -528,6 +528,12 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.60 — 2026-12-27
+
+- Once a day the web server removes what is left of Claude Code sessions whose transcript is gone, for example after Claude Code deletes an old one: typed prompts and pasted text in its input history, checkpoints, session folders and cached log lines. It first runs a minute after the web server starts.
+- Sessions that still have a transcript, are running, or changed in the last 24 hours are left alone. Memory notes and the files a session created are kept. Nothing is removed if no transcript at all can be found.
+- Tests: what counts as a leftover, and what is left alone.
+
 ### v0.13.59 — 2026-12-27
 
 - The **Drive** menu is now **OL Cloud** (OMalleyLand Cloud), holding **Drive** (the Files page) and **Photos**, which opens photos.omalleyland.com in a new tab. The menu appears after the Drive sign-in; the photo library keeps its own sign-in.
