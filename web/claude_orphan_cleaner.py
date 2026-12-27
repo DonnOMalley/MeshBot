@@ -118,7 +118,8 @@ class ClaudeOrphanCleaner:
                 session_id: object = rec.get("sessionId")
                 if isinstance(session_id, str):
                     stamp: object = rec.get("timestamp")
-                    timed: bool = isinstance(stamp, (int, float))
+                    # bool is an int to Python; it, zero, negatives and NaN are not times.
+                    timed: bool = type(stamp) in (int, float) and stamp > 0
                     used: float = stamp / _MS_PER_SECOND if timed else changed
                     if path != history:
                         used = max(used, changed)

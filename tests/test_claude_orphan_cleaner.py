@@ -90,8 +90,10 @@ class ClaudeOrphanCleanerTests(unittest.TestCase):
         self.assertEqual(self.cleaner.orphans(), [])
         os.utime(log, (OLD, OLD))
         self.assertEqual(self.cleaner.orphans(), [GONE])
-        self._write("home/history.jsonl", {"sessionId": GONE}, mtime=time.time())
-        self.assertEqual(self.cleaner.orphans(), [])
+        for bad in (None, True, False, 0, -1, float("nan")):
+            record: dict = {"sessionId": GONE} if bad is None else {"sessionId": GONE, "timestamp": bad}
+            self._write("home/history.jsonl", record, mtime=time.time())
+            self.assertEqual(self.cleaner.orphans(), [], f"timestamp {bad!r}")
 
     def test_stop_waits_for_a_clean_in_progress(self) -> None:
         started: threading.Event = threading.Event()
