@@ -729,11 +729,13 @@ _FILE_ACCESS_LOGIN_PATH: str = "/drive/login"
 _FILE_ACCESS_LOGOUT_PATH: str = "/drive/logout"
 _FILE_ACCESS_DEFAULT_NEXT: str = "/files"
 _FILE_ACCESS_LOGIN_PAGE_ID: str = "drive_login"
-_FILE_ACCESS_LOGIN_TITLE: str = "Drive"
-_FILE_ACCESS_LOGIN_TEXT: str = "Sign in to browse, download and upload files on the Drive."
+_FILE_ACCESS_LOGIN_TITLE: str = "OL Cloud"
+_FILE_ACCESS_LOGIN_TEXT: str = "Sign in to use OMalleyLand Cloud: your files on the Drive, and Photos."
 _FILE_ACCESS_AUTH_REQUIRED: str = "Sign in to the Drive to see this."
 _FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set FileAccessUsername and FileAccessPassword in meshbot.config to turn it on."
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
+# The photo library linked from the OL Cloud menu. It has its own sign-in.
+_PHOTOS_URL: str = "https://photos.omalleyland.com"
 # endregion Drive login
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same

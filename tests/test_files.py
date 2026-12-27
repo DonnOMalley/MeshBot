@@ -246,6 +246,7 @@ class DriveLoginTests(unittest.TestCase):
         html: str = self.client.get("/").get_data(as_text=True)
         self.assertIn('href="/drive/login?next=/files"', html)
         self.assertNotIn('href="/files"', html)
+        self.assertNotIn("photos.omalleyland.com", html)
         self.assertEqual(self.client.get("/api/files").status_code, 403)
 
     def test_sign_in_opens_files_only(self) -> None:
@@ -254,9 +255,10 @@ class DriveLoginTests(unittest.TestCase):
         self.assertIn('src="/static/files.js"', html)
         self.assertIn('href="/drive/logout"', html)
         self.assertNotIn('href="/admin/logout"', html)
-        # Drive is a plain nav link to /files, not a dropdown.
-        self.assertRegex(html, r'<a href="/files" class="nav-link[^"]*">[^<]*Drive</a>')
-        self.assertNotRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*Drive')
+        # OL Cloud is a dropdown holding Drive and Photos; Photos opens in a new tab.
+        self.assertRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*OL Cloud')
+        self.assertRegex(html, r'<a href="/files" class="nav-dropdown-item[^"]*" role="menuitem">[^<]*Drive</a>')
+        self.assertRegex(html, r'<a href="https://photos\.omalleyland\.com" [^>]*target="_blank" rel="noopener">[^<]*Photos</a>')
         self.assertEqual(self.client.get("/api/files?path=Archive").status_code, 200)
         res = self.client.post("/api/files/folder", json={"path": "", "name": "Taxes"}, headers=WRITE_HEADERS)
         self.assertEqual(res.get_json(), {"path": "Taxes"})
@@ -299,6 +301,7 @@ class DriveLoginTests(unittest.TestCase):
         html: str = self.client.get("/").get_data(as_text=True)
         self.assertNotIn("/drive/login", html)
         self.assertNotIn('href="/files"', html)
+        self.assertNotIn("photos.omalleyland.com", html)
 
     def test_disabled_link(self) -> None:
         with patch("web.web_server._FILES_LINK_ENABLED", False):
@@ -306,9 +309,11 @@ class DriveLoginTests(unittest.TestCase):
             self._drive_sign_in()
             signed_in: str = self.client.get("/").get_data(as_text=True)
         for html in (signed_out, signed_in):
-            self.assertIn('class="nav-link disabled"', html)
             self.assertNotIn('href="/files"', html)
-            self.assertNotIn("/drive/login", html)
+        # Signing in is still offered, so Photos stays reachable.
+        self.assertIn("/drive/login", signed_out)
+        self.assertIn('class="nav-dropdown-item disabled"', signed_in)
+        self.assertIn("photos.omalleyland.com", signed_in)
 
     def test_files_not_in_admin_menu(self) -> None:
         self.client.post("/admin/login", data={"username": USERNAME, "password": PASSWORD})

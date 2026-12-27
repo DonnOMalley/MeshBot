@@ -136,6 +136,7 @@ from common.constants import (
     _FILE_ACCESS_LOGIN_TEXT,
     _FILE_ACCESS_LOGIN_TITLE,
     _FILE_ACCESS_LOGOUT_PATH,
+    _PHOTOS_URL,
     _FILE_ACCESS_PASSWORD_CONFIG_KEY,
     _FILE_ACCESS_SESSION_KEY,
     _FILE_ACCESS_USERNAME_CONFIG_KEY,
@@ -1226,6 +1227,7 @@ class WebServer:
             "file_access_enabled": self._file_access_login() is not None,
             "files_link_enabled": _FILES_LINK_ENABLED,
             "files_link_disabled_title": _FILES_LINK_DISABLED_TITLE,
+            "photos_url": _PHOTOS_URL,
             "pihole_admin_url": pihole_url,
             "mfa_enabled": self._mfa_server_secret() is not None,
         }

@@ -52,12 +52,20 @@
   <a href="/events" class="nav-link{% if active_page == 'events' %} active{% endif %}">&#127881; Events</a>
   <a href="/survival" class="nav-link{% if active_page == 'survival' %} active{% endif %}">&#127957;&#65039; Survival</a>
   {% set _drive_active = active_page in ['files', 'drive_login'] %}
-  {% if not files_link_enabled and (has_file_access or file_access_enabled) %}
-  <span class="nav-link disabled" aria-disabled="true" title="{{ files_link_disabled_title }}">&#9729;&#65039; Drive</span>
-  {% elif has_file_access %}
-  <a href="/files" class="nav-link{% if _drive_active %} active{% endif %}">&#9729;&#65039; Drive</a>
+  {% if has_file_access %}
+  <div class="nav-dropdown{% if _drive_active %} drive-active{% endif %}">
+    <button class="nav-dropdown-trigger{% if _drive_active %} active{% endif %}" aria-haspopup="true">&#9729;&#65039; OL Cloud <span class="nav-caret">&#9662;</span></button>
+    <div class="nav-dropdown-menu" role="menu">
+      {% if files_link_enabled %}
+      <a href="/files" class="nav-dropdown-item{% if active_page == 'files' %} active{% endif %}" role="menuitem">&#128193; Drive</a>
+      {% else %}
+      <span class="nav-dropdown-item disabled" aria-disabled="true" title="{{ files_link_disabled_title }}">&#128193; Drive</span>
+      {% endif %}
+      <a href="{{ photos_url }}" class="nav-dropdown-item" role="menuitem" target="_blank" rel="noopener">&#128247; Photos</a>
+    </div>
+  </div>
   {% elif file_access_enabled %}
-  <a href="/drive/login?next=/files" class="nav-link{% if _drive_active %} active{% endif %}" title="Sign in to the Drive">&#128274; Drive</a>
+  <a href="/drive/login?next=/files" class="nav-link{% if _drive_active %} active{% endif %}" title="Sign in to OL Cloud">&#128274; OL Cloud</a>
   {% endif %}
   {% set _admin_active = active_page in ['admin', 'console', 'claude', 'storage', 'piholeAdmin', 'admin_login'] %}
   {% if is_admin %}
