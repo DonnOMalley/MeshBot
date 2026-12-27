@@ -139,7 +139,9 @@ class ClaudeOrphanCleaner:
     def _transcripts(self) -> set[str]:
         """IDs of the sessions that still have a transcript."""
         paths: list[str] = glob.glob(os.path.join(glob.escape(self._home), "projects", "*", "*.jsonl"))
-        return {os.path.basename(p)[: -len(".jsonl")] for p in paths}
+        names: set[str] = {os.path.basename(p)[: -len(".jsonl")] for p in paths}
+        # Other files must not count, or they would switch off the "no transcripts" safeguard.
+        return {name for name in names if ClaudeSessionReader.is_valid_id(name)}
 
     def _is_recent(self, session_id: str, last_prompt: float) -> bool:
         """Whether a prompt or a file of the session is newer than the minimum age."""

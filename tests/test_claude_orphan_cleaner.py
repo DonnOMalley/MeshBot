@@ -137,6 +137,9 @@ class ClaudeOrphanCleanerTests(unittest.TestCase):
         history: str = self._history(GONE)
         self.assertEqual(self.cleaner.clean(), 0)
         self.assertIn(GONE, self._read(history))
+        self._write("home/projects/-p/notes.jsonl", {})
+        self.assertEqual(self.cleaner.clean(), 0, "a file that is not a session is no transcript")
+        self.assertIn(GONE, self._read(history))
 
 
 if __name__ == "__main__":
