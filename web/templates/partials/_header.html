@@ -1,3 +1,21 @@
+{% if drive_only %}
+{# The Drive's own host name: say where you are, and offer nothing but the files. #}
+<header>
+  <div class="header-identity">
+    <h1>
+      <img src="/images/logo.png" class="header-logo" alt="" />
+      <a href="/files" class="header-title-link">OL Cloud</a>
+    </h1>
+    <span class="bot-description drive-host-note">Part of {{ bot_name }}</span>
+  </div>
+  <div class="header-right">
+    {% if active_page == 'files' %}
+    <span id="refresh-label"></span>
+    <button onclick="refreshAll()">&#8635; Refresh</button>
+    {% endif %}
+  </div>
+</header>
+{% else %}
 <header>
   <div class="header-identity">
     <h1>
@@ -124,4 +142,5 @@
     });
   })();
 </script>
+{% endif %}
 {% include "partials/_password_reveal.html" %}

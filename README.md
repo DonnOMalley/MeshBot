@@ -323,7 +323,7 @@ The **Drive** (the Files page) has its own login, set as `FileAccessUsername` an
 
 - Click **🔒 OL Cloud** (OMalleyLand Cloud) in the menu bar to sign in (`/drive/login`); opening `/files` while signed out goes there too. Once signed in, **OL Cloud** becomes a menu with **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Sign out is on the Files page.
 - The Drive login only controls whether the menu shows the Photos link. The photo library has its own sign-in, which is what protects it.
-- `drive.omalleyland.com` can be pointed at the Files page by the reverse proxy; each host name has its own sign-in cookie.
+- **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **OL Cloud** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
 - Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs everyone out of the Drive. With either key blank the Drive is closed to everyone, admin included (there is no fallback to another login): the OL Cloud menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 
 ### Claude Sessions
@@ -527,6 +527,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.61 — 2026-12-27
+
+- Visiting **drive.omalleyland.com** now gives a files-only view: a light **OL Cloud** header and no menu. Other pages and requests are not available on that host name; the rest of MeshBot is unchanged on its other addresses.
 
 ### v0.13.60 — 2026-12-27
 

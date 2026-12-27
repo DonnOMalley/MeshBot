@@ -249,6 +249,30 @@ class DriveLoginTests(unittest.TestCase):
         self.assertNotIn("photos.omalleyland.com", html)
         self.assertEqual(self.client.get("/api/files").status_code, 403)
 
+    def test_drive_host_shows_only_the_files(self) -> None:
+        base: str = "https://drive.omalleyland.com"
+        login: str = self.client.get("/drive/login", base_url=base).get_data(as_text=True)
+        self.client.post("/drive/login", base_url=base, data={"username": DRIVE_USER, "password": DRIVE_PASSWORD})
+        files: str = self.client.get("/files", base_url=base).get_data(as_text=True)
+        for html in (login, files):
+            self.assertIn("OL Cloud", html)
+            self.assertIn("Part of ", html)
+            self.assertNotIn('id="site-nav"', html)
+            self.assertNotIn("photos.omalleyland.com", html)
+        self.assertEqual(self.client.get("/api/files", base_url=base).status_code, 200)
+        self.assertEqual(self.client.get("/static/files.js", base_url=base).status_code, 200)
+        for url in ("/", "/nodes", "/events", "/admin/login", "/about"):
+            res = self.client.get(url, base_url=base)
+            self.assertEqual((res.status_code, res.headers["Location"]), (302, "/files"), url)
+        for url in ("/api/nodes", "/api/readme"):
+            self.assertEqual(self.client.get(url, base_url=base).status_code, 404, url)
+        self.assertEqual(self.client.post("/api/send", base_url=base, json={"text": "hi"}).status_code, 404)
+
+    def test_other_hosts_keep_the_whole_site(self) -> None:
+        base: str = "https://www.omalleyland.com"
+        self.assertIn('id="site-nav"', self.client.get("/", base_url=base).get_data(as_text=True))
+        self.assertEqual(self.client.get("/nodes", base_url=base).status_code, 200)
+
     def test_sign_in_opens_files_only(self) -> None:
         self.assertEqual(self._drive_sign_in().headers["Location"], "/files")
         html: str = self.client.get("/files").get_data(as_text=True)
