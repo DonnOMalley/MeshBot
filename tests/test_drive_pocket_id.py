@@ -50,7 +50,6 @@ class DrivePocketIdTests(unittest.TestCase):
         self.server._files = FileBrowser(self.dir, cache_seconds=0)
         self.client = self.server._app.test_client()
         self.claims: dict = {}
-        self.userinfo: dict = {}
         get: mock._patch = patch("web.pocket_id.requests.get", side_effect=self._get)
         post: mock._patch = patch("web.pocket_id.requests.post", side_effect=self._post)
         get.start()
@@ -68,12 +67,9 @@ class DrivePocketIdTests(unittest.TestCase):
             )
 
     def _get(self, url: str, **kwargs) -> MagicMock:
-        if url.endswith("/userinfo"):
-            return _reply(self.userinfo)
         return _reply({
             "authorization_endpoint": f"{ISSUER}/authorize",
             "token_endpoint": f"{ISSUER}/token",
-            "userinfo_endpoint": f"{ISSUER}/userinfo",
         })
 
     def _post(self, url: str, **kwargs) -> MagicMock:
@@ -87,7 +83,7 @@ class DrivePocketIdTests(unittest.TestCase):
         sent: dict = self._start()
         self.claims = {
             "iss": ISSUER, "aud": "drive-client", "sub": "donn", "exp": time.time() + 60,
-            "nonce": sent["nonce"], "groups": ["drive"], **overrides,
+            "nonce": sent["nonce"], **overrides,
         }
         query: dict = {"code": "abc", "state": sent["state"] if state is None else state}
         return self.client.get("/drive/oidc/callback", base_url=DRIVE, query_string=query)
@@ -110,25 +106,13 @@ class DrivePocketIdTests(unittest.TestCase):
         sent: dict = self._start()
         self.assertEqual(sent["redirect_uri"], f"{DRIVE}/drive/oidc/callback")
         self.assertEqual(sent["code_challenge_method"], "S256")
-        self.assertIn("groups", sent["scope"])
         self.assertTrue(sent["state"] and sent["nonce"] and sent["code_challenge"])
 
-    def test_group_member_gets_in_until_sign_out(self) -> None:
+    def test_any_pocket_id_user_gets_in_until_sign_out(self) -> None:
         self.assertEqual(self._listing_status(), 403)
         self.assertEqual(self._finish().headers["Location"], "/files")
         self.assertEqual(self._listing_status(), 200)
         self.client.get("/drive/logout", base_url=DRIVE)
-        self.assertEqual(self._listing_status(), 403)
-
-    def test_groups_from_userinfo(self) -> None:
-        self.userinfo = {"sub": "donn", "groups": ["drive"]}
-        sent: dict = self._start()
-        self.claims = {"iss": ISSUER, "aud": ["drive-client"], "sub": "donn", "exp": time.time() + 60, "nonce": sent["nonce"]}
-        self.client.get("/drive/oidc/callback", base_url=DRIVE, query_string={"code": "abc", "state": sent["state"]})
-        self.assertEqual(self._listing_status(), 200)
-
-    def test_outside_the_group_is_refused(self) -> None:
-        self.assertEqual(self._finish(groups=["family"]).status_code, 403)
         self.assertEqual(self._listing_status(), 403)
 
     def test_untrusted_answers_are_refused(self) -> None:
