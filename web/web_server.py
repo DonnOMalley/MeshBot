@@ -144,6 +144,19 @@ from common.constants import (
     _FILE_ACCESS_PASSWORD_CONFIG_KEY,
     _FILE_ACCESS_SESSION_KEY,
     _FILE_ACCESS_USERNAME_CONFIG_KEY,
+    _POCKET_ID_CALLBACK_PATH,
+    _POCKET_ID_CLIENT_ID_CONFIG_KEY,
+    _POCKET_ID_CLIENT_SECRET_CONFIG_KEY,
+    _POCKET_ID_ERR_FAILED,
+    _POCKET_ID_ERR_GROUP,
+    _POCKET_ID_ERR_UNREACHABLE,
+    _POCKET_ID_FINGERPRINT_PURPOSE,
+    _POCKET_ID_GROUP,
+    _POCKET_ID_ISSUER,
+    _POCKET_ID_LOGIN_PATH,
+    _POCKET_ID_PENDING_KEY,
+    _POCKET_ID_SESSION_KEY,
+    _POCKET_ID_SESSION_SECONDS,
     _CLAUDE_ALLOW_BYPASS_CONFIG_KEY,
     _CLAUDE_DELETE_ERR_FAILED,
     _CLAUDE_DELETE_ERR_LIVE,
@@ -322,6 +335,7 @@ from web.file_manager import FileManager  # noqa: E402  (after the reload on pur
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
 from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
+from web.pocket_id import PocketIdClient
 from web.event_store import EventStore, EventStoreError, build_ics, upcoming_occurrences  # noqa: E402  (after the reload on purpose)
 
 _dm_response_tl: threading.local = threading.local()
@@ -1035,23 +1049,119 @@ class WebServer:
         """Value kept in the session cookie for a browser signed in to the Drive."""
         return self._passcode_fingerprint(login[0] + "\n" + login[1], _FILE_ACCESS_FINGERPRINT_PURPOSE)
 
+    def _pocket_id(self) -> tuple[str, str] | None:
+        """Reads the Pocket ID client ID and secret from the config file; None unless both are set."""
+        client_id: str | None = self._config_passcode(_POCKET_ID_CLIENT_ID_CONFIG_KEY)
+        secret: str | None = self._config_passcode(_POCKET_ID_CLIENT_SECRET_CONFIG_KEY)
+        return (client_id, secret) if client_id and secret else None
+
+    def _pocket_id_client(self, settings: tuple[str, str]) -> PocketIdClient:
+        """A sign-in client for the Drive host's callback address."""
+        redirect_uri: str = f"https://{_DRIVE_HOST}{_POCKET_ID_CALLBACK_PATH}"
+        return PocketIdClient(_POCKET_ID_ISSUER, settings[0], settings[1], redirect_uri)
+
+    def _pocket_id_fingerprint(self, settings: tuple[str, str]) -> str:
+        """Kept in the session cookie, so changing the client signs its users out."""
+        return self._passcode_fingerprint(settings[0] + "\n" + settings[1], _POCKET_ID_FINGERPRINT_PURPOSE)
+
+    def _has_pocket_id_session(self) -> bool:
+        """True while this browser's Pocket ID sign-in is current and not too old."""
+        settings: tuple[str, str] | None = self._pocket_id()
+        stored: object = session.get(_POCKET_ID_SESSION_KEY)
+        return (
+            settings is not None
+            and isinstance(stored, dict)
+            and float(stored.get("expires", 0)) > time.time()
+            and hmac.compare_digest(str(stored.get("client", "")), self._pocket_id_fingerprint(settings))
+        )
+
+    def _drive_enabled(self) -> bool:
+        """True when the Drive has at least one way to sign in."""
+        return self._file_access_login() is not None or self._pocket_id() is not None
+
+    def _drive_login_extras(self) -> dict[str, str]:
+        """Template text for the Drive sign-in page, with the Pocket ID button on the Drive's host."""
+        extras: dict[str, str] = {
+            "login_title": _FILE_ACCESS_LOGIN_TITLE, "login_text": _FILE_ACCESS_LOGIN_TEXT,
+            "login_action": _FILE_ACCESS_LOGIN_PATH, "login_page": _FILE_ACCESS_LOGIN_PAGE_ID,
+        }
+        if self._pocket_id() is not None and self._is_drive_host():
+            extras["sso_url"] = _POCKET_ID_LOGIN_PATH
+        return extras
+
+    def _drive_login_failed(self, error: str, status: int) -> Response:
+        """The Drive sign-in page, explaining why a Pocket ID sign-in didn't go through."""
+        login: tuple[str, str] | None = self._file_access_login()
+        html: str = render_template(
+            "admin_login.html", bot_name=self._bot_name, bot_description=self._bot_description,
+            enabled=login is not None, error=error, username="", next_path=_FILE_ACCESS_DEFAULT_NEXT,
+            **self._drive_login_extras(),
+        )
+        return self._no_store(Response(html, status=status, mimetype="text/html"))
+
+    def _pocket_id_start(self) -> Response:
+        """Sends the browser to Pocket ID, remembering what its answer must match."""
+        result: Response
+        settings: tuple[str, str] | None = self._pocket_id()
+        if settings is None or not self._is_drive_host():
+            result = redirect(_FILE_ACCESS_LOGIN_PATH)
+        else:
+            pending: dict[str, str] = {
+                "state": secrets.token_urlsafe(32),
+                "nonce": secrets.token_urlsafe(32),
+                "verifier": secrets.token_urlsafe(64),
+            }
+            url: str | None = self._pocket_id_client(settings).authorization_url(**pending)
+            if url is None:
+                result = self._drive_login_failed(_POCKET_ID_ERR_UNREACHABLE, 502)
+            else:
+                session[_POCKET_ID_PENDING_KEY] = pending
+                result = self._no_store(redirect(url))
+        return result
+
+    def _pocket_id_finish(self) -> Response:
+        """Checks Pocket ID's answer and signs the browser in to the Drive."""
+        result: Response
+        settings: tuple[str, str] | None = self._pocket_id()
+        # Used once, whether or not it works.
+        pending: object = session.pop(_POCKET_ID_PENDING_KEY, None)
+        state: str = request.args.get("state", "")
+        code: str = request.args.get("code", "")
+        claims: dict[str, object] | None = None
+        if (
+            settings is not None and isinstance(pending, dict) and code
+            and hmac.compare_digest(state.encode("utf-8"), str(pending.get("state", "")).encode("utf-8"))
+        ):
+            claims = self._pocket_id_client(settings).claims(code, str(pending["verifier"]), str(pending["nonce"]))
+        if settings is None or claims is None:
+            result = self._drive_login_failed(_POCKET_ID_ERR_FAILED, 401)
+        elif not isinstance(claims.get("groups"), list) or _POCKET_ID_GROUP not in cast(list, claims["groups"]):
+            result = self._drive_login_failed(_POCKET_ID_ERR_GROUP, 403)
+        else:
+            session[_POCKET_ID_SESSION_KEY] = {
+                "client": self._pocket_id_fingerprint(settings),
+                "expires": time.time() + _POCKET_ID_SESSION_SECONDS,
+            }
+            result = redirect(_FILE_ACCESS_DEFAULT_NEXT)
+        return result
+
     def _has_file_access(self) -> bool:
         """True when this browser session may use the Drive (the Files page and its API).
 
-        With ``FileAccessUsername`` or ``FileAccessPassword`` blank nobody may,
-        not even a site admin: there is no fallback to another login. Otherwise
-        a signed-in site admin may, or a session that signed in with the current
-        Drive login, which is read from the config file on every check, so
-        changing it signs everyone out of the Drive.
+        With neither the Drive login nor Pocket ID set up nobody may, not even a
+        site admin. Otherwise a signed-in site admin may, or a session that
+        signed in with the current Drive login or through Pocket ID. Both are
+        read from the config file on every check, so changing one signs its
+        users out of the Drive.
         """
         login: tuple[str, str] | None = self._file_access_login()
         stored: str = str(session.get(_FILE_ACCESS_SESSION_KEY, ""))
         signed_in: bool = login is not None and bool(stored) and hmac.compare_digest(stored, self._file_access_fingerprint(login))
-        return login is not None and (signed_in or self._is_admin())
+        return self._drive_enabled() and (signed_in or self._has_pocket_id_session() or self._is_admin())
 
     def _file_access_auth_error(self) -> tuple[Response, int]:
         """The 403 returned when a Drive API request is not signed in (or the Drive is off)."""
-        message: str = _FILE_ACCESS_AUTH_REQUIRED if self._file_access_login() else _FILE_ACCESS_AUTH_DISABLED
+        message: str = _FILE_ACCESS_AUTH_REQUIRED if self._drive_enabled() else _FILE_ACCESS_AUTH_DISABLED
         return self._no_store(jsonify({"error": message, "auth_required": True})), 403
 
     def _drive_closed_redirect(self) -> Response:
@@ -1142,7 +1252,8 @@ class WebServer:
             on_success: Called with *login* when the posted username and password match.
             target: Where to go after signing in.
             disabled_message: Shown when *login* is None.
-            page: Template text: ``login_title``, ``login_text``, ``login_action`` and ``login_page``.
+            page: Template text: ``login_title``, ``login_text``, ``login_action`` and ``login_page``,
+                plus ``sso_url`` to offer a Pocket ID button.
 
         Returns:
             A redirect to *target* after a good sign-in, or the sign-in page.
@@ -1268,7 +1379,7 @@ class WebServer:
             "is_mesh_admin": self._is_mesh_admin(),
             "mesh_admin_enabled": self._mesh_admin_login() is not None,
             "has_file_access": self._has_file_access(),
-            "file_access_enabled": self._file_access_login() is not None,
+            "file_access_enabled": self._drive_enabled(),
             "files_link_enabled": _FILES_LINK_ENABLED,
             "files_link_disabled_title": _FILES_LINK_DISABLED_TITLE,
             "photos_url": _PHOTOS_URL,
@@ -1926,22 +2037,34 @@ class WebServer:
         @self._app.route(_FILE_ACCESS_LOGIN_PATH, methods=["GET", "POST"])
         def drive_login():
             target: str = self._safe_next(request.values.get("next"), _FILE_ACCESS_DEFAULT_NEXT)
-            if self._file_access_login() is None:
+            if not self._drive_enabled():
                 return self._drive_closed_redirect()
             if self._has_file_access():
                 return redirect(target)
+            # With only Pocket ID set up, the other host names have nothing to offer.
+            if self._file_access_login() is None and not self._is_drive_host():
+                return redirect(f"https://{_DRIVE_HOST}{_DRIVE_HOST_HOME}")
 
             def sign_in(login: tuple[str, str]) -> None:
                 session[_FILE_ACCESS_SESSION_KEY] = self._file_access_fingerprint(login)
 
             return self._login_page(
-                self._file_access_login(), self._login_limiter, sign_in, target, _FILE_ACCESS_AUTH_DISABLED,
-                {"login_title": _FILE_ACCESS_LOGIN_TITLE, "login_text": _FILE_ACCESS_LOGIN_TEXT, "login_action": _FILE_ACCESS_LOGIN_PATH, "login_page": _FILE_ACCESS_LOGIN_PAGE_ID},
+                self._file_access_login(), self._login_limiter, sign_in, target,
+                "" if self._pocket_id() else _FILE_ACCESS_AUTH_DISABLED, self._drive_login_extras(),
             )
+
+        @self._app.route(_POCKET_ID_LOGIN_PATH)
+        def drive_pocket_id_login():
+            return self._pocket_id_start()
+
+        @self._app.route(_POCKET_ID_CALLBACK_PATH)
+        def drive_pocket_id_callback():
+            return self._pocket_id_finish()
 
         @self._app.route(_FILE_ACCESS_LOGOUT_PATH)
         def drive_logout():
             session.pop(_FILE_ACCESS_SESSION_KEY, None)
+            session.pop(_POCKET_ID_SESSION_KEY, None)
             return redirect("/")
 
         @self._app.route("/api/mesh-admin/nodes/<string:node_id>/purge", methods=["POST"])
@@ -2407,7 +2530,7 @@ class WebServer:
         @self._app.route("/files")
         def files_page() -> Response | str:
             page: Response | str
-            if self._file_access_login() is None:
+            if not self._drive_enabled():
                 page = self._drive_closed_redirect()
             elif not self._has_file_access():
                 page = redirect(_FILE_ACCESS_LOGIN_PATH + "?next=" + quote(request.path, safe="/"))

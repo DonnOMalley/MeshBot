@@ -16,13 +16,18 @@
         <div class="panel-header"><span class="panel-header-text">&#128274; {{ login_title }}</span></div>
         <form method="post" action="{{ login_action }}" class="admin-login-body">
           <p class="admin-login-text">{{ login_text }}</p>
+          {% if sso_url %}<a class="admin-login-btn admin-login-sso" href="{{ sso_url }}">Sign in with Pocket ID</a>{% endif %}
+          {% if enabled or not sso_url %}
           <input type="hidden" name="next" value="{{ next_path }}" />
           <label for="admin-username">Username</label>
           <input type="text" id="admin-username" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" spellcheck="false" required {% if not enabled %}disabled{% elif not username %}autofocus{% endif %} />
           <label for="admin-password">Password</label>
           <input type="password" id="admin-password" name="password" autocomplete="current-password" required {% if not enabled %}disabled{% elif username %}autofocus{% endif %} />
+          {% endif %}
           {% if error %}<p class="admin-login-error" role="alert">{{ error }}</p>{% endif %}
+          {% if enabled or not sso_url %}
           <button type="submit" class="admin-login-btn" {% if not enabled %}disabled{% endif %}>Sign in</button>
+          {% endif %}
         </form>
       </section>
     </main>
