@@ -530,6 +530,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.62 — 2026-12-28
+
+- The Drive on drive.omalleyland.com can be signed in to with **Pocket ID**, using a passkey. Members of the Pocket ID group `drive` get in. Set `DriveOidcClientId` and `DriveOidcClientSecret` to turn it on.
+
 ### v0.13.61 — 2026-12-27
 
 - Visiting **drive.omalleyland.com** now gives a files-only view: a light **OL Cloud** header and no menu. Other pages and requests are not available on that host name; the rest of MeshBot is unchanged on its other addresses.
