@@ -235,6 +235,11 @@ main > section.admin-login:last-child {
   font-weight: 600;
   cursor: pointer;
 }
+.admin-login-sso {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
 .admin-login-btn:disabled {
   opacity: 0.5;
   cursor: default;

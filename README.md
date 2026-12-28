@@ -92,7 +92,8 @@ RangeTestDelay    = 1
 | `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
 | `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
 | `FileAccessUsername`    | Username for the Drive login (the **OL Cloud** menu: the Files page and the Photos link). Opens no Administration pages. |
-| `FileAccessPassword`    | Password for the Drive login. Leaving either key blank closes the Drive to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
+| `FileAccessPassword`    | Password for the Drive login. With either key blank and no Pocket ID set up, the Drive is closed to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
+| `DriveOidcClientId` / `DriveOidcClientSecret` | Pocket ID client for signing in to the Drive on drive.omalleyland.com. Blank turns it off. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
 | `WebUrl`                | Hostname shown in the console and shared on the mesh. A full URL (`https://www.example.com/mesh`) is shared as given with no port. Does not change the bind address. Default: `localhost`. |
@@ -324,7 +325,8 @@ The **Drive** (the Files page) has its own login, set as `FileAccessUsername` an
 - Click **🔒 OL Cloud** (OMalleyLand Cloud) in the menu bar to sign in (`/drive/login`); opening `/files` while signed out goes there too. Once signed in, **OL Cloud** becomes a menu with **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Sign out is on the Files page.
 - The Drive login only controls whether the menu shows the Photos link. The photo library has its own sign-in, which is what protects it.
 - **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **OL Cloud** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
-- Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs everyone out of the Drive. With either key blank the Drive is closed to everyone, admin included (there is no fallback to another login): the OL Cloud menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
+- **Pocket ID sign-in (drive.omalleyland.com only).** With `DriveOidcClientId` and `DriveOidcClientSecret` set, the Drive sign-in page there offers **Sign in with Pocket ID**. Create the client in Pocket ID (not a public client) with callback URL `https://drive.omalleyland.com/drive/oidc/callback`. Only members of the Pocket ID group `drive` get in, and they have full use of the Drive, including upload, rename and delete. A sign-in lasts 12 hours, so removing someone from the group takes effect when theirs ends; changing either key signs everyone out at once. The Drive password keeps working alongside it; with both password keys blank, Pocket ID is the only sign-in besides the site admin's.
+- Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs everyone out of the Drive. With either key blank and Pocket ID not set up, the Drive is closed to everyone, admin included: the OL Cloud menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 
 ### Claude Sessions
 
@@ -527,6 +529,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.62 — 2026-12-28
+
+- The Drive on drive.omalleyland.com can be signed in to with **Pocket ID**, using a passkey. Members of the Pocket ID group `drive` get in. Set `DriveOidcClientId` and `DriveOidcClientSecret` to turn it on.
 
 ### v0.13.61 — 2026-12-27
 
