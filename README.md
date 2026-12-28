@@ -530,6 +530,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.63 — 2026-12-28
+
+- **Pocket ID** sign-in to the Drive no longer needs the group `drive`: everyone with a Pocket ID account gets in.
+
 ### v0.13.62 — 2026-12-28
 
 - The Drive on drive.omalleyland.com can be signed in to with **Pocket ID**, using a passkey. Members of the Pocket ID group `drive` get in. Set `DriveOidcClientId` and `DriveOidcClientSecret` to turn it on.
