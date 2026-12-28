@@ -736,13 +736,12 @@ _FILE_ACCESS_AUTH_REQUIRED: str = "Sign in to the Drive to see this."
 _FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set FileAccessUsername and FileAccessPassword in meshbot.config to turn it on."
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
 # Pocket ID sign-in for the Drive, offered on the Drive's own host name. It is on
-# while both keys are set in the config file, and lets in members of one group.
+# while both keys are set in the config file, and lets in every Pocket ID user.
 _POCKET_ID_CLIENT_ID_CONFIG_KEY: str = "DriveOidcClientId"
 _POCKET_ID_CLIENT_SECRET_CONFIG_KEY: str = "DriveOidcClientSecret"
 _POCKET_ID_ISSUER: str = "https://id.omalleyland.com"
 _POCKET_ID_DISCOVERY_SUFFIX: str = "/.well-known/openid-configuration"
-_POCKET_ID_GROUP: str = "drive"
-_POCKET_ID_SCOPES: str = "openid profile email groups"
+_POCKET_ID_SCOPES: str = "openid profile email"
 _POCKET_ID_TIMEOUT_SECONDS: float = 10.0
 _POCKET_ID_SESSION_SECONDS: int = 12 * 60 * 60
 _POCKET_ID_LOGIN_PATH: str = "/drive/oidc/login"
@@ -752,7 +751,6 @@ _POCKET_ID_PENDING_KEY: str = "pocket_id_pending"
 _POCKET_ID_FINGERPRINT_PURPOSE: str = "meshbot-pocket-id:"
 _POCKET_ID_ERR_UNREACHABLE: str = "Pocket ID can't be reached right now. Try again shortly."
 _POCKET_ID_ERR_FAILED: str = "That sign-in didn't work. Please try again."
-_POCKET_ID_ERR_GROUP: str = "Your account isn't allowed to use the Drive."
 _POCKET_ID_LOG_FAILED: str = "[DRIVE] Pocket ID sign-in failed: {error}"
 # The photo library linked from the OL Cloud menu. It has its own sign-in.
 _PHOTOS_URL: str = "https://photos.omalleyland.com"

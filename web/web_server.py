@@ -148,10 +148,8 @@ from common.constants import (
     _POCKET_ID_CLIENT_ID_CONFIG_KEY,
     _POCKET_ID_CLIENT_SECRET_CONFIG_KEY,
     _POCKET_ID_ERR_FAILED,
-    _POCKET_ID_ERR_GROUP,
     _POCKET_ID_ERR_UNREACHABLE,
     _POCKET_ID_FINGERPRINT_PURPOSE,
-    _POCKET_ID_GROUP,
     _POCKET_ID_ISSUER,
     _POCKET_ID_LOGIN_PATH,
     _POCKET_ID_PENDING_KEY,
@@ -1135,8 +1133,6 @@ class WebServer:
             claims = self._pocket_id_client(settings).claims(code, str(pending["verifier"]), str(pending["nonce"]))
         if settings is None or claims is None:
             result = self._drive_login_failed(_POCKET_ID_ERR_FAILED, 401)
-        elif not isinstance(claims.get("groups"), list) or _POCKET_ID_GROUP not in cast(list, claims["groups"]):
-            result = self._drive_login_failed(_POCKET_ID_ERR_GROUP, 403)
         else:
             session[_POCKET_ID_SESSION_KEY] = {
                 "client": self._pocket_id_fingerprint(settings),

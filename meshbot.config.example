@@ -87,7 +87,7 @@ FileAccessPassword =
 
 ; Pocket ID sign-in for the Drive on drive.omalleyland.com. Create a client in
 ; Pocket ID with callback URL https://drive.omalleyland.com/drive/oidc/callback
-; and put its ID and secret here. Members of the Pocket ID group "drive" get full
+; and put its ID and secret here. Everyone with a Pocket ID account gets full
 ; use of the Drive. Leave either blank to turn it off.
 DriveOidcClientId =
 DriveOidcClientSecret =

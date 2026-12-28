@@ -90,7 +90,7 @@ class PocketIdClient:
             nonce: The nonce sent for this sign-in.
 
         Returns:
-            The claims, including ``groups``; None when the sign-in can't be trusted.
+            The claims; None when the sign-in can't be trusted.
         """
         result: dict[str, object] | None = None
         try:
@@ -111,8 +111,6 @@ class PocketIdClient:
             tokens: dict[str, object] = reply.json()
             claims: dict[str, object] = self._payload(str(tokens["id_token"]))
             self._check(claims, nonce)
-            if "groups" not in claims:
-                claims = self._with_userinfo(claims, str(discovery["userinfo_endpoint"]), str(tokens["access_token"]))
             result = claims
         except (requests.RequestException, ValueError, KeyError, TypeError) as error:
             logging.warning(_POCKET_ID_LOG_FAILED.format(error=error))
@@ -155,14 +153,4 @@ class PocketIdClient:
         if claims.get("nonce") != nonce:
             raise ValueError("wrong nonce")
 
-    def _with_userinfo(self, claims: dict[str, object], endpoint: str, access_token: str) -> dict[str, object]:
-        """*claims* plus what the userinfo endpoint says about the same user."""
-        reply: requests.Response = requests.get(
-            endpoint, headers={"Authorization": f"Bearer {access_token}"}, timeout=_POCKET_ID_TIMEOUT_SECONDS
-        )
-        reply.raise_for_status()
-        info: dict[str, object] = reply.json()
-        if info.get("sub") != claims.get("sub"):
-            raise ValueError("userinfo is for another user")
-        return {**claims, **info}
     # endregion Protected Methods
