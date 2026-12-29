@@ -19,6 +19,8 @@ from common.constants import (
     _NODE_IDENTITY_MESSAGE,
     _CHANNEL_PROMPT,
     _MSG_NO_VALID_INDEX,
+    _MSG_PRIMARY_NOT_BOT_CHANNEL,
+    _PRIMARY_CHANNEL_INDEX,
     _MSG_CHANNEL_NOT_FOUND_INDEX,
     _MSG_CHANNEL_NOT_FOUND_NAME,
     _MSG_DISCONNECTED,
@@ -45,6 +47,7 @@ from common.meshtastic_helper import MeshtasticHelper
 from common.node_database import NodeDatabase
 from common.node_initializer import NodeInitializer
 from common.chat_history import ChatHistory
+from common.guarded_serial_interface import GuardedSerialInterface
 from common.today_in_history_api import TodayInHistoryApi
 from common.zen_quotes_api import ZenQuotesApi
 from common.web_dashboard_url import build_web_dashboard_url
@@ -199,6 +202,27 @@ def _resolve_channel(channel_name: str | None, config: NodeConfiguration) -> cha
 
     return result
 
+def _resolve_bot_channel(args: AppArguments, config: NodeConfiguration) -> channel_pb2.Channel | None:
+    """The channel the bot answers and posts on, which is never the primary one.
+
+    Args:
+        args: Parsed application arguments naming the channel.
+        config: Node configuration holding the available channel list.
+
+    Returns:
+        The configured channel; None when none is configured, secondary channels
+        are hidden, it can't be found, or it is the primary channel.
+    """
+    result: channel_pb2.Channel | None = None
+    found: channel_pb2.Channel | None = None
+    if not args.hide_secondary_channels and args.channel is not None:
+        found = _resolve_channel(args.channel, config)
+    if found is not None and found.index == _PRIMARY_CHANNEL_INDEX:
+        print(_MSG_PRIMARY_NOT_BOT_CHANNEL.format(name=args.channel))
+    else:
+        result = found
+    return result
+
 def reconnect_device(iface: meshtastic.serial_interface.SerialInterface, args: AppArguments, node_initializer: NodeInitializer) -> meshtastic.serial_interface.SerialInterface:
     print(_MSG_NODE_INIT_REBOOT_WAIT)
     try:
@@ -209,7 +233,7 @@ def reconnect_device(iface: meshtastic.serial_interface.SerialInterface, args: A
     reconnect_ok = False
     while not reconnect_ok:
         try:
-            iface = meshtastic.serial_interface.SerialInterface()
+            iface = GuardedSerialInterface()
             reconnect_ok = iface is not None and iface.devPath is not None
             time.sleep(_RECONNECT_DELAY_SECONDS)
         except Exception as reconnect_err:
@@ -278,7 +302,6 @@ def main() -> None:
     config: NodeConfiguration
     primary_channel: channel_pb2.Channel | None = None
     secondary_channel: channel_pb2.Channel | None = None
-    secondary_channel_name: str | None = None
     primary_channel_monitor: ChannelMonitor
     secondary_channel_monitor: ChannelMonitor | None = None
     connection_monitor: ConnectionMonitor
@@ -288,6 +311,7 @@ def main() -> None:
     bot_broadcaster: BotBroadcaster | None = None
     web_server: WebServer
     chat_history: ChatHistory | None = None
+    primary_chat_history: ChatHistory
     iface: meshtastic.serial_interface.SerialInterface | None
     node_initializer: NodeInitializer
     zen_quotes_api: ZenQuotesApi
@@ -325,7 +349,7 @@ def main() -> None:
         print(_STARTUP_MESSAGE)
 
     try:
-        iface = meshtastic.serial_interface.SerialInterface()
+        iface = GuardedSerialInterface()
     except Exception as e:
         print(_MSG_SERIAL_CONNECTION_ERROR.format(error=e))
         iface = None
@@ -382,31 +406,28 @@ def main() -> None:
 
             node_monitor = NodeMonitor(iface=iface, db=node_db, verbose=args.verbose)
             node_monitor.start()
-            primary_channel_monitor = _build_primary_channel_monitor(iface, config, primary_channel, args, ChatHistory(channel_name=CHANNEL_NAME_PRIMARY, passphrase=args.encryption_key))            
+            primary_chat_history = ChatHistory(channel_name=CHANNEL_NAME_PRIMARY, passphrase=args.encryption_key)
+            primary_channel_monitor = _build_primary_channel_monitor(iface, config, primary_channel, args, primary_chat_history)
             primary_channel_monitor.start()
 
-            if(args.hide_secondary_channels == False and args.channel is not None and CHANNEL_NAME_PRIMARY != args.channel):
-                secondary_channel_name = args.channel
-                secondary_channel = _resolve_channel(secondary_channel_name, config)             
-            
-                if(secondary_channel is not None):
-                    chat_history = ChatHistory(channel_name=secondary_channel_name, passphrase=args.encryption_key)
-                    secondary_channel_monitor = _build_channel_monitor(iface, config, secondary_channel, args, chat_history, web_url=build_web_dashboard_url(args.web_url, args.web_port))
-                    dm_monitor = _build_dm_monitor(iface, config, secondary_channel, args, web_url=build_web_dashboard_url(args.web_url, args.web_port))
+            secondary_channel = _resolve_bot_channel(args, config)
+            if secondary_channel is not None:
+                chat_history = ChatHistory(channel_name=args.channel, passphrase=args.encryption_key)
+                secondary_channel_monitor = _build_channel_monitor(iface, config, secondary_channel, args, chat_history, web_url=build_web_dashboard_url(args.web_url, args.web_port))
+                dm_monitor = _build_dm_monitor(iface, config, secondary_channel, args, web_url=build_web_dashboard_url(args.web_url, args.web_port))
 
-                    secondary_channel_monitor.start()
-                    dm_monitor.start()
+                secondary_channel_monitor.start()
+                dm_monitor.start()
 
-                    bot_broadcaster = BotBroadcaster(
-                        iface,
-                        config,
-                        bot_name=args.bot_name,
-                        verbose=args.verbose,
-                        web_url=build_web_dashboard_url(args.web_url, args.web_port),
-                        chat_history=chat_history,
-                    )
-                    bot_broadcaster.send_welcome_message(secondary_channel)
-                    
+                bot_broadcaster = BotBroadcaster(
+                    iface,
+                    config,
+                    bot_name=args.bot_name,
+                    verbose=args.verbose,
+                    web_url=build_web_dashboard_url(args.web_url, args.web_port),
+                    chat_history=chat_history,
+                )
+                bot_broadcaster.send_welcome_message(secondary_channel)
 
             tile_cache: TileCache = TileCache()
             tile_cache.start()
@@ -492,7 +513,7 @@ def main() -> None:
                             print(_MSG_RECONNECT_ATTEMPT.format(delay=_RECONNECT_DELAY_SECONDS))
                         try:
                             time.sleep(_RECONNECT_DELAY_SECONDS)
-                            iface = meshtastic.serial_interface.SerialInterface()
+                            iface = GuardedSerialInterface()
                             reconnected = iface is not None and iface.devPath is not None
                         except KeyboardInterrupt:
                             keyboard_interrupted = True
@@ -504,7 +525,16 @@ def main() -> None:
                         config = NodeConfiguration(iface)
                         node_db.load_from_interface(iface)
                         node_db.prune()
-                        secondary_channel = MeshtasticHelper.get_channel_by_name(config.channels, secondary_channel_name)
+                        primary_channel = _resolve_channel(CHANNEL_NAME_PRIMARY, config)
+                        primary_channel_monitor = _build_primary_channel_monitor(iface, config, primary_channel, args, primary_chat_history)
+                        primary_channel_monitor.start()
+                        node_monitor = NodeMonitor(iface=iface, db=node_db, verbose=args.verbose)
+                        node_monitor.start()
+
+                        bot_broadcaster = None
+                        secondary_channel_monitor = None
+                        dm_monitor = None
+                        secondary_channel = _resolve_bot_channel(args, config)
                         if secondary_channel is not None:
                             bot_broadcaster = BotBroadcaster(
                                 iface,
@@ -516,19 +546,15 @@ def main() -> None:
                             )
                             secondary_channel_monitor = _build_channel_monitor(iface, config, secondary_channel, args, chat_history, web_url=build_web_dashboard_url(args.web_url, args.web_port))
                             dm_monitor = _build_dm_monitor(iface, config, secondary_channel, args, web_url=build_web_dashboard_url(args.web_url, args.web_port))
-                            node_monitor = NodeMonitor(iface=iface, db=node_db, verbose=args.verbose)
-
                             secondary_channel_monitor.start()
                             dm_monitor.start()
-                            node_monitor.start()
 
-                            web_server.update_iface(iface, secondary_channel)
-                            web_server_kwargs.update(iface=iface, channel=secondary_channel, config=config)
+                        web_channel: channel_pb2.Channel = secondary_channel if secondary_channel is not None else primary_channel
+                        web_server.update_iface(iface, web_channel)
+                        web_server_kwargs.update(iface=iface, channel=web_channel, config=config)
 
-                            if args.verbose:
-                                print(_MSG_RECONNECT_SUCCESS)
-                        else:
-                            keyboard_interrupted = True
+                        if args.verbose:
+                            print(_MSG_RECONNECT_SUCCESS)
 
             print(_MSG_CONNECTION_MONITOR_STOPPING)
             node_db.flush()

@@ -77,7 +77,7 @@ RangeTestDelay    = 1
 | ----------------------- | ------------------------------------------------------------------------------------------------------ |
 | `bot_name`              | Display name of the bot. Used in messages and as the command prefix (`@BotName`).                      |
 | `bot_description`       | Optional description shown in the web header beneath the bot name.                                     |
-| `Channel`               | Channel name to join on startup. Omit to be prompted at launch.                                        |
+| `Channel`               | The channel the bot answers and posts on. It can't be the primary channel, which is listen-only: left unset, or set to the primary channel, the bot only listens. |
 | `CaseSensitive`         | When `true`, command prefix and names must match exact case.                                           |
 | `ExcludeOOTB`           | When `true`, built-in commands (`hello`, `ping`, `test`, `last`, `trace`, `web`) are not registered.                   |
 | `NoNodeInit`            | When `true`, skips node configuration on startup and shutdown. Default: `false`.                       |
@@ -110,7 +110,6 @@ python meshbot.py
 Or pass arguments directly (command-line arguments override config file values):
 
 ```bash
-python meshbot.py MyBot --Channel primary
 python meshbot.py MyBot --Channel MyMesh --CaseSensitive
 python meshbot.py MyBot --Channel MyMesh --ExcludeOOTB
 python meshbot.py MyBot --Channel MyMesh --Verbose
@@ -154,7 +153,7 @@ The service stops the bot with **SIGINT** (the same as Ctrl+C), so a stop, resta
 
 ## Built-in Commands
 
-Commands are sent in the monitored channel or via DM, prefixed with `!`:
+Commands are sent in the monitored channel or via DM, prefixed with `!`. The bot never publishes anything on the public primary channel, from the mesh side or the web:
 
 | Command           | Description                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------- |

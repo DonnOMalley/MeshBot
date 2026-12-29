@@ -7,7 +7,8 @@ bot_name         = D.A.M.N.bot
 ; Defaults to "Damn Are Mesh Nerds" when omitted.
 bot_description  = Damn Are Mesh Nerds
 
-; Channel name to join on startup. Comment out to be prompted at launch.
+; The channel the bot answers and posts on. It can't be the primary channel:
+; the bot only listens there and never publishes to it.
 Channel          = MyChannel
 
 ; Hostname or address shown in the console and shared on the mesh (!web and the

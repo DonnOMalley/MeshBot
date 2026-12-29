@@ -61,7 +61,8 @@ it to `meshbot-private`.
 
 ## The gateway contract
 
-The gateway is the only code that imports `meshtastic`. Everything else talks to it over MQTT.
+The gateway is the only code that imports `meshtastic`. Everything else talks to it over MQTT. It
+must keep today's rule: refuse any broadcast on the primary channel.
 
 | Topic | Direction | Content |
 |---|---|---|
