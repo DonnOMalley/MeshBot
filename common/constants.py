@@ -793,17 +793,19 @@ _LIMITED_VIEW_PATHS: tuple[str, ...] = (
     # Dashboard, Joy, History and Survival, with the data they load.
     "/", "/joy", "/history", "/survival", "/api/joy", "/api/joy/lists",
     "/api/today-in-history", "/api/history-calendar", "/api/history-day",
-    # Mesh chat: each channel keeps its own lock.
-    "/api/chat-channels", "/api/chat-unlock",
     # Sign-ins. The verification-code page has its own passkey.
     _MESHBOT_LOGIN_PATH, _MESHBOT_CALLBACK_PATH, _MESHBOT_LOGOUT_PATH,
     "/admin/login", "/admin/logout", "/mfa", "/mfa/code", "/mfa/release",
 )
 _LIMITED_VIEW_PATH_PREFIXES: tuple[str, ...] = (
-    "/api/history/", "/survival/manual/", "/static/", "/images/",
+    "/survival/manual/", "/static/", "/images/",
     # The Drive has its own sign-in, which only its own host name answers.
     "/drive/",
 )
+# Mesh chat also needs a Pocket ID sign-in, in any group. Each channel keeps
+# its own lock.
+_SIGNED_IN_VIEW_PATHS: tuple[str, ...] = ("/api/chat-channels", "/api/chat-unlock")
+_SIGNED_IN_VIEW_PATH_PREFIXES: tuple[str, ...] = ("/api/history/",)
 _LIMITED_VIEW_REFUSED: str = "Sign in with an account that has access to see this."
 # endregion MeshBot sign-in
 # Visitors who arrive by this host name get the Drive and nothing else.

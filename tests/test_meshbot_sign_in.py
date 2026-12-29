@@ -61,8 +61,10 @@ class MeshBotSignInTests(unittest.TestCase):
     def test_never_returns_to_another_site(self) -> None:
         self.assertEqual(self._sign_in("//evil.example").headers["Location"], "/")
 
-    def _assert_limited(self) -> None:
-        for path in ("/", "/joy", "/history", "/survival", "/api/joy", "/api/chat-channels", "/api/history/primary"):
+    def _assert_limited(self, signed_in: bool = False) -> None:
+        for path in ("/api/chat-channels", "/api/history/primary"):
+            self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 200 if signed_in else 403, path)
+        for path in ("/", "/joy", "/history", "/survival", "/api/joy"):
             self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 200, path)
         for path in ("/events", "/mesh", "/nodes", "/map", "/chat", "/about", "/settings", "/dm", "/admin", "/files"):
             reply = self.client.get(path, base_url=MAIN)
@@ -73,8 +75,11 @@ class MeshBotSignInTests(unittest.TestCase):
         page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
         for hidden in ('href="/events"', 'href="/mesh"', 'href="/chat"', 'href="/about"', "Administration", "OL Cloud", 'id="dash-events"', 'id="dash-now-banner"'):
             self.assertNotIn(hidden, page)
-        for shown in ('href="/joy"', 'href="/history"', 'href="/survival"', 'id="dash-joy"', 'id="dash-chat"', 'id="dash-history"'):
+        for shown in ('href="/joy"', 'href="/history"', 'href="/survival"', 'id="dash-joy"', 'id="dash-history"'):
             self.assertIn(shown, page)
+        self.assertEqual('id="dash-chat"' in page, signed_in)
+        self.assertEqual("fetchChannels();" in page, signed_in)
+        self.assertEqual('id="dash-survival"' in page, not signed_in)
         self.assertNotIn('id="joy-past-events"', self.client.get("/joy", base_url=MAIN).get_data(as_text=True))
 
     def test_signed_out_gets_the_limited_view(self) -> None:
@@ -82,7 +87,7 @@ class MeshBotSignInTests(unittest.TestCase):
 
     def test_meshbot_group_gets_the_limited_view(self) -> None:
         self._sign_in(groups=("meshbot",))
-        self._assert_limited()
+        self._assert_limited(signed_in=True)
 
     def test_full_access_group_sees_everything(self) -> None:
         self._sign_in(groups=("meshbot", "meshbot_admin"))
@@ -101,6 +106,7 @@ class MeshBotSignInTests(unittest.TestCase):
 
     def test_primary_and_locked_bot_channel_only(self) -> None:
         self.server._channel_name = "Test"  # a secondary channel, as the bot's is
+        self._sign_in(groups=("meshbot",))
         channels: list = self.client.get("/api/chat-channels", base_url=MAIN).get_json()
         self.assertEqual([(c["key"], c.get("locked", False)) for c in channels], [("primary", False), ("Test", True)])
         self.assertEqual(self.client.get("/api/history/Test", base_url=MAIN).status_code, 403)

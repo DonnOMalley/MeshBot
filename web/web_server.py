@@ -142,6 +142,8 @@ from common.constants import (
     _LIMITED_VIEW_PATH_PREFIXES,
     _LIMITED_VIEW_PATHS,
     _LIMITED_VIEW_REFUSED,
+    _SIGNED_IN_VIEW_PATH_PREFIXES,
+    _SIGNED_IN_VIEW_PATHS,
     _MAIN_HOST,
     _MESHBOT_CALLBACK_PATH,
     _MESHBOT_FULL_ACCESS_GROUP,
@@ -1156,6 +1158,8 @@ class WebServer:
         result: Response | tuple[Response, int] | None = None
         path: str = request.path
         allowed: bool = path in _LIMITED_VIEW_PATHS or path.startswith(_LIMITED_VIEW_PATH_PREFIXES)
+        if not allowed and self._has_pocket_id_session(self._meshbot_app):
+            allowed = path in _SIGNED_IN_VIEW_PATHS or path.startswith(_SIGNED_IN_VIEW_PATH_PREFIXES)
         if not allowed and not self._is_drive_host() and not self._has_full_view():
             if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
                 result = self._no_store(redirect(_MESHBOT_HOME))
@@ -1864,7 +1868,10 @@ class WebServer:
 
         @self._app.route("/")
         def index():
-            return render_template("index.html", bot_name=self._bot_name, bot_description=self._bot_description)
+            return render_template(
+                "index.html", bot_name=self._bot_name, bot_description=self._bot_description,
+                survival_topics=SurvivalTips().topics(),
+            )
 
         @self._app.route("/mesh")
         def mesh_dashboard():

@@ -3760,6 +3760,28 @@ body.home-dashboard main {
   padding: 6px 16px 12px;
 }
 
+.home-survival-note {
+  padding: 8px 0;
+  font-weight: 700;
+}
+
+.home-survival-topic {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.home-survival-topic a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.home-survival-list {
+  padding-left: 18px;
+  max-width: 75ch;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .home-tih-list {
   list-style: none;
 }

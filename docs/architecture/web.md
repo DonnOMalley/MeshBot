@@ -27,7 +27,7 @@ flowchart LR
 - On a phone-width screen the menu opens from a button in the header.
 - On `drive.omalleyland.com` there is no menu: only an **OL Cloud** header over the Files page.
 
-The home page (`/`) leads with Joy and upcoming events, above mesh chat and Today in History. The
+The home page (`/`) leads with Joy and upcoming events, above mesh chat (survival tips when signed out) and Today in History. The
 mesh dashboard (`/mesh`) has chat, node counts, the bot's node and a mini-map. The full node table
 is only on `/nodes`.
 
