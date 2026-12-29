@@ -105,10 +105,39 @@ class MeshBotSignInTests(unittest.TestCase):
         self.assertEqual([(c["key"], c.get("locked", False)) for c in channels], [("primary", False), ("Test", True)])
         self.assertEqual(self.client.get("/api/history/Test", base_url=MAIN).status_code, 403)
 
-    def test_opens_neither_administration_nor_the_drive(self) -> None:
+    def test_admin_group_opens_administration(self) -> None:
         self._sign_in()
-        self.assertEqual(self.client.get("/admin", base_url=MAIN).status_code, 302)
-        self.assertEqual(self.client.get("/api/files", base_url=MAIN).status_code, 403)
+        for path in ("/admin", "/console", "/claude", "/storage"):
+            self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 200, path)
+        page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
+        self.assertIn('href="/console"', page)
+
+    def test_other_groups_do_not_open_administration(self) -> None:
+        self._sign_in(groups=("meshbot",))
+        self.assertEqual(self.client.get("/console", base_url=MAIN).status_code, 302)
+        self.assertEqual(self.client.get("/api/console", base_url=MAIN).status_code, 403)
+        self.assertNotIn("Administration", self.client.get("/", base_url=MAIN).get_data(as_text=True))
+
+    def test_the_admin_password_is_ignored(self) -> None:
+        with open(self.config_path, "a", encoding="utf-8") as f:
+            f.write("AdminUsername = boss\nAdminPassword = hunter2\n")
+        reply = self.client.post("/admin/login", base_url=MAIN, data={"username": "boss", "password": "hunter2"})
+        self.assertEqual(reply.headers["Location"], "/oidc/login?next=/admin")
+        self._assert_limited()
+
+    def test_an_earlier_password_session_stops_working(self) -> None:
+        self._write_config(client_id="")
+        with open(self.config_path, "a", encoding="utf-8") as f:
+            f.write("AdminUsername = boss\nAdminPassword = hunter2\n")
+        self.client.post("/admin/login", base_url=MAIN, data={"username": "boss", "password": "hunter2"})
+        self.assertEqual(self.client.get("/console", base_url=MAIN).status_code, 200)
+        self._write_config()
+        self.assertEqual(self.client.get("/console", base_url=MAIN).status_code, 302)
+
+    def test_administration_sign_out_ends_the_pocket_id_sign_in(self) -> None:
+        self._sign_in()
+        reply = self.client.get("/admin/logout", base_url=MAIN)
+        self.assertEqual(reply.headers["Location"], "/oidc/logout")
 
     def test_a_token_for_the_drive_client_is_refused(self) -> None:
         self.assertEqual(self._sign_in(audience="drive-client").status_code, 401)

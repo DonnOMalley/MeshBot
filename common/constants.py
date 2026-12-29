@@ -785,7 +785,7 @@ _MESHBOT_LOGIN_TITLE: str = "MeshBot"
 _MESHBOT_LOGIN_TEXT: str = "Sign in to MeshBot with Pocket ID."
 # Asking for "groups" puts the user's Pocket ID group names in the ID token.
 _MESHBOT_SCOPES: str = _POCKET_ID_SCOPES + " groups"
-# Members see every page. The site admin login does too.
+# Members are the site admins: they see every page, including Administration.
 _MESHBOT_FULL_ACCESS_GROUP: str = "meshbot_admin"
 # The limited view: the only addresses open to everyone else. Anything not
 # listed is refused, so a new page starts out hidden.

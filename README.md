@@ -302,6 +302,7 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 
 The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat, Settings, Bot Test), **Joy**, **History**, **Events**, **Survival**, **OL Cloud** (Drive, Photos) and **Administration**, with an ⓘ link to **About** at its right end. On a phone they all sit in the ☰ menu.
 
+- While [MeshBot sign-in](#meshbot-sign-in) is set up, **Administration** is only for the Pocket ID group `meshbot_admin`, and the password rules below do not apply.
 - **Administration** (Dashboard, Console, Claude and Storage pages, plus links to Verification code and Pi-Hole Admin when those are set up) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
 - Once you're signed in, Administration becomes a menu with Dashboard, Console, Claude, Storage and **Sign out**. You stay signed in until the browser closes or you sign out.
 - Five wrong tries from one address lock sign-in for 15 minutes. The login is read from the config file on every request, so changing it takes effect right away and signs every admin out. With either key blank, Administration is off.
@@ -323,11 +324,11 @@ The **Sign in** button at the top of every page on the main site signs you in th
 | Who | What they get |
 | --- | ------------- |
 | Signed out, or signed in without the group below | The **Dashboard** (Joy, Today in history and mesh chat), **Joy**, **History** and **Survival**. Chat has the primary channel and the bot's channel, still locked behind `ChatPassword`. No events anywhere. |
-| Members of the Pocket ID group `meshbot_admin`, and the site admin login | Every page. |
+| Members of the Pocket ID group `meshbot_admin` | Every page, including **Administration**. |
 
-Everything else is refused by the server, not just hidden from the menu: pages go to the Dashboard and API calls get a 403. That includes shared event links and calendar files, and scripts that use the web API. The Administration link is hidden too, so sign in as admin at `/admin/login`. A mesh admin sign-in alone no longer reaches the Nodes page. With either client key blank, every page is open to everyone, as before.
+Everything else is refused by the server, not just hidden from the menu: pages go to the Dashboard and API calls get a 403. That includes shared event links and calendar files, and scripts that use the web API. The Administration menu is hidden too. A mesh admin sign-in alone no longer reaches the Nodes page. With either client key blank, every page is open to everyone, as before.
 
-Signing in opens neither Administration nor the Drive, which keep their own sign-ins. Group changes apply at the next sign-in.
+`AdminUsername` / `AdminPassword` do not work while the client is set up; `/admin/login` goes to Pocket ID instead. If Pocket ID is down, blank either client key to get the password login back. The Drive's host name keeps its own sign-in. Group changes apply at the next sign-in.
 
 **Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://www.omalleyland.com/oidc/callback`, and set `MeshBotOidcClientId` and `MeshBotOidcClientSecret` in `meshbot.config`. The button shows once both are set. To limit who can sign in, choose the client's allowed user groups in Pocket ID. A sign-in lasts 12 hours, and changing either key signs everyone out.
 
@@ -549,6 +550,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.74 — 2026-12-29
+
+- **Administration is only for the `meshbot_admin` group.** With Pocket ID sign-in set up, members get the Administration menu as soon as they sign in. The admin password no longer works, and `/admin/login` goes to Pocket ID.
 
 ### v0.13.73 — 2026-12-29
 
