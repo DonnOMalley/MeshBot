@@ -541,6 +541,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.72 — 2026-12-29
+
+- **The main site has its own Pocket ID client.** **Sign in** now uses `MeshBotOidcClientId` / `MeshBotOidcClientSecret` with callback `https://www.omalleyland.com/oidc/callback`, separate from the Drive. Signing in there no longer opens the Drive.
+
 ### v0.13.71 — 2026-12-29
 
 - **Sign in from the main page.** A **Sign in** button at the top of every page signs you in through Pocket ID and brings you back where you were; your name and **Sign out** then show there. No page is newly restricted. Needs the callback URL `https://www.omalleyland.com/drive/oidc/callback` added to the Pocket ID client.
