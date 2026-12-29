@@ -37,6 +37,7 @@ from common.constants import (
     _FILES_ERR_UNIQUE,
     _FILES_ERR_UPLOAD_OFFSET,
     _FILES_ERR_UPLOAD_SIZE,
+    _FILES_MARKDOWN_EXTENSION,
     _FILES_NAME_FIRST_PRINTABLE,
     _FILES_NAME_FORBIDDEN_CHARS,
     _FILES_NAME_MAX_BYTES,
@@ -308,6 +309,36 @@ class FileManager:
                 os.mkdir(target)
             except FileExistsError:
                 raise FileActionError(_FILES_ERR_EXISTS.format(name=os.path.basename(target)), HTTPStatus.CONFLICT)
+            except OSError as exc:
+                raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
+        self._browser.invalidate()
+        return self._browser.relative(target)
+
+    def create_markdown(self, parent_rel: str, name: str) -> str:
+        """Makes a new, empty Markdown file.
+
+        Args:
+            parent_rel: Root-relative folder to make it in.
+            name: The new file's name; ``.md`` is added unless it already ends with it.
+
+        Returns:
+            The new file's root-relative path.
+
+        Raises:
+            FileActionError: For a bad name, a missing folder, a name already taken, or a drive error.
+        """
+        parent: str = self._folder(parent_rel)
+        cleaned: str = self.clean_name(name)
+        if os.path.splitext(cleaned)[1].lower() != _FILES_MARKDOWN_EXTENSION:
+            cleaned = self.clean_name(cleaned + _FILES_MARKDOWN_EXTENSION)
+        target: str = os.path.join(parent, cleaned)
+        with self._lock:
+            try:
+                # "x" creates exclusively: nothing already there is overwritten or followed.
+                with open(target, "xb"):
+                    pass
+            except FileExistsError:
+                raise FileActionError(_FILES_ERR_EXISTS.format(name=cleaned), HTTPStatus.CONFLICT)
             except OSError as exc:
                 raise FileActionError(_FILES_ERR_OS.format(error=exc.strerror), HTTPStatus.INTERNAL_SERVER_ERROR)
         self._browser.invalidate()

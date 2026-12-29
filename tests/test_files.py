@@ -367,6 +367,16 @@ class FileManagerTests(unittest.TestCase):
         for bad in ("", "   ", ".", "..", "a/b", "a\\b", "what?", "a:b", "tab\tname", "ends.", "x" * 256):
             self.assertEqual(self._status(lambda b=bad: FileManager.clean_name(b)), 400, repr(bad))
 
+    def test_create_markdown(self) -> None:
+        self.assertEqual(self.manager.create_markdown("Archive", " Notes "), "Archive/Notes.md")
+        self.assertEqual(os.path.getsize(os.path.join(self.root, "Archive", "Notes.md")), 0)
+        self.assertEqual(self.manager.create_markdown("Archive", "Trip v1.2"), "Archive/Trip v1.2.md")
+        self.assertEqual(self.manager.create_markdown("Archive", "Shout.MD"), "Archive/Shout.MD")
+        self.assertEqual(self._status(lambda: self.manager.create_markdown("Archive", "Notes.md")), 409)
+        for bad in ("", "  ", "..", "a/b", "../x"):
+            self.assertEqual(self._status(lambda: self.manager.create_markdown("", bad)), 400, repr(bad))
+        self.assertEqual(self._status(lambda: self.manager.create_markdown("../secret", "x")), 404)
+
     def test_create_folder(self) -> None:
         self.assertEqual(self.browser.search("Taxes")["total"], 0)
         self.assertEqual(self.manager.create_folder("Archive", "Taxes"), "Archive/Taxes")
@@ -592,6 +602,15 @@ class FilesChangeRouteTests(FilesPageTests):
             res = self.client.post("/api/files/folder", json=body, headers=WRITE_HEADERS)
             self.assertEqual(res.status_code, 400, repr(body))
         self.assertEqual(self.client.post("/api/files/rename", data=b"not json", headers=WRITE_HEADERS).status_code, 400)
+
+    def test_new_markdown_route(self) -> None:
+        body: dict = {"path": "", "name": "Ideas"}
+        self.assertEqual(self.client.post("/api/files/markdown", json=body, headers=WRITE_HEADERS).status_code, 403)
+        self._sign_in()
+        self.assertEqual(self.client.post("/api/files/markdown", json=body).status_code, 403)
+        res = self.client.post("/api/files/markdown", json=body, headers=WRITE_HEADERS)
+        self.assertEqual(res.get_json(), {"path": "Ideas.md"})
+        self.assertEqual(self.client.post("/api/files/markdown", json=body, headers=WRITE_HEADERS).status_code, 409)
 
     def test_save_text_route(self) -> None:
         self._sign_in()

@@ -26,11 +26,17 @@
           <nav class="fl-crumbs" id="fl-crumbs" aria-label="Folder path"></nav>
           <input type="search" id="fl-search" placeholder="Search all files by name" aria-label="Search all files by name" />
           <div class="fl-actions">
-            <button type="button" class="fl-button" id="fl-new-folder">&#128193;&#65039; New folder</button>
-            <button type="button" class="fl-button fl-button-primary" id="fl-upload">&#11014;&#65039; Upload</button>
-            <button type="button" class="fl-button fl-button-primary" id="fl-upload-folder">&#128194; Upload folder</button>
-            <button type="button" class="fl-button fl-button-primary" id="fl-photo">&#128247; Take photo</button>
-            <button type="button" class="fl-button fl-button-primary" id="fl-scan">&#128196; Scan to PDF</button>
+            <button type="button" class="fl-button fl-button-primary" id="fl-new" popovertarget="fl-new-menu">&#10133; New &#9662;</button>
+            <div class="fl-menu" id="fl-new-menu" popover>
+              <button type="button" class="fl-menu-item" id="fl-new-folder">&#128193;&#65039; New folder</button>
+              <button type="button" class="fl-menu-item" id="fl-new-markdown">&#128221; New Markdown file</button>
+              <hr class="fl-menu-sep" />
+              <button type="button" class="fl-menu-item" id="fl-upload">&#11014;&#65039; Upload files or photos</button>
+              <button type="button" class="fl-menu-item" id="fl-upload-folder">&#128194; Upload folder</button>
+              <hr class="fl-menu-sep" />
+              <button type="button" class="fl-menu-item" id="fl-photo">&#128247; Take photo</button>
+              <button type="button" class="fl-menu-item" id="fl-scan">&#128196; Scan to PDF</button>
+            </div>
             <input type="file" id="fl-photo-input" accept="image/*" capture="environment" hidden />
             <input type="file" id="fl-upload-input" multiple hidden />
             <input type="file" id="fl-folder-input" webkitdirectory multiple hidden />
