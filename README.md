@@ -550,6 +550,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.73 — 2026-12-29
+
+- **Limited view.** Signed out, or signed in outside the Pocket ID group `meshbot_admin`, the site shows the Dashboard (Joy, Today in history, mesh chat), Joy, History and Survival. Everything else is hidden and refused by the server. `meshbot_admin` members and the site admin login see every page. Sign out and in again to pick up your groups.
+
 ### v0.13.72 — 2026-12-29
 
 - **The main site has its own Pocket ID client.** **Sign in** now uses `MeshBotOidcClientId` / `MeshBotOidcClientSecret` with callback `https://www.omalleyland.com/oidc/callback`, separate from the Drive. Signing in there no longer opens the Drive.
