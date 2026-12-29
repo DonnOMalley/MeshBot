@@ -47,6 +47,11 @@ Two channels are in play. The **primary** channel is listen-only: its messages a
 publicly. The **bot channel** (the `Channel` config key) is where commands are answered; reading or
 sending it from the web needs the chat password.
 
+**Nothing is ever published on the primary channel.** `GuardedSerialInterface` refuses any broadcast
+on channel 0, whichever code asks, and the web refuses to send there. The bot channel is never the
+primary one: with `Channel` unset, set to the primary channel, or secondary channels hidden, the bot
+only listens. Direct messages to one node are still sent.
+
 ## A mesh command
 
 ```mermaid
@@ -87,7 +92,7 @@ transports. Handlers also check for web packets so they do not start timers or r
 stateDiagram-v2
     [*] --> Running
     Running --> Reconnecting: connection lost
-    Reconnecting --> Running: serial reopened, bot channel, DM and node monitors rebuilt (not the primary one)
+    Reconnecting --> Running: serial reopened, monitors rebuilt (bot channel and DM only if there is a bot channel)
     Running --> Reloading: SIGUSR1 (reload_web.sh)
     Reloading --> Running: new WebServer, session state carried over
     Running --> [*]: SIGINT

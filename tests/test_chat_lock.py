@@ -20,6 +20,7 @@ class ChatLockTests(unittest.TestCase):
         self.dir: str = tempfile.mkdtemp()
         channel = channel_pb2.Channel()
         channel.settings.name = "Secret"
+        channel.index = 1
         for name in ("primary", "Secret"):
             ChatHistory(name, self.dir, KEY).append("Ann", f"hello from {name}")
         self.iface = MagicMock()
@@ -53,6 +54,15 @@ class ChatLockTests(unittest.TestCase):
         reply = self.client.post("/api/dm", json={"text": "!last 5 Secret"}).get_json()
         self.assertEqual(reply["response"], _MSG_LAST_CHANNEL_ONLY.format(channel="Secret"))
         self.assertTrue(self.client.get("/api/chat-channels").get_json()[1]["locked"])
+
+    def test_primary_is_never_sent_to(self) -> None:
+        primary = channel_pb2.Channel()
+        primary.settings.name = "LongFast"
+        self.server.update_iface(self.iface, primary)
+        self._unlock()
+        self.assertEqual(self.client.post("/api/send", json={"text": "hi"}).status_code, 403)
+        self.iface.sendText.assert_not_called()
+        self.assertEqual([c["key"] for c in self.client.get("/api/chat-channels").get_json()], ["primary"])
 
     def test_wrong_password_stays_locked(self) -> None:
         self.assertEqual(self._unlock("nope").status_code, 401)
