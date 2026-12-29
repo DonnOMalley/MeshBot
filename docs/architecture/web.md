@@ -12,7 +12,7 @@ All routes are registered in `WebServer._register_routes` in `web/web_server.py`
 | Content | `/joy`, `/history`, `/survival` | `/api/joy*`, `/api/history-*`, `/api/today-in-history` | Anyone |
 | Events | `/events` | `/api/events*`, `/events/<id>/...` | View and submit: anyone. Publish and edit: organizer passcode |
 | Mesh admin | (on `/nodes`) | `/api/mesh-admin/*` | Mesh admin or site admin |
-| Drive | `/files` | `/api/files*` | Drive login or site admin |
+| Drive | `/files` | `/api/files*` | Pocket ID sign-in or site admin |
 | Administration | `/admin`, `/console`, `/storage` | `/api/console`, `/api/storage*`, `/api/pihole` | Site admin |
 | Claude | `/claude` | `/api/claude/*` | Site admin |
 | Verification code | `/mfa` | `/mfa/code`, `/mfa/release` | Anyone with a passkey; off without `EncryptionKey` |
@@ -25,7 +25,7 @@ flowchart LR
     anon -->|chat password| chat["Bot channel chat"]
     anon -->|events passcode| org["Event organizer"]
     anon -->|mesh admin login| madm["Purge nodes"]
-    anon -->|drive login| drv["Drive"]
+    anon -->|Pocket ID| drv["Drive"]
     anon -->|admin login| adm["Console, Storage, Pi-hole, Claude"]
     adm -.also grants.-> madm
     adm -.also grants.-> drv

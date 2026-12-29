@@ -718,14 +718,11 @@ _MESH_ADMIN_RADIO_REMOVED: str = "sent"
 _MESH_ADMIN_RADIO_FAILED: str = "failed ({error})"
 # endregion Mesh admin
 # region Drive login
-# A login just for the Drive (the Files page and its API), so the cloud files
-# don't need the site admin. It opens no Administration pages; while it is set,
-# a signed-in site admin can use the Drive too. With either key blank the Drive
-# is closed to everyone (no admin fallback) and its pages send visitors home.
-_FILE_ACCESS_USERNAME_CONFIG_KEY: str = "FileAccessUsername"
-_FILE_ACCESS_PASSWORD_CONFIG_KEY: str = "FileAccessPassword"
-_FILE_ACCESS_SESSION_KEY: str = "file_access"
-_FILE_ACCESS_FINGERPRINT_PURPOSE: str = "meshbot-file-access:"
+# Sign-in for the Drive (the Files page and its API), through Pocket ID only, so
+# the cloud files don't need the site admin. It opens no Administration pages;
+# while Pocket ID is set up, a signed-in site admin can use the Drive too.
+# Without it the Drive is closed to everyone (no admin fallback) and its pages
+# send visitors home.
 _FILE_ACCESS_LOGIN_PATH: str = "/drive/login"
 _FILE_ACCESS_LOGOUT_PATH: str = "/drive/logout"
 _FILE_ACCESS_DEFAULT_NEXT: str = "/files"
@@ -733,9 +730,11 @@ _FILE_ACCESS_LOGIN_PAGE_ID: str = "drive_login"
 _FILE_ACCESS_LOGIN_TITLE: str = "OL Cloud"
 _FILE_ACCESS_LOGIN_TEXT: str = "Sign in to use OMalleyLand Cloud: your files on the Drive, and Photos."
 _FILE_ACCESS_AUTH_REQUIRED: str = "Sign in to the Drive to see this."
-_FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set FileAccessUsername and FileAccessPassword in meshbot.config to turn it on."
+_FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set DriveOidcClientId and DriveOidcClientSecret in meshbot.config to turn it on."
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
-# Pocket ID sign-in for the Drive, offered on the Drive's own host name. It is on
+# Sign-out leaves the Drive: any Drive page would sign straight back in through Pocket ID.
+_FILE_ACCESS_SIGNED_OUT_REDIRECT: str = "https://www.omalleyland.com/"
+# Pocket ID sign-in for the Drive, done on the Drive's own host name. It is on
 # while both keys are set in the config file, and lets in every Pocket ID user.
 _POCKET_ID_CLIENT_ID_CONFIG_KEY: str = "DriveOidcClientId"
 _POCKET_ID_CLIENT_SECRET_CONFIG_KEY: str = "DriveOidcClientSecret"

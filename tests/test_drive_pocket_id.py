@@ -59,11 +59,10 @@ class DrivePocketIdTests(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def _write_config(self, client_id: str = "drive-client", password: str = "") -> None:
+    def _write_config(self, client_id: str = "drive-client") -> None:
         with open(self.config_path, "w", encoding="utf-8") as f:
             f.write(
-                f"[meshbot]\nbot_name = TestBot\nFileAccessUsername = {'files' if password else ''}\n"
-                f"FileAccessPassword = {password}\nDriveOidcClientId = {client_id}\nDriveOidcClientSecret = s3cret\n"
+                f"[meshbot]\nbot_name = TestBot\nDriveOidcClientId = {client_id}\nDriveOidcClientSecret = s3cret\n"
             )
 
     def _get(self, url: str, **kwargs) -> MagicMock:
@@ -91,16 +90,27 @@ class DrivePocketIdTests(unittest.TestCase):
     def _listing_status(self) -> int:
         return self.client.get("/api/files", base_url=DRIVE).status_code
 
-    def test_button_only_on_the_drive_host(self) -> None:
-        self._write_config(password="pw")
-        self.assertIn("Sign in with Pocket ID", self.client.get("/drive/login", base_url=DRIVE).get_data(as_text=True))
-        self.assertNotIn("Sign in with Pocket ID", self.client.get("/drive/login").get_data(as_text=True))
-
-    def test_pocket_id_alone_hides_the_password_form(self) -> None:
-        html: str = self.client.get("/drive/login", base_url=DRIVE).get_data(as_text=True)
-        self.assertIn("Sign in with Pocket ID", html)
-        self.assertNotIn('name="password"', html)
+    def test_login_goes_straight_to_pocket_id(self) -> None:
+        reply = self.client.get("/drive/login", base_url=DRIVE)
+        self.assertEqual(reply.status_code, 302)
+        self.assertTrue(reply.headers["Location"].startswith(f"{ISSUER}/authorize?"))
         self.assertEqual(self.client.get("/drive/login").headers["Location"], f"{DRIVE}/files")
+
+    def test_signed_in_login_goes_to_the_files(self) -> None:
+        self._finish()
+        self.assertEqual(self.client.get("/drive/login", base_url=DRIVE).headers["Location"], "/files")
+
+    def test_password_post_is_refused(self) -> None:
+        reply = self.client.post("/drive/login", base_url=DRIVE, data={"username": "files", "password": "pw"})
+        self.assertEqual(reply.status_code, 405)
+        self.assertEqual(self._listing_status(), 403)
+
+    def test_failed_sign_in_offers_another_try_without_redirecting(self) -> None:
+        reply = self._finish(state="forged")
+        html: str = reply.get_data(as_text=True)
+        self.assertEqual(reply.status_code, 401)
+        self.assertIn('href="/drive/oidc/login"', html)
+        self.assertNotIn('name="password"', html)
 
     def test_sends_state_nonce_and_pkce(self) -> None:
         sent: dict = self._start()
@@ -112,7 +122,8 @@ class DrivePocketIdTests(unittest.TestCase):
         self.assertEqual(self._listing_status(), 403)
         self.assertEqual(self._finish().headers["Location"], "/files")
         self.assertEqual(self._listing_status(), 200)
-        self.client.get("/drive/logout", base_url=DRIVE)
+        reply = self.client.get("/drive/logout", base_url=DRIVE)
+        self.assertEqual(reply.headers["Location"], "https://www.omalleyland.com/")
         self.assertEqual(self._listing_status(), 403)
 
     def test_untrusted_answers_are_refused(self) -> None:
@@ -132,7 +143,8 @@ class DrivePocketIdTests(unittest.TestCase):
 
     def test_pocket_id_down(self) -> None:
         with patch("web.pocket_id.requests.get", side_effect=requests.ConnectionError("down")):
-            self.assertEqual(self.client.get("/drive/oidc/login", base_url=DRIVE).status_code, 502)
+            for path in ("/drive/oidc/login", "/drive/login"):
+                self.assertEqual(self.client.get(path, base_url=DRIVE).status_code, 502, path)
 
     def test_session_expires(self) -> None:
         self._finish()

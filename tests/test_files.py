@@ -5,6 +5,7 @@ import io
 import os
 import shutil
 import tempfile
+import time
 import threading
 import unittest
 from unittest import mock
@@ -20,8 +21,6 @@ from web.file_manager import FileManager
 
 USERNAME: str = "donn"
 PASSWORD: str = "admin only"
-DRIVE_USER: str = "family"
-DRIVE_PASSWORD: str = "drive only"
 
 
 def _write(path: str, data: bytes) -> None:
@@ -111,7 +110,7 @@ class FilesPageTests(unittest.TestCase):
         with open(config_path, "w", encoding="utf-8") as f:
             f.write(
                 f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\n"
-                f"FileAccessUsername = {DRIVE_USER}\nFileAccessPassword = {DRIVE_PASSWORD}\n"
+                f"DriveOidcClientId = drive-client\nDriveOidcClientSecret = s3cret\n"
             )
         channel = channel_pb2.Channel()
         channel.settings.name = "Test"
@@ -204,7 +203,7 @@ class FilesPageTests(unittest.TestCase):
 
 
 class DriveLoginTests(unittest.TestCase):
-    """The Drive login (FileAccessUsername/FileAccessPassword) opens the Files page without the admin login."""
+    """A Pocket ID sign-in opens the Files page without the admin login."""
 
     def setUp(self) -> None:
         self.dir: str = tempfile.mkdtemp()
@@ -212,7 +211,7 @@ class DriveLoginTests(unittest.TestCase):
         data: str = os.path.join(self.dir, "data")
         os.makedirs(data)
         self.config_path: str = os.path.join(self.dir, "meshbot.config")
-        self._write_config(DRIVE_PASSWORD)
+        self._write_config("drive-client")
         channel = channel_pb2.Channel()
         channel.settings.name = "Test"
         self.server = WebServer(
@@ -232,33 +231,34 @@ class DriveLoginTests(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def _write_config(self, drive_password: str) -> None:
+    def _write_config(self, client_id: str) -> None:
         with open(self.config_path, "w", encoding="utf-8") as f:
             f.write(
                 f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\n"
-                f"FileAccessUsername = {DRIVE_USER}\nFileAccessPassword = {drive_password}\n"
+                f"DriveOidcClientId = {client_id}\nDriveOidcClientSecret = s3cret\n"
             )
 
-    def _drive_sign_in(self, password: str = DRIVE_PASSWORD):
-        return self.client.post("/drive/login", data={"username": DRIVE_USER, "password": password, "next": "/files"})
+    def _drive_sign_in(self, base_url: str | None = None) -> None:
+        """Puts the session a finished Pocket ID sign-in leaves (that flow is tested in test_drive_pocket_id)."""
+        fingerprint: str = self.server._pocket_id_fingerprint(("drive-client", "s3cret"))
+        with self.client.session_transaction(base_url=base_url) as stored:
+            stored["pocket_id"] = {"client": fingerprint, "expires": time.time() + 60}
 
     def test_menu_signed_out(self) -> None:
         html: str = self.client.get("/").get_data(as_text=True)
         self.assertIn('href="/drive/login?next=/files"', html)
         self.assertNotIn('href="/files"', html)
-        self.assertNotIn("photos.omalleyland.com", html)
+        self.assertIn("photos.omalleyland.com", html)
         self.assertEqual(self.client.get("/api/files").status_code, 403)
 
     def test_drive_host_shows_only_the_files(self) -> None:
         base: str = "https://drive.omalleyland.com"
-        login: str = self.client.get("/drive/login", base_url=base).get_data(as_text=True)
-        self.client.post("/drive/login", base_url=base, data={"username": DRIVE_USER, "password": DRIVE_PASSWORD})
+        self._drive_sign_in(base)
         files: str = self.client.get("/files", base_url=base).get_data(as_text=True)
-        for html in (login, files):
-            self.assertIn("OL Cloud", html)
-            self.assertIn("Part of ", html)
-            self.assertNotIn('id="site-nav"', html)
-            self.assertNotIn("photos.omalleyland.com", html)
+        self.assertIn("OL Cloud", files)
+        self.assertIn("Part of ", files)
+        self.assertNotIn('id="site-nav"', files)
+        self.assertNotIn("photos.omalleyland.com", files)
         self.assertEqual(self.client.get("/api/files", base_url=base).status_code, 200)
         self.assertEqual(self.client.get("/static/files.js", base_url=base).status_code, 200)
         for url in ("/", "/nodes", "/events", "/admin/login", "/about"):
@@ -274,7 +274,7 @@ class DriveLoginTests(unittest.TestCase):
         self.assertEqual(self.client.get("/nodes", base_url=base).status_code, 200)
 
     def test_sign_in_opens_files_only(self) -> None:
-        self.assertEqual(self._drive_sign_in().headers["Location"], "/files")
+        self._drive_sign_in()
         html: str = self.client.get("/files").get_data(as_text=True)
         self.assertIn('src="/static/files.js"', html)
         self.assertIn('href="/drive/logout"', html)
@@ -289,10 +289,6 @@ class DriveLoginTests(unittest.TestCase):
         # The Drive login opens no Administration pages.
         self.assertEqual(self.client.get("/admin").status_code, 302)
         self.assertEqual(self.client.get("/api/storage").status_code, 403)
-
-    def test_wrong_password(self) -> None:
-        self.assertEqual(self._drive_sign_in("nope").status_code, 401)
-        self.assertEqual(self.client.get("/api/files").status_code, 403)
 
     def test_sign_out_and_config_change(self) -> None:
         self._drive_sign_in()
@@ -321,7 +317,6 @@ class DriveLoginTests(unittest.TestCase):
         self.assertIn("turned off", res.get_json()["error"])
         res = self.client.post("/api/files/folder", json={"path": "", "name": "Nope"}, headers=WRITE_HEADERS)
         self.assertEqual(res.status_code, 403)
-        self.assertEqual(self._drive_sign_in().headers["Location"], "https://www.omalleyland.com/")
         html: str = self.client.get("/").get_data(as_text=True)
         self.assertNotIn("/drive/login", html)
         self.assertNotIn('href="/files"', html)
@@ -334,10 +329,10 @@ class DriveLoginTests(unittest.TestCase):
             signed_in: str = self.client.get("/").get_data(as_text=True)
         for html in (signed_out, signed_in):
             self.assertNotIn('href="/files"', html)
-        # Signing in is still offered, so Photos stays reachable.
-        self.assertIn("/drive/login", signed_out)
-        self.assertIn('class="nav-dropdown-item disabled"', signed_in)
-        self.assertIn("photos.omalleyland.com", signed_in)
+        # Photos stays reachable, signed in or not.
+        for html in (signed_out, signed_in):
+            self.assertIn('class="nav-dropdown-item disabled"', html)
+            self.assertIn("photos.omalleyland.com", html)
 
     def test_files_not_in_admin_menu(self) -> None:
         self.client.post("/admin/login", data={"username": USERNAME, "password": PASSWORD})
