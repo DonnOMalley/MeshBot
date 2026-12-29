@@ -49,6 +49,7 @@
     <img src="/images/dashboard%20icon.png" class="nav-icon" alt="" />
     Dashboard
   </a>
+  {% if full_view %}
   {% set _mesh_active = active_page in ['mesh', 'nodes', 'map', 'chat', 'settings', 'dm', 'mesh_admin_login'] %}
   <div class="nav-dropdown nav-dropdown-left{% if _mesh_active %} mesh-active{% endif %}">
     <button class="nav-dropdown-trigger{% if _mesh_active %} active{% endif %}" aria-haspopup="true">&#128225; Mesh <span class="nav-caret">&#9662;</span></button>
@@ -75,10 +76,14 @@
       {% endif %}
     </div>
   </div>
+  {% endif %}
   <a href="/joy" class="nav-link{% if active_page == 'joy' %} active{% endif %}">&#10024; Joy</a>
   <a href="/history" class="nav-link{% if active_page == 'history' %} active{% endif %}">&#128197; History</a>
+  {% if full_view %}
   <a href="/events" class="nav-link{% if active_page == 'events' %} active{% endif %}">&#127881; Events</a>
+  {% endif %}
   <a href="/survival" class="nav-link{% if active_page == 'survival' %} active{% endif %}">&#127957;&#65039; Survival</a>
+  {% if full_view %}
   {% set _drive_active = active_page in ['files', 'drive_login'] %}
   {% if file_access_enabled %}
   <div class="nav-dropdown{% if _drive_active %} drive-active{% endif %}">
@@ -118,6 +123,7 @@
   <a href="/admin/login" class="nav-link{% if _admin_active %} active{% endif %}" title="Sign in as admin">&#128274; Administration</a>
   {% endif %}
   <a href="/about" class="nav-link nav-about{% if active_page == 'about' %} active{% endif %}" aria-label="About" title="About"><span class="nav-about-icon" aria-hidden="true">&#9432;</span><span class="nav-about-label">About</span></a>
+  {% endif %}
 </nav>
 <script>
   // Phone-width menu: the hamburger button in the header opens and closes the nav.

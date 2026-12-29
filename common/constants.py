@@ -770,7 +770,8 @@ _PHOTOS_URL: str = "https://photos.omalleyland.com"
 _MAIN_HOST: str = "www.omalleyland.com"
 # region MeshBot sign-in
 # The main site's own Pocket ID client, separate from the Drive's. It is on while
-# both keys are set. No page asks for it yet.
+# both keys are set, and then visitors get the limited view below unless they
+# have full access.
 _MESHBOT_OIDC_CLIENT_ID_CONFIG_KEY: str = "MeshBotOidcClientId"
 _MESHBOT_OIDC_CLIENT_SECRET_CONFIG_KEY: str = "MeshBotOidcClientSecret"
 _MESHBOT_LOGIN_PATH: str = "/oidc/login"
@@ -782,6 +783,28 @@ _MESHBOT_HOME: str = "/"
 _MESHBOT_LOGIN_PAGE_ID: str = "meshbot_login"
 _MESHBOT_LOGIN_TITLE: str = "MeshBot"
 _MESHBOT_LOGIN_TEXT: str = "Sign in to MeshBot with Pocket ID."
+# Asking for "groups" puts the user's Pocket ID group names in the ID token.
+_MESHBOT_SCOPES: str = _POCKET_ID_SCOPES + " groups"
+# Members see every page. The site admin login does too.
+_MESHBOT_FULL_ACCESS_GROUP: str = "meshbot_admin"
+# The limited view: the only addresses open to everyone else. Anything not
+# listed is refused, so a new page starts out hidden.
+_LIMITED_VIEW_PATHS: tuple[str, ...] = (
+    # Dashboard, Joy, History and Survival, with the data they load.
+    "/", "/joy", "/history", "/survival", "/api/joy", "/api/joy/lists",
+    "/api/today-in-history", "/api/history-calendar", "/api/history-day",
+    # Mesh chat: each channel keeps its own lock.
+    "/api/chat-channels", "/api/chat-unlock",
+    # Sign-ins. The verification-code page has its own passkey.
+    _MESHBOT_LOGIN_PATH, _MESHBOT_CALLBACK_PATH, _MESHBOT_LOGOUT_PATH,
+    "/admin/login", "/admin/logout", "/mfa", "/mfa/code", "/mfa/release",
+)
+_LIMITED_VIEW_PATH_PREFIXES: tuple[str, ...] = (
+    "/api/history/", "/survival/manual/", "/static/", "/images/",
+    # The Drive has its own sign-in, which only its own host name answers.
+    "/drive/",
+)
+_LIMITED_VIEW_REFUSED: str = "Sign in with an account that has access to see this."
 # endregion MeshBot sign-in
 # Visitors who arrive by this host name get the Drive and nothing else.
 _DRIVE_HOST: str = "drive.omalleyland.com"

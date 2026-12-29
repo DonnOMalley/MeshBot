@@ -121,6 +121,7 @@ function _joyFill(listId, items, render, emptyText) {
 
 async function _joyLoadPastEvents() {
   const box = document.getElementById("joy-past-list");
+  if (!box) return; // the limited view has no events
   try {
     const res = await fetch("/api/events", { cache: "no-store" });
     if (!res.ok) throw new Error("load failed");

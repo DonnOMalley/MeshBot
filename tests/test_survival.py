@@ -72,7 +72,7 @@ class SurvivalTipsTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder, True)
         channel: channel_pb2.Channel = channel_pb2.Channel()
         channel.settings.name = "Test"
-        server: WebServer = WebServer(node_db=MagicMock(), iface=MagicMock(), channel=channel, config=MagicMock(), bot_name="TestBot", tile_cache=MagicMock(), data_dir=folder)
+        server: WebServer = WebServer(node_db=MagicMock(), iface=MagicMock(), channel=channel, config=MagicMock(), bot_name="TestBot", tile_cache=MagicMock(), data_dir=folder, config_file=os.path.join(folder, "meshbot.config"))
         client = server._app.test_client()
         page = client.get("/survival")
         self.assertEqual(page.status_code, 200)

@@ -11,8 +11,10 @@
     {% set active_page = 'joy' %} {% include "partials/_header.html" %}
 
     <main class="joy-main">
+      {% if full_view %}
       <!-- Shown while an event is happening (filled by joy.js) -->
       <div class="joy-live" id="joy-live" hidden></div>
+      {% endif %}
 
       <div class="joy-grid">
         <!-- Affirmations -->
@@ -48,6 +50,7 @@
           </ul>
         </section>
 
+        {% if full_view %}
         <!-- Past events + their photo albums -->
         <section class="panel joy-panel joy-past" id="joy-past-events">
           <div class="panel-header">
@@ -58,6 +61,7 @@
             <p class="joy-empty">Loading&hellip;</p>
           </div>
         </section>
+        {% endif %}
       </div>
     </main>
 

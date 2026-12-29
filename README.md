@@ -318,7 +318,16 @@ A second, narrower login for managing the mesh, set as `MeshAdminUsername` and `
 
 The **Sign in** button at the top of every page on the main site signs you in through **Pocket ID** and brings you back to the page you were on. Your name and a red **Sign out** button then show in the header (the name is hidden on phones). Sign-out also signs you out of Pocket ID.
 
-Signing in is optional for now: no page asks for it, and it opens neither Administration nor the Drive, which keep their own sign-ins.
+**Who sees what.** While the client is set up:
+
+| Who | What they get |
+| --- | ------------- |
+| Signed out, or signed in without the group below | The **Dashboard** (Joy, Today in history and mesh chat), **Joy**, **History** and **Survival**. Chat has the primary channel and the bot's channel, still locked behind `ChatPassword`. No events anywhere. |
+| Members of the Pocket ID group `meshbot_admin`, and the site admin login | Every page. |
+
+Everything else is refused by the server, not just hidden from the menu: pages go to the Dashboard and API calls get a 403. That includes shared event links and calendar files, and scripts that use the web API. The Administration link is hidden too, so sign in as admin at `/admin/login`. A mesh admin sign-in alone no longer reaches the Nodes page. With either client key blank, every page is open to everyone, as before.
+
+Signing in opens neither Administration nor the Drive, which keep their own sign-ins. Group changes apply at the next sign-in.
 
 **Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://www.omalleyland.com/oidc/callback`, and set `MeshBotOidcClientId` and `MeshBotOidcClientSecret` in `meshbot.config`. The button shows once both are set. To limit who can sign in, choose the client's allowed user groups in Pocket ID. A sign-in lasts 12 hours, and changing either key signs everyone out.
 
