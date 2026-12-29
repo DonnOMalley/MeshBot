@@ -117,6 +117,7 @@ class MeshBotSignInTests(unittest.TestCase):
             self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 200, path)
         page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
         self.assertIn('href="/console"', page)
+        self.assertIn(f'href="{ISSUER}" target="pocketIdAdmin"', page)
 
     def test_other_groups_do_not_open_administration(self) -> None:
         self._sign_in(groups=("meshbot",))

@@ -303,7 +303,7 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat, Settings, Bot Test), **Joy**, **History**, **Events**, **Survival**, **OL Cloud** (Drive, Photos) and **Administration**, with an ⓘ link to **About** at its right end. On a phone they all sit in the ☰ menu.
 
 - While [MeshBot sign-in](#meshbot-sign-in) is set up, **Administration** is only for the Pocket ID group `meshbot_admin`, and the password rules below do not apply.
-- **Administration** (Dashboard, Console, Claude and Storage pages, plus links to Verification code and Pi-Hole Admin when those are set up) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
+- **Administration** (Dashboard, Console, Claude and Storage pages, plus links to Pocket ID, and to Verification code and Pi-Hole Admin when those are set up) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
 - Once you're signed in, Administration becomes a menu with Dashboard, Console, Claude, Storage and **Sign out**. You stay signed in until the browser closes or you sign out.
 - Five wrong tries from one address lock sign-in for 15 minutes. The login is read from the config file on every request, so changing it takes effect right away and signs every admin out. With either key blank, Administration is off.
 - The admin login is separate from `EventsPasscode`: signing in to one never opens the other.
@@ -550,6 +550,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.76 — 2026-12-29
+
+- **Pocket ID in the Administration menu.** Opens `https://id.omalleyland.com` in its own tab.
 
 ### v0.13.75 — 2026-12-29
 
