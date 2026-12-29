@@ -1,4 +1,4 @@
-{# Pocket ID sign-out, on every page while signed in. An admin's own sign-out stays under Administration. #}
-{% if pocket_id_signed_in %}
-<a href="/drive/logout" class="header-signout" title="Sign out of Pocket ID">&#128682; Sign out</a>
+{# The Drive's sign-out, beside Refresh. Only on the Files page; an admin signs out from Administration instead. #}
+{% if active_page == 'files' and not is_admin %}
+<a href="/drive/logout" class="header-signout" title="Sign out of the Drive">&#128682; Sign out</a>
 {% endif %}

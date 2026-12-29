@@ -88,6 +88,11 @@ MeshAdminPassword =
 DriveOidcClientId =
 DriveOidcClientSecret =
 
+# Pocket ID client for signing in to the main site (separate from the Drive's).
+# Callback URL: https://www.omalleyland.com/oidc/callback
+MeshBotOidcClientId =
+MeshBotOidcClientSecret =
+
 ; Ask Claude (Claude page): admins can run Claude Code requests on this computer.
 ; ClaudePath: where the `claude` command is, if it is not on the bot's PATH
 ; (~/.local/bin/claude is found on its own). Leave blank to search.

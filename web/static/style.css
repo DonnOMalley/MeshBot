@@ -350,7 +350,7 @@ header h1 {
   }
 }
 
-/* Pocket ID sign-out: a red button beside Refresh, so it is easy to find */
+/* Sign-out (MeshBot and the Drive): a red button beside Refresh, so it is easy to find */
 .header-right a.header-signout {
   border: 1px solid var(--error);
   border-radius: 4px;
