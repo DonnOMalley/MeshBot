@@ -112,6 +112,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   window.addEventListener("popstate", () => _flOpenFolder(_flPathFromUrl(), false));
   document.getElementById("fl-new-folder").addEventListener("click", _flNewFolder);
+  document.getElementById("fl-new-markdown").addEventListener("click", _flNewMarkdown);
   const input = document.getElementById("fl-upload-input");
   document.getElementById("fl-upload").addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
@@ -401,6 +402,19 @@ async function _flNewFolder() {
   try {
     await _flChange("/api/files/folder", { path: _flPath, name });
     _flReload();
+  } catch (err) {
+    _flShowMessage(err.message, true);
+  }
+}
+
+// Makes an empty .md file in the current folder and opens it in the editor.
+async function _flNewMarkdown() {
+  const name = window.prompt("Name for the new Markdown file:");
+  if (name === null || !name.trim()) return;
+  try {
+    const { path } = await _flChange("/api/files/markdown", { path: _flPath, name });
+    _flReload();
+    _flEditNewFile({ name: path.split("/").pop(), path, dir: false, size: 0 });
   } catch (err) {
     _flShowMessage(err.message, true);
   }
@@ -749,11 +763,7 @@ function _flOpenFile(entry) {
     return;
   }
   const inlineUrl = _flDownloadUrl(entry.path, true);
-  document.getElementById("fl-preview-title").textContent = entry.name;
-  document.getElementById("fl-preview-open").href = inlineUrl;
-  document.getElementById("fl-preview-download").href = _flDownloadUrl(entry.path, false);
-  const body = document.getElementById("fl-preview-body");
-  body.replaceChildren();
+  const body = _flPrepareDialog(entry);
   if (kind === "image") {
     const img = document.createElement("img");
     img.src = inlineUrl;
@@ -776,6 +786,23 @@ function _flOpenFile(entry) {
     _flPreviewText(entry, inlineUrl, body);
   }
   document.getElementById("fl-preview").showModal();
+}
+
+// Points the preview dialog's title and links at *entry* and returns its emptied body.
+function _flPrepareDialog(entry) {
+  document.getElementById("fl-preview-title").textContent = entry.name;
+  document.getElementById("fl-preview-open").href = _flDownloadUrl(entry.path, true);
+  document.getElementById("fl-preview-download").href = _flDownloadUrl(entry.path, false);
+  const body = document.getElementById("fl-preview-body");
+  body.replaceChildren();
+  return body;
+}
+
+// Opens a just-made, empty file straight in the editor.
+function _flEditNewFile(entry) {
+  const body = _flPrepareDialog(entry);
+  document.getElementById("fl-preview").showModal(); // first, so the text box can take focus
+  _flStartEdit(entry, body, "");
 }
 
 // Fetches a text file for the preview; throws an Error with a readable message.

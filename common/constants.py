@@ -1100,6 +1100,7 @@ _FILES_EDITABLE_EXTENSIONS: frozenset[str] = frozenset({".md", ".txt", ".csv", "
 _FILES_EDIT_MAX_BYTES: int = 1_000_000
 _FILES_EDIT_ENCODING: str = "utf-8"
 _FILES_EDIT_TEMP_SUFFIX: str = ".edit.tmp"
+_FILES_MARKDOWN_EXTENSION: str = ".md"
 _FILES_ERR_NOT_EDITABLE: str = "That kind of file can't be edited here."
 _FILES_ERR_EDIT_TOO_BIG: str = "That file is too big to edit here."
 _FILES_ERR_NOT_FILE: str = "That is not a file."

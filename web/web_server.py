@@ -2567,6 +2567,12 @@ class WebServer:
                 "path": self._file_manager.create_folder(str(body.get("path", "")), str(body.get("name", "")))
             })
 
+        @self._app.route("/api/files/markdown", methods=["POST"])
+        def api_files_markdown() -> Response | tuple[Response, int]:
+            return self._files_change(lambda body: {
+                "path": self._file_manager.create_markdown(str(body.get("path", "")), str(body.get("name", "")))
+            })
+
         @self._app.route("/api/files/rename", methods=["POST"])
         def api_files_rename() -> Response | tuple[Response, int]:
             return self._files_change(lambda body: {
