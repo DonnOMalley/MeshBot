@@ -529,6 +529,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.66 — 2026-12-28
+
+- Documentation brought up to date with the current menus, the OL Cloud Drive and its Pocket ID sign-in: the architecture docs and proposal, this README and the About page. No change to how MeshBot works.
+
 ### v0.13.65 — 2026-12-28
 
 - Signing out of the Drive after a **Pocket ID** sign-in goes to https://id.omalleyland.com/logout, to sign out there too.
