@@ -73,6 +73,11 @@
               <button type="button" id="cl-date-reset" class="cl-date-reset" title="Show every date">All dates</button>
             </div>
           </div>
+          <div class="cl-pin-filter" id="cl-pin-filter" role="group" aria-label="Show pinned sessions">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="pinned" aria-pressed="false">Pinned only</button>
+            <button type="button" data-filter="unpinned" aria-pressed="false">Hide pinned</button>
+          </div>
           <p class="cl-totals" id="cl-totals"></p>
           <ul class="cl-list" id="cl-list"><li class="cl-muted">Loading&hellip;</li></ul>
         </section>

@@ -19,6 +19,7 @@ There is no database server. State is JSON and text files.
 | Accounts and passkeys | Pocket ID, outside this application | Pocket ID | Not managed by MeshBot |
 | Console logs | `log/console_*.log` | console logger | No |
 | Encryption salt | `data/salt.bin` | encryption helper | Needed to read anything encrypted |
+| Pinned Claude sessions | `data/claude_pins.json` | Claude page | No |
 | Claude Code sessions | `~/.claude` | Claude Code; web deletes on request and cleans up leftovers daily | No |
 
 Writes are guarded by in-process locks. That is safe only while **one process** owns these files;
