@@ -140,6 +140,17 @@ from common.constants import (
     _DRIVE_HOST,
     _DRIVE_HOST_HOME,
     _MAIN_HOST,
+    _MESHBOT_CALLBACK_PATH,
+    _MESHBOT_HOME,
+    _MESHBOT_LOGIN_PAGE_ID,
+    _MESHBOT_LOGIN_PATH,
+    _MESHBOT_LOGIN_TEXT,
+    _MESHBOT_LOGIN_TITLE,
+    _MESHBOT_LOGOUT_PATH,
+    _MESHBOT_OIDC_CLIENT_ID_CONFIG_KEY,
+    _MESHBOT_OIDC_CLIENT_SECRET_CONFIG_KEY,
+    _MESHBOT_PENDING_KEY,
+    _MESHBOT_SESSION_KEY,
     _DRIVE_HOST_PATHS,
     _DRIVE_HOST_PATH_PREFIXES,
     _POCKET_ID_CALLBACK_PATH,
@@ -151,7 +162,6 @@ from common.constants import (
     _POCKET_ID_ISSUER,
     _POCKET_ID_LOGIN_PATH,
     _POCKET_ID_LOGOUT_URL,
-    _POCKET_ID_MAIN_DEFAULT_NEXT,
     _POCKET_ID_NAME_CLAIMS,
     _POCKET_ID_PENDING_KEY,
     _POCKET_ID_SESSION_KEY,
@@ -302,6 +312,7 @@ import web.file_manager as _file_manager_module
 import web.mfa_code as _mfa_code_module
 import web.mfa_sessions as _mfa_sessions_module
 import web.pihole_client as _pihole_client_module
+import web.pocket_id_app as _pocket_id_app_module
 
 # Re-read helper modules from disk whenever this module is (hot) reloaded.
 importlib.reload(_event_store_module)
@@ -324,6 +335,7 @@ importlib.reload(_file_manager_module)
 importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
+importlib.reload(_pocket_id_app_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
 from web.claude_session_pins import ClaudeSessionPins  # noqa: E402  (after the reload on purpose)
 from web.claude_session_purger import ClaudeSessionPurger  # noqa: E402  (after the reload on purpose)
@@ -342,6 +354,7 @@ from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
 from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
 from web.pocket_id import PocketIdClient
+from web.pocket_id_app import PocketIdApp  # noqa: E402  (after the reload on purpose)
 from web.event_store import EventStore, EventStoreError, build_ics, upcoming_occurrences  # noqa: E402  (after the reload on purpose)
 
 _dm_response_tl: threading.local = threading.local()
@@ -509,6 +522,8 @@ class WebServer:
     _claude_guard: ClaudeSessionGuard
     _claude_cleaner: ClaudeOrphanCleaner
     _claude_session_lock: threading.Lock  # a session cannot be continued while it is deleted
+    _drive_app: PocketIdApp
+    _meshbot_app: PocketIdApp
     _pihole: PiholeClient
     _files: FileBrowser
     _file_manager: FileManager
@@ -677,6 +692,22 @@ class WebServer:
         self._server_thread = None
         self._web_users = {}
         logging.getLogger("werkzeug").setLevel(logging.WARNING)
+        self._drive_app = PocketIdApp(
+            client_id_key=_POCKET_ID_CLIENT_ID_CONFIG_KEY, client_secret_key=_POCKET_ID_CLIENT_SECRET_CONFIG_KEY,
+            host=_DRIVE_HOST, login_path=_POCKET_ID_LOGIN_PATH, callback_path=_POCKET_ID_CALLBACK_PATH,
+            session_key=_POCKET_ID_SESSION_KEY, pending_key=_POCKET_ID_PENDING_KEY,
+            default_next=_FILE_ACCESS_DEFAULT_NEXT, off_path=_FILE_ACCESS_LOGIN_PATH,
+            elsewhere_url=_FILE_ACCESS_LOGIN_PATH, title=_FILE_ACCESS_LOGIN_TITLE,
+            text=_FILE_ACCESS_LOGIN_TEXT, page_id=_FILE_ACCESS_LOGIN_PAGE_ID,
+        )
+        self._meshbot_app = PocketIdApp(
+            client_id_key=_MESHBOT_OIDC_CLIENT_ID_CONFIG_KEY, client_secret_key=_MESHBOT_OIDC_CLIENT_SECRET_CONFIG_KEY,
+            host=_MAIN_HOST, login_path=_MESHBOT_LOGIN_PATH, callback_path=_MESHBOT_CALLBACK_PATH,
+            session_key=_MESHBOT_SESSION_KEY, pending_key=_MESHBOT_PENDING_KEY,
+            default_next=_MESHBOT_HOME, off_path=_MESHBOT_HOME,
+            elsewhere_url=f"https://{_MAIN_HOST}{_MESHBOT_LOGIN_PATH}", title=_MESHBOT_LOGIN_TITLE,
+            text=_MESHBOT_LOGIN_TEXT, page_id=_MESHBOT_LOGIN_PAGE_ID,
+        )
         self._app.context_processor(self._template_context)
         self._register_routes()
     # endregion Constructor
@@ -1053,25 +1084,25 @@ class WebServer:
             refusal = self._no_store(jsonify({"error": _MESH_ADMIN_ERR_WRITE_HEADER})), 403
         return refusal
 
-    def _pocket_id(self) -> tuple[str, str] | None:
-        """Reads the Pocket ID client ID and secret from the config file; None unless both are set."""
-        client_id: str | None = self._config_passcode(_POCKET_ID_CLIENT_ID_CONFIG_KEY)
-        secret: str | None = self._config_passcode(_POCKET_ID_CLIENT_SECRET_CONFIG_KEY)
+    def _pocket_id(self, app: PocketIdApp) -> tuple[str, str] | None:
+        """Reads *app*'s client ID and secret from the config file; None unless both are set."""
+        client_id: str | None = self._config_passcode(app.client_id_key)
+        secret: str | None = self._config_passcode(app.client_secret_key)
         return (client_id, secret) if client_id and secret else None
 
-    def _pocket_id_client(self, settings: tuple[str, str]) -> PocketIdClient:
-        """A sign-in client for the callback address on this request's host name."""
-        redirect_uri: str = f"https://{self._request_host()}{_POCKET_ID_CALLBACK_PATH}"
+    def _pocket_id_client(self, app: PocketIdApp, settings: tuple[str, str]) -> PocketIdClient:
+        """A sign-in client for *app*'s callback address."""
+        redirect_uri: str = f"https://{app.host}{app.callback_path}"
         return PocketIdClient(_POCKET_ID_ISSUER, settings[0], settings[1], redirect_uri)
 
     def _pocket_id_fingerprint(self, settings: tuple[str, str]) -> str:
         """Kept in the session cookie, so changing the client signs its users out."""
         return self._passcode_fingerprint(settings[0] + "\n" + settings[1], _POCKET_ID_FINGERPRINT_PURPOSE)
 
-    def _has_pocket_id_session(self) -> bool:
-        """True while this browser's Pocket ID sign-in is current and not too old."""
-        settings: tuple[str, str] | None = self._pocket_id()
-        stored: object = session.get(_POCKET_ID_SESSION_KEY)
+    def _has_pocket_id_session(self, app: PocketIdApp) -> bool:
+        """True while this browser's sign-in to *app* is current and not too old."""
+        settings: tuple[str, str] | None = self._pocket_id(app)
+        stored: object = session.get(app.session_key)
         return (
             settings is not None
             and isinstance(stored, dict)
@@ -1079,61 +1110,60 @@ class WebServer:
             and hmac.compare_digest(str(stored.get("client", "")), self._pocket_id_fingerprint(settings))
         )
 
-    def _pocket_id_name(self) -> str:
-        """The signed-in Pocket ID user's name; "" when signed out or Pocket ID gave none."""
+    def _pocket_id_name(self, app: PocketIdApp) -> str:
+        """The name of *app*'s signed-in user; "" when signed out or Pocket ID gave none."""
         name: str = ""
-        if self._has_pocket_id_session():
-            name = str(session[_POCKET_ID_SESSION_KEY].get("name", ""))
+        if self._has_pocket_id_session(app):
+            name = str(session[app.session_key].get("name", ""))
         return name
 
     def _drive_enabled(self) -> bool:
-        """True when Pocket ID is set up, the only way to sign in to the Drive."""
-        return self._pocket_id() is not None
+        """True when the Drive's Pocket ID client is set up, the only way to sign in to the Drive."""
+        return self._pocket_id(self._drive_app) is not None
 
-    def _drive_sign_in_error(self, error: str, status: int) -> Response:
+    def _pocket_id_sign_in_error(self, app: PocketIdApp, error: str, status: int) -> Response:
         """Explains why a Pocket ID sign-in didn't go through, with a button to try again.
 
         A page rather than another redirect, so a failing sign-in can't loop.
         """
         html: str = render_template(
             "admin_login.html", bot_name=self._bot_name, bot_description=self._bot_description,
-            enabled=False, error=error, username="", next_path=_FILE_ACCESS_DEFAULT_NEXT,
-            login_title=_FILE_ACCESS_LOGIN_TITLE, login_text=_FILE_ACCESS_LOGIN_TEXT,
-            login_action=_FILE_ACCESS_LOGIN_PATH, login_page=_FILE_ACCESS_LOGIN_PAGE_ID,
-            sso_url=_POCKET_ID_LOGIN_PATH,
+            enabled=False, error=error, username="", next_path=app.default_next,
+            login_title=app.title, login_text=app.text,
+            login_action=app.login_path, login_page=app.page_id,
+            sso_url=app.login_path,
         )
         return self._no_store(Response(html, status=status, mimetype="text/html"))
 
-    def _pocket_id_start(self) -> Response:
+    def _pocket_id_start(self, app: PocketIdApp) -> Response:
         """Sends the browser to Pocket ID, remembering what its answer must match."""
         result: Response
-        settings: tuple[str, str] | None = self._pocket_id()
-        default_next: str = _FILE_ACCESS_DEFAULT_NEXT if self._is_drive_host() else _POCKET_ID_MAIN_DEFAULT_NEXT
-        next_path: str = self._safe_next(request.args.get("next"), default_next)
+        settings: tuple[str, str] | None = self._pocket_id(app)
+        next_path: str = self._safe_next(request.args.get("next"), app.default_next)
         if settings is None:
-            result = redirect(_FILE_ACCESS_LOGIN_PATH)
-        elif self._request_host() not in (_DRIVE_HOST, _MAIN_HOST):
-            result = redirect(f"https://{_MAIN_HOST}{_POCKET_ID_LOGIN_PATH}?next={quote(next_path, safe='/')}")
+            result = redirect(app.off_path)
+        elif self._request_host() != app.host:
+            result = redirect(f"{app.elsewhere_url}?next={quote(next_path, safe='/')}")
         else:
             pending: dict[str, str] = {
                 "state": secrets.token_urlsafe(32),
                 "nonce": secrets.token_urlsafe(32),
                 "verifier": secrets.token_urlsafe(64),
             }
-            url: str | None = self._pocket_id_client(settings).authorization_url(**pending)
+            url: str | None = self._pocket_id_client(app, settings).authorization_url(**pending)
             if url is None:
-                result = self._drive_sign_in_error(_POCKET_ID_ERR_UNREACHABLE, 502)
+                result = self._pocket_id_sign_in_error(app, _POCKET_ID_ERR_UNREACHABLE, 502)
             else:
-                session[_POCKET_ID_PENDING_KEY] = {**pending, "next": next_path}
+                session[app.pending_key] = {**pending, "next": next_path}
                 result = self._no_store(redirect(url))
         return result
 
-    def _pocket_id_finish(self) -> Response:
+    def _pocket_id_finish(self, app: PocketIdApp) -> Response:
         """Checks Pocket ID's answer, signs the browser in and returns to the page it started from."""
         result: Response
-        settings: tuple[str, str] | None = self._pocket_id()
+        settings: tuple[str, str] | None = self._pocket_id(app)
         # Used once, whether or not it works.
-        pending: object = session.pop(_POCKET_ID_PENDING_KEY, None)
+        pending: object = session.pop(app.pending_key, None)
         state: str = request.args.get("state", "")
         code: str = request.args.get("code", "")
         claims: dict[str, object] | None = None
@@ -1141,16 +1171,17 @@ class WebServer:
             settings is not None and isinstance(pending, dict) and code
             and hmac.compare_digest(state.encode("utf-8"), str(pending.get("state", "")).encode("utf-8"))
         ):
-            claims = self._pocket_id_client(settings).claims(code, str(pending["verifier"]), str(pending["nonce"]))
+            client: PocketIdClient = self._pocket_id_client(app, settings)
+            claims = client.claims(code, str(pending["verifier"]), str(pending["nonce"]))
         if settings is None or claims is None:
-            result = self._drive_sign_in_error(_POCKET_ID_ERR_FAILED, 401)
+            result = self._pocket_id_sign_in_error(app, _POCKET_ID_ERR_FAILED, 401)
         else:
-            session[_POCKET_ID_SESSION_KEY] = {
+            session[app.session_key] = {
                 "client": self._pocket_id_fingerprint(settings),
                 "expires": time.time() + _POCKET_ID_SESSION_SECONDS,
                 "name": next((str(claims[key]) for key in _POCKET_ID_NAME_CLAIMS if claims.get(key)), ""),
             }
-            result = redirect(str(pending["next"]))
+            result = redirect(str(pending.get("next", app.default_next)))
         return result
 
     def _has_file_access(self) -> bool:
@@ -1161,7 +1192,7 @@ class WebServer:
         The client is read from the config file on every check, so changing it
         signs its users out of the Drive.
         """
-        return self._drive_enabled() and (self._has_pocket_id_session() or self._is_admin())
+        return self._drive_enabled() and (self._has_pocket_id_session(self._drive_app) or self._is_admin())
 
     def _file_access_auth_error(self) -> tuple[Response, int]:
         """The 403 returned when a Drive API request is not signed in (or the Drive is off)."""
@@ -1386,8 +1417,9 @@ class WebServer:
             "mesh_admin_enabled": self._mesh_admin_login() is not None,
             "has_file_access": self._has_file_access(),
             "file_access_enabled": self._drive_enabled(),
-            "pocket_id_signed_in": self._has_pocket_id_session(),
-            "pocket_id_name": self._pocket_id_name(),
+            "meshbot_sign_in_enabled": self._pocket_id(self._meshbot_app) is not None,
+            "meshbot_signed_in": self._has_pocket_id_session(self._meshbot_app),
+            "meshbot_user_name": self._pocket_id_name(self._meshbot_app),
             "files_link_enabled": _FILES_LINK_ENABLED,
             "files_link_disabled_title": _FILES_LINK_DISABLED_TITLE,
             "photos_url": _PHOTOS_URL,
@@ -1519,7 +1551,7 @@ class WebServer:
         ok: bool = (
             value.startswith("/") and not value.startswith("//") and "\\" not in value
             and not value.startswith("/admin/") and not value.startswith("/mesh-admin/")
-            and not value.startswith("/drive/")
+            and not value.startswith("/drive/") and not value.startswith("/oidc/")
         )
         return value if ok else default
 
@@ -2071,16 +2103,29 @@ class WebServer:
                 # Pocket ID only answers on the Drive's host name.
                 result = redirect(f"https://{_DRIVE_HOST}{_DRIVE_HOST_HOME}")
             else:
-                result = self._pocket_id_start()
+                result = self._pocket_id_start(self._drive_app)
             return result
 
         @self._app.route(_POCKET_ID_LOGIN_PATH)
         def drive_pocket_id_login():
-            return self._pocket_id_start()
+            return self._pocket_id_start(self._drive_app)
 
         @self._app.route(_POCKET_ID_CALLBACK_PATH)
         def drive_pocket_id_callback():
-            return self._pocket_id_finish()
+            return self._pocket_id_finish(self._drive_app)
+
+        @self._app.route(_MESHBOT_LOGIN_PATH)
+        def meshbot_login():
+            return self._pocket_id_start(self._meshbot_app)
+
+        @self._app.route(_MESHBOT_CALLBACK_PATH)
+        def meshbot_callback():
+            return self._pocket_id_finish(self._meshbot_app)
+
+        @self._app.route(_MESHBOT_LOGOUT_PATH)
+        def meshbot_logout():
+            used_pocket_id: bool = session.pop(_MESHBOT_SESSION_KEY, None) is not None
+            return redirect(_POCKET_ID_LOGOUT_URL if used_pocket_id else _MESHBOT_HOME)
 
         @self._app.route(_FILE_ACCESS_LOGOUT_PATH)
         def drive_logout():
