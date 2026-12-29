@@ -323,7 +323,34 @@ header h1 {
   background: var(--accent-dim);
 }
 
-/* Drive sign-out: a red button beside Refresh, so it is easy to find */
+/* Pocket ID sign-in, and the signed-in user's name */
+.header-right a.header-signin {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--accent);
+  padding: 4px 12px;
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-right a.header-signin:hover,
+.header-right a.header-signin:focus-visible {
+  background: var(--accent-dim);
+}
+
+.header-user {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .header-user {
+    display: none;
+  }
+}
+
+/* Pocket ID sign-out: a red button beside Refresh, so it is easy to find */
 .header-right a.header-signout {
   border: 1px solid var(--error);
   border-radius: 4px;

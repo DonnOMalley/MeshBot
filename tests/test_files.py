@@ -279,7 +279,7 @@ class DriveLoginTests(unittest.TestCase):
         self.assertIn('src="/static/files.js"', html)
         self.assertIn('href="/drive/logout"', html.split("</header>")[0], "beside Refresh in the header")
         self.assertEqual(html.count('href="/drive/logout"'), 1)
-        self.assertNotIn('href="/drive/logout"', self.client.get("/").get_data(as_text=True), "only on the Files page")
+        self.assertIn('href="/drive/logout"', self.client.get("/").get_data(as_text=True), "on every page")
         self.assertNotIn('href="/admin/logout"', html)
         # OL Cloud is a dropdown holding Drive and Photos; Photos opens in a new tab.
         self.assertRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*OL Cloud')

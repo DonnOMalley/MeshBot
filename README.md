@@ -313,6 +313,12 @@ A second, narrower login for managing the mesh, set as `MeshAdminUsername` and `
 - Sign in from **Mesh → Mesh admin sign-in** (`/mesh-admin/login`); the same menu then shows **Mesh admin sign out**. Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs every mesh admin out.
 - **Purge a node:** on the **Nodes** page a mesh admin sees a **Purge** button on each row. It asks first, then removes the node from the bot's node list (saved right away) and from the bot radio's own NodeDB. The bot's own node can't be purged. A purged node comes back if it is heard on the mesh again.
 
+### Pocket ID sign-in
+
+The **Sign in** button at the top of every page on the main site signs you in through **Pocket ID** and brings you back to the page you were on. Your name and a red **Sign out** button then show in the header (the name is hidden on phones). Sign-out also signs you out of Pocket ID.
+
+Signing in is optional and changes nothing else yet: no page asks for it except the Drive, and it does not open Administration. The button shows while the Pocket ID client is set up (see below). The main site and drive.omalleyland.com each keep their own sign-in.
+
 ### Drive sign-in
 
 The **Drive** (the Files page) is signed in to through **Pocket ID**, so you can open your files without the site admin login. It opens no Administration pages. While Pocket ID is set up, a signed-in site admin can use the Drive too.
@@ -320,7 +326,7 @@ The **Drive** (the Files page) is signed in to through **Pocket ID**, so you can
 - There is no sign-in page: opening `/files` or `/drive/login` while signed out goes straight to Pocket ID and comes back to the Files page. On other host names it goes to drive.omalleyland.com first. A page with a **Sign in with Pocket ID** button appears only when a sign-in fails or Pocket ID can't be reached.
 - The **OL Cloud** (OMalleyLand Cloud) menu holds **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Everyone sees it; each has its own sign-in. **Sign out** is the red button beside **Refresh** on the Files page: it ends the Drive session and, after a Pocket ID sign-in, goes to https://id.omalleyland.com/logout to sign out of Pocket ID too.
 - **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **OL Cloud** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
-- **Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://drive.omalleyland.com/drive/oidc/callback`, and set `DriveOidcClientId` and `DriveOidcClientSecret`. Everyone with a Pocket ID account gets in, with full use of the Drive, including upload, rename and delete, so only create accounts for people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once.
+- **Setup.** Create a client in Pocket ID (not a public client) with callback URLs `https://drive.omalleyland.com/drive/oidc/callback` and `https://www.omalleyland.com/drive/oidc/callback`, and set `DriveOidcClientId` and `DriveOidcClientSecret`. Everyone with a Pocket ID account gets in, with full use of the Drive, including upload, rename and delete, so only create accounts for people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once.
 - With either key blank the Drive is closed to everyone, admin included: the OL Cloud menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 - The old `FileAccessUsername` and `FileAccessPassword` keys are no longer read.
 
@@ -529,6 +535,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.71 — 2026-12-29
+
+- **Sign in from the main page.** A **Sign in** button at the top of every page signs you in through Pocket ID and brings you back where you were; your name and **Sign out** then show there. No page is newly restricted. Needs the callback URL `https://www.omalleyland.com/drive/oidc/callback` added to the Pocket ID client.
 
 ### v0.13.70 — 2026-12-29
 
