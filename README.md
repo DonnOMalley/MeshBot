@@ -551,6 +551,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.76 — 2026-12-29
+
+- **Pocket ID in the Administration menu.** Opens `https://id.omalleyland.com` in its own tab.
+
 ### v0.13.75 — 2026-12-29
 
 - **No mesh chat when signed out.** The Dashboard shows a survival tips panel in its place, and the server refuses the chat APIs, including `/api/history/<channel>` for scripts. Any Pocket ID sign-in brings chat back.
