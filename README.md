@@ -65,8 +65,6 @@ AdminUsername     =
 AdminPassword     =
 MeshAdminUsername =
 MeshAdminPassword =
-FileAccessUsername =
-FileAccessPassword =
 Verbose           = false
 HideSecondaryChannels = false
 WebUrl            = localhost
@@ -91,9 +89,7 @@ RangeTestDelay    = 1
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
 | `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
 | `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
-| `FileAccessUsername`    | Username for the Drive login (the **OL Cloud** menu: the Files page and the Photos link). Opens no Administration pages. |
-| `FileAccessPassword`    | Password for the Drive login. With either key blank and no Pocket ID set up, the Drive is closed to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
-| `DriveOidcClientId` / `DriveOidcClientSecret` | Pocket ID client for signing in to the Drive on drive.omalleyland.com. Blank turns it off. |
+| `DriveOidcClientId` / `DriveOidcClientSecret` | Pocket ID client for signing in to the Drive (the **OL Cloud** menu), the only Drive sign-in. With either blank the Drive is closed to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
 | `WebUrl`                | Hostname shown in the console and shared on the mesh. A full URL (`https://www.example.com/mesh`) is shared as given with no port. Does not change the bind address. Default: `localhost`. |
@@ -318,15 +314,16 @@ A second, narrower login for managing the mesh, set as `MeshAdminUsername` and `
 - Sign in from **Mesh → Mesh admin sign-in** (`/mesh-admin/login`); the same menu then shows **Mesh admin sign out**. Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs every mesh admin out.
 - **Purge a node:** on the **Nodes** page a mesh admin sees a **Purge** button on each row. It asks first, then removes the node from the bot's node list (saved right away) and from the bot radio's own NodeDB. The bot's own node can't be purged. A purged node comes back if it is heard on the mesh again.
 
-### Drive login
+### Drive sign-in
 
-The **Drive** (the Files page) has its own login, set as `FileAccessUsername` and `FileAccessPassword` in `meshbot.config`, so you can open your files without the site admin login. It opens no Administration pages. While it is set, a signed-in site admin can use the Drive too.
+The **Drive** (the Files page) is signed in to through **Pocket ID**, so you can open your files without the site admin login. It opens no Administration pages. While Pocket ID is set up, a signed-in site admin can use the Drive too.
 
-- Click **🔒 OL Cloud** (OMalleyLand Cloud) in the menu bar to sign in (`/drive/login`); opening `/files` while signed out goes there too. Once signed in, **OL Cloud** becomes a menu with **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Sign out is on the Files page.
-- The Drive login only controls whether the menu shows the Photos link. The photo library has its own sign-in, which is what protects it.
+- There is no sign-in page: opening `/files` or `/drive/login` while signed out goes straight to Pocket ID and comes back to the Files page. On other host names it goes to drive.omalleyland.com first. A page with a **Sign in with Pocket ID** button appears only when a sign-in fails or Pocket ID can't be reached.
+- The **OL Cloud** (OMalleyLand Cloud) menu holds **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Everyone sees it; each has its own sign-in. Sign out is on the Files page and returns to https://www.omalleyland.com/. It ends the Drive session, not the Pocket ID one, so opening the Drive again may not ask for your passkey.
 - **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **OL Cloud** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
-- **Pocket ID sign-in (drive.omalleyland.com only).** With `DriveOidcClientId` and `DriveOidcClientSecret` set, the Drive sign-in page there offers **Sign in with Pocket ID**. Create the client in Pocket ID (not a public client) with callback URL `https://drive.omalleyland.com/drive/oidc/callback`. Everyone with a Pocket ID account gets in, with full use of the Drive, including upload, rename and delete, so only create accounts for people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once. The Drive password keeps working alongside it; with both password keys blank, Pocket ID is the only sign-in besides the site admin's.
-- Wrong tries count toward the same 15-minute lockout as the admin login, and changing either key signs everyone out of the Drive. With either key blank and Pocket ID not set up, the Drive is closed to everyone, admin included: the OL Cloud menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
+- **Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://drive.omalleyland.com/drive/oidc/callback`, and set `DriveOidcClientId` and `DriveOidcClientSecret`. Everyone with a Pocket ID account gets in, with full use of the Drive, including upload, rename and delete, so only create accounts for people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once.
+- With either key blank the Drive is closed to everyone, admin included: the OL Cloud menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
+- The old `FileAccessUsername` and `FileAccessPassword` keys are no longer read.
 
 ### Claude Sessions
 
@@ -529,6 +526,13 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.64 — 2026-12-28
+
+- The Drive has no sign-in page any more: opening it goes straight to **Pocket ID**.
+- The Drive username and password are gone; `FileAccessUsername` and `FileAccessPassword` are no longer read.
+- Signing out of the Drive returns to https://www.omalleyland.com/.
+- The **OL Cloud** menu, with its **Photos** link, now shows to everyone while the Drive is on.
 
 ### v0.13.63 — 2026-12-28
 

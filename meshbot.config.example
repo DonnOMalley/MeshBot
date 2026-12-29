@@ -77,18 +77,13 @@ AdminPassword    =
 MeshAdminUsername =
 MeshAdminPassword =
 
-; Drive login, for the Drive menu's Files page (the personal cloud files on the
-; external drive). Opens no Administration pages; while set, a signed-in admin
-; can use the Drive too. With either blank and no Pocket ID sign-in (below), the
-; Drive is closed to everyone (admin included): its pages redirect to
-; https://www.omalleyland.com/.
-FileAccessUsername =
-FileAccessPassword =
-
-; Pocket ID sign-in for the Drive on drive.omalleyland.com. Create a client in
+; Drive sign-in, for the Drive menu's Files page (the personal cloud files on the
+; external drive), through Pocket ID on drive.omalleyland.com. Create a client in
 ; Pocket ID with callback URL https://drive.omalleyland.com/drive/oidc/callback
 ; and put its ID and secret here. Everyone with a Pocket ID account gets full
-; use of the Drive. Leave either blank to turn it off.
+; use of the Drive. Opens no Administration pages; while set, a signed-in admin
+; can use the Drive too. With either blank the Drive is closed to everyone (admin
+; included): its pages redirect to https://www.omalleyland.com/.
 DriveOidcClientId =
 DriveOidcClientSecret =
 
