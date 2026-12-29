@@ -527,6 +527,13 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.64 — 2026-12-28
+
+- The Drive has no sign-in page any more: opening it goes straight to **Pocket ID**.
+- The Drive username and password are gone; `FileAccessUsername` and `FileAccessPassword` are no longer read.
+- Signing out of the Drive returns to https://www.omalleyland.com/.
+- The **OL Cloud** menu, with its **Photos** link, now shows to everyone while the Drive is on.
+
 ### v0.13.63 — 2026-12-28
 
 - **Pocket ID** sign-in to the Drive no longer needs the group `drive`: everyone with a Pocket ID account gets in.
