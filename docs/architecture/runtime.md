@@ -11,8 +11,12 @@
 | Tile refresh | `TileCache` | Keeps cached map tiles current |
 | Reply timers | command handlers | Space out multi-part replies and range tests |
 | Claude cleanup | `ClaudeOrphanCleaner` | Daily removal of leftovers from sessions with no transcript |
+| Rate-limit cleanup | `AttemptLimiter` | Drops expired sign-in attempt records |
 | Claude runs | `ClaudeRunner` | One subprocess per request, with reader threads |
 | Drive scans | `DriveStorage` | Background size scan of an external drive |
+
+The Claude cleanup starts and stops with the web server. A hot reload hands its session lock to the
+new server, so a session cannot be continued while it is being removed.
 
 ## Startup
 

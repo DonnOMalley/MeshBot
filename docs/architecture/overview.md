@@ -9,9 +9,9 @@ does all of this:
 | Mesh tracking | Node database, chat history, traceroute, radio settings | Yes |
 | Mesh web pages | Mesh dashboard, nodes, map, chat | Yes (live data, send, trace) |
 | Community pages | Dashboard, Joy, History, Events with photos, Survival | No |
-| Personal cloud drive | Browse, upload, rename and delete files on an external drive | No |
+| Personal cloud drive (OL Cloud) | Browse, upload, rename and delete files on an external drive; Pocket ID sign-in; its own host name | No |
 | Host administration | Console, storage sizes, Pi-hole summary | Only the console shows radio output |
-| Claude Code remote | Run requests and read or delete sessions on the host | No |
+| Claude Code remote | Run requests, read or delete sessions on the host, daily cleanup of leftovers | No |
 | Verification codes | Time-based codes from a passkey | No |
 
 Only the first three areas need the radio. All eight share one process, one port, one restart
@@ -31,6 +31,8 @@ flowchart LR
         pihole["Pi-hole"]
         drives["External drives"]
         claude["Claude Code CLI<br/>and ~/.claude"]
+        idp["Pocket ID<br/>(sign-in service)"]
+        immich["Immich<br/>photo library"]
     end
     cf["Cloudflare"]
     apis["Quote, joke, affirmation,<br/>history and map-tile services"]
@@ -43,6 +45,10 @@ flowchart LR
     bot --> pihole
     bot --> drives
     bot --> claude
+    bot --> idp
+    cf --> idp
+    cf --> immich
+    bot -. menu link .-> immich
     bot --> apis
 ```
 
@@ -56,6 +62,7 @@ flowchart TB
         caddy["Caddy reverse proxy :443"]
         svc["meshbot.service<br/>systemd user unit, linger on<br/>Flask/Werkzeug on :7331"]
         immich["Immich photo library<br/>(Docker, own subdomain)"]
+        idp["Pocket ID<br/>(Docker, own subdomain)"]
         code["Git checkout<br/>(the service runs from it)"]
     end
     usb["LoRa radio<br/>USB-serial bridge"] --- svc
@@ -63,8 +70,13 @@ flowchart TB
     d2[("Drive 500GB_M2_1<br/>Drive page files, event media")] --- svc
     caddy --> svc
     caddy --> immich
+    caddy --> idp
+    svc -->|Drive sign-in| idp
     pi["Raspberry Pi running Pi-hole"] --- svc
 ```
+
+The bot answers on more than one host name. `drive.omalleyland.com` reaches the same service, which
+serves only the Drive there.
 
 The service runs straight from the working checkout, so the branch checked out there is what a
 restart puts live.
@@ -80,11 +92,12 @@ flowchart TB
         bc["BotBroadcaster"]
     end
     subgraph webpkg["web/"]
-        ws["WebServer<br/>(about 2,800 lines, all routes)"]
+        ws["WebServer<br/>(about 2,900 lines, all routes)"]
         ev["EventStore"]
         files["FileBrowser, FileManager"]
         cl["Claude runner, reader,<br/>guard, purger, usage"]
-        other["TileCache, storage scanner,<br/>Pi-hole client, MFA"]
+        sso["PocketIdClient"]
+        other["TileCache, storage scanners,<br/>Pi-hole client, MFA"]
     end
     subgraph common["common/"]
         db["NodeDatabase"]
@@ -101,7 +114,7 @@ flowchart TB
     bc --> lib
     ws --> lib
     ws --> reg
-    ws --> ev & files & cl & other
+    ws --> ev & files & cl & sso & other
     mon --> db & hist
     reg --> ev & api & hist
     ws --> db & hist

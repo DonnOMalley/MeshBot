@@ -12,7 +12,7 @@ flowchart LR
 | 0. Protect | Nightly and off-site backups; restore test; external uptime check; private network set up | A file and `data/` have been restored from backup | Small |
 | 1. Fix | The defects in [findings](../architecture/findings.md); pin dependency versions; CI running the tests | Reconnect test passes; CI is green | Small |
 | 2. Tidy | Break `web_server.py` into blueprints by area; split `constants.py`; no behaviour change | Tests unchanged and passing | Medium |
-| 3. Split private | Drive, console, storage, Pi-hole and Claude become their own apps, on private addresses | The public hostname has no route to them | Medium |
+| 3. Split private | Drive becomes its own app on its own host name; console, storage, Pi-hole and Claude move to private addresses | The public site has no route to any of them | Medium |
 | 4. Gateway | New service owns the radio and publishes to MQTT; bot and web stop importing `meshtastic` | Restarting the site leaves the radio connected | Large |
 | 5. Storage and bot | SQLite with a one-time import; bot becomes its own service; remove hot reload | Old JSON files are archived, not read | Medium |
 | 6. Move hosts | Gateway to the Pi; server roles to the mini PC | A week of normal use; old unit disabled | Medium |
@@ -29,5 +29,5 @@ flowchart LR
 
 ## What to keep
 
-The command classes, `EventStore`, the file manager, the Claude modules and the templates move
+The command classes, `EventStore`, the file manager, the Pocket ID client, the Claude modules and the templates move
 largely as they are. This is a re-arrangement, not a rewrite.

@@ -11,7 +11,9 @@ flowchart TB
         subgraph server["Always-on mini PC (wired, on a UPS)"]
             caddy["Caddy"]
             site["site, bot, MQTT hub"]
+            drive["Drive"]
             priv["private apps"]
+            idp["Pocket ID"]
             immich["Immich"]
             disks[("Data drives")]
         end
@@ -24,6 +26,10 @@ flowchart TB
     end
     backup[("Off-site backup")]
     cf --> caddy
+    caddy --> site
+    caddy --> drive
+    caddy --> idp
+    caddy --> immich
     gw -->|MQTT| site
     disks --> backup
     you["You, away from home"] -->|Tailscale| priv
@@ -32,11 +38,11 @@ flowchart TB
 
 | What | Where | Why |
 |---|---|---|
-| Public site, bot, hub, private apps, Immich | A small x86 mini PC (Intel N100/N150 class, 16 GB, SSD) | Frees production from your development laptop; low power; runs Docker and Immich comfortably |
+| Public site, bot, hub, Drive, private apps, Immich, Pocket ID | A small x86 mini PC (Intel N100/N150 class, 16 GB, SSD) | Frees production from your development laptop; low power; runs Docker and Immich comfortably |
 | Radio gateway | A Raspberry Pi beside the antenna | Put the radio where reception is best; server work never touches it |
 | Claude page | The laptop, where the sessions are | It only makes sense beside `~/.claude` |
 | Public entry | Cloudflare and Caddy, as now | Already works |
-| Private entry | Tailscale (or Cloudflare Access) | Drive, console and Claude need not be on the public internet |
+| Private entry | Tailscale (or Cloudflare Access) | Console, storage and Claude need not be on the public internet; the Drive stays public behind Pocket ID |
 | Backups | Nightly to a second drive, plus an off-site copy | Photos and files cannot be recreated |
 
 Not recommended: moving the site to a cloud server. The radio and the large files are at home, so
@@ -59,6 +65,7 @@ service, check health) replaces `reload_web.sh`.
 | `data/`, config and key | `restic` nightly; keep the key somewhere else too |
 | Drive files and event media | `restic` to another drive and to off-site storage |
 | Immich | Its database dump plus the library folder |
+| Pocket ID | Its data folder, which holds the accounts and passkeys |
 | Pi-hole, calendar Pi | Configuration export; an SD card image |
 
 Test a restore once. A backup that has not been restored is a guess.

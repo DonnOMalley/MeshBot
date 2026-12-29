@@ -9,10 +9,14 @@ There is no database server. State is JSON and text files.
 | Chat history | `data/<channel>.txt`, one per channel | monitors, web send | Yes |
 | Events | `data/Events/events.json`, `events_history.json` | web (bot commands only read) | Yes |
 | Event pictures, photos, EXIF | external drive 500GB_M2_1, under `media/` | web | No |
-| Drive files, trash, partial uploads | external drive 500GB_M2_1 | web | No |
+| Drive files, trash, partial uploads | external drive 500GB_M2_1, under `1TB_1-copy/` | web | No |
 | Quote, joke, affirmation, history caches | `data/` | feed classes | No |
 | Map tiles | `data/tiles/` | tile cache | No |
 | Survival manuals | `data/survival/` | added by hand | No |
+| Today in History cache | `data/TodayInHistory/` | feed class | No |
+| Settings, passwords and the Pocket ID client secret | `meshbot.config` (not in Git) | edited by hand | No |
+| Sign-in state | signed cookie in the browser | web | Signed, not encrypted |
+| Accounts and passkeys | Pocket ID, outside this application | Pocket ID | Not managed by MeshBot |
 | Console logs | `log/console_*.log` | console logger | No |
 | Encryption salt | `data/salt.bin` | encryption helper | Needed to read anything encrypted |
 | Claude Code sessions | `~/.claude` | Claude Code; web deletes on request and cleans up leftovers daily | No |
@@ -31,6 +35,7 @@ needs `data/` plus a safely stored copy of the key.
 | zenquotes.io, today.zenquotes.io | Quotes, Today in History | Cached copy |
 | jokeapi.dev, affirmations.dev | Jokes, affirmations | Cached copy |
 | opentopomap.org | Map tiles | Cached tiles |
+| Pocket ID (self-hosted) | Drive sign-in | Nobody new can sign in; a site admin can still use the Drive |
 | Pi-hole API (local network) | Admin summary | Panel shows an error |
 | api.anthropic.com, Claude Code CLI | Claude page | Unavailable |
 | Cloudflare | Public access | Local network access still works |
