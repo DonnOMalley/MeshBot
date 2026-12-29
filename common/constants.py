@@ -732,13 +732,15 @@ _FILE_ACCESS_LOGIN_TEXT: str = "Sign in to use OMalleyLand Cloud: your files on 
 _FILE_ACCESS_AUTH_REQUIRED: str = "Sign in to the Drive to see this."
 _FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set DriveOidcClientId and DriveOidcClientSecret in meshbot.config to turn it on."
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
-# Sign-out leaves the Drive: any Drive page would sign straight back in through Pocket ID.
+# Sign-out without a Pocket ID sign-in goes here (see _POCKET_ID_LOGOUT_URL for one with).
 _FILE_ACCESS_SIGNED_OUT_REDIRECT: str = "https://www.omalleyland.com/"
 # Pocket ID sign-in for the Drive, done on the Drive's own host name. It is on
 # while both keys are set in the config file, and lets in every Pocket ID user.
 _POCKET_ID_CLIENT_ID_CONFIG_KEY: str = "DriveOidcClientId"
 _POCKET_ID_CLIENT_SECRET_CONFIG_KEY: str = "DriveOidcClientSecret"
 _POCKET_ID_ISSUER: str = "https://id.omalleyland.com"
+# Where signing out of the Drive sends a Pocket ID user, to sign out there too.
+_POCKET_ID_LOGOUT_URL: str = _POCKET_ID_ISSUER + "/logout"
 _POCKET_ID_DISCOVERY_SUFFIX: str = "/.well-known/openid-configuration"
 _POCKET_ID_SCOPES: str = "openid profile email"
 _POCKET_ID_TIMEOUT_SECONDS: float = 10.0

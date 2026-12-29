@@ -149,6 +149,7 @@ from common.constants import (
     _POCKET_ID_FINGERPRINT_PURPOSE,
     _POCKET_ID_ISSUER,
     _POCKET_ID_LOGIN_PATH,
+    _POCKET_ID_LOGOUT_URL,
     _POCKET_ID_PENDING_KEY,
     _POCKET_ID_SESSION_KEY,
     _POCKET_ID_SESSION_SECONDS,
@@ -2030,8 +2031,8 @@ class WebServer:
 
         @self._app.route(_FILE_ACCESS_LOGOUT_PATH)
         def drive_logout():
-            session.pop(_POCKET_ID_SESSION_KEY, None)
-            return redirect(_FILE_ACCESS_SIGNED_OUT_REDIRECT)
+            used_pocket_id: bool = session.pop(_POCKET_ID_SESSION_KEY, None) is not None
+            return redirect(_POCKET_ID_LOGOUT_URL if used_pocket_id else _FILE_ACCESS_SIGNED_OUT_REDIRECT)
 
         @self._app.route("/api/mesh-admin/nodes/<string:node_id>/purge", methods=["POST"])
         def api_mesh_admin_purge(node_id: str):
