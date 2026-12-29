@@ -4,7 +4,7 @@
   <div class="header-identity">
     <h1>
       <img src="/images/logo.png" class="header-logo" alt="" />
-      <a href="/files" class="header-title-link">OL Cloud</a>
+      <a href="/files" class="header-title-link">O'Malley Land</a>
     </h1>
     <span class="bot-description drive-host-note">Part of {{ bot_name }}</span>
   </div>
@@ -87,7 +87,7 @@
   {% set _drive_active = active_page in ['files', 'drive_login'] %}
   {% if file_access_enabled %}
   <div class="nav-dropdown{% if _drive_active %} drive-active{% endif %}">
-    <button class="nav-dropdown-trigger{% if _drive_active %} active{% endif %}" aria-haspopup="true">&#9729;&#65039; OL Cloud <span class="nav-caret">&#9662;</span></button>
+    <button class="nav-dropdown-trigger{% if _drive_active %} active{% endif %}" aria-haspopup="true">&#9729;&#65039; O'Malley Land <span class="nav-caret">&#9662;</span></button>
     <div class="nav-dropdown-menu" role="menu">
       {% if files_link_enabled %}
       <a href="{% if has_file_access %}/files{% else %}/drive/login?next=/files{% endif %}" class="nav-dropdown-item{% if active_page == 'files' %} active{% endif %}" role="menuitem">&#128193; Drive</a>

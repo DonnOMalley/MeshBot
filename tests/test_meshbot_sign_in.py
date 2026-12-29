@@ -73,7 +73,7 @@ class MeshBotSignInTests(unittest.TestCase):
             self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 403, path)
         self.assertEqual(self.client.post("/api/dm", base_url=MAIN, json={}).status_code, 403)
         page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
-        for hidden in ('href="/events"', 'href="/mesh"', 'href="/chat"', 'href="/about"', "Administration", "OL Cloud", 'id="dash-events"', 'id="dash-now-banner"'):
+        for hidden in ('href="/events"', 'href="/mesh"', 'href="/chat"', 'href="/about"', "Administration", "O'Malley Land <span", 'id="dash-events"', 'id="dash-now-banner"'):
             self.assertNotIn(hidden, page)
         for shown in ('href="/joy"', 'href="/history"', 'href="/survival"', 'id="dash-joy"', 'id="dash-history"'):
             self.assertIn(shown, page)

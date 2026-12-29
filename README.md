@@ -15,7 +15,7 @@ A configurable Meshtastic channel bot with a multi-page web dashboard. Monitors 
 - Welcome message includes the web dashboard URL
 - Optional bot description displayed in the web header
 - Traceroute command with SNR readings and elapsed time in the response
-- Multi-page web dashboard (Flask): mesh, chat and map pages, community pages (Joy, History, Events, Survival), the OL Cloud file drive, and administration pages
+- Multi-page web dashboard (Flask): mesh, chat and map pages, community pages (Joy, History, Events, Survival), the O'Malley Land file drive, and administration pages
 - Node table: live hop count shown alongside last-seen time
 - Node table: GPS position column with Google Maps link
 - Node table: web-initiated traceroute with live spinner and always-visible left-anchored result popup
@@ -90,7 +90,7 @@ RangeTestDelay    = 1
 | `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
 | `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
 | `MeshBotOidcClientId` / `MeshBotOidcClientSecret` | Pocket ID client for the main site's **Sign in** button. With either blank there is no button. |
-| `DriveOidcClientId` / `DriveOidcClientSecret` | Pocket ID client for signing in to the Drive (the **OL Cloud** menu), the only Drive sign-in. With either blank the Drive is closed to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
+| `DriveOidcClientId` / `DriveOidcClientSecret` | Pocket ID client for signing in to the Drive (the **O'Malley Land** menu), the only Drive sign-in. With either blank the Drive is closed to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
 | `WebUrl`                | Hostname shown in the console and shared on the mesh. A full URL (`https://www.example.com/mesh`) is shared as given with no port. Does not change the bind address. Default: `localhost`. |
@@ -300,7 +300,7 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 
 ### Menus and admin sign-in
 
-The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat, Settings, Bot Test), **Joy**, **History**, **Events**, **Survival**, **OL Cloud** (Drive, Photos) and **Administration**, with an ⓘ link to **About** at its right end. On a phone they all sit in the ☰ menu.
+The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat, Settings, Bot Test), **Joy**, **History**, **Events**, **Survival**, **O'Malley Land** (Drive, Photos) and **Administration**, with an ⓘ link to **About** at its right end. On a phone they all sit in the ☰ menu.
 
 - While [MeshBot sign-in](#meshbot-sign-in) is set up, **Administration** is only for the Pocket ID group `meshbot_admin`, and the password rules below do not apply.
 - **Administration** (Dashboard, Console, Claude and Storage pages, plus links to Pocket ID, and to Verification code and Pi-Hole Admin when those are set up) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
@@ -337,10 +337,10 @@ Everything else is refused by the server, not just hidden from the menu: pages g
 The **Drive** (the Files page) is signed in to through **Pocket ID**, so you can open your files without the site admin login. It opens no Administration pages. While Pocket ID is set up, a signed-in site admin can use the Drive too.
 
 - There is no sign-in page: opening `/files` or `/drive/login` while signed out goes straight to Pocket ID and comes back to the Files page. On other host names it goes to drive.omalleyland.com first. A page with a **Sign in with Pocket ID** button appears only when a sign-in fails or Pocket ID can't be reached.
-- The **OL Cloud** (OMalleyLand Cloud) menu holds **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Everyone sees it; each has its own sign-in. **Sign out** is the red button beside **Refresh** on the Files page: it ends the Drive session and, after a Pocket ID sign-in, goes to https://id.omalleyland.com/logout to sign out of Pocket ID too.
-- **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **OL Cloud** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
+- The **O'Malley Land** menu holds **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Everyone sees it; each has its own sign-in. **Sign out** is the red button beside **Refresh** on the Files page: it ends the Drive session and, after a Pocket ID sign-in, goes to https://id.omalleyland.com/logout to sign out of Pocket ID too.
+- **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **O'Malley Land** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
 - **Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://drive.omalleyland.com/drive/oidc/callback`, and set `DriveOidcClientId` and `DriveOidcClientSecret`. Everyone with a Pocket ID account gets in, with full use of the Drive, including upload, rename and delete, so only create accounts for people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once.
-- With either key blank the Drive is closed to everyone, admin included: the OL Cloud menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
+- With either key blank the Drive is closed to everyone, admin included: the O'Malley Land menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 - The old `FileAccessUsername` and `FileAccessPassword` keys are no longer read.
 
 ### Claude Sessions
@@ -376,7 +376,7 @@ The **Storage** page (`/storage`, in the **Administration** menu) shows how much
 
 ### Files
 
-The **Files** page (`/files`, **Drive** in the **OL Cloud** menu) is a personal cloud drive for the `Files/` folder on the 500 GB external drive (`<drive mount>/1TB_1-copy/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
+The **Files** page (`/files`, **Drive** in the **O'Malley Land** menu) is a personal cloud drive for the `Files/` folder on the 500 GB external drive (`<drive mount>/1TB_1-copy/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
 
 - **Sign-in:** needs the Pocket ID sign-in or the admin login (see [Drive sign-in](#drive-sign-in)). Every listing, search and download checks it.
 - **Browse:** click a folder to open it; the path above the list takes you back up, and the browser's Back button works too (the folder is in the address, so a folder can be bookmarked). Sort by name, size or date by clicking a column heading. Folders always come first.

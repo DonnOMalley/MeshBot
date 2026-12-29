@@ -255,7 +255,7 @@ class DriveLoginTests(unittest.TestCase):
         base: str = "https://drive.omalleyland.com"
         self._drive_sign_in(base)
         files: str = self.client.get("/files", base_url=base).get_data(as_text=True)
-        self.assertIn("OL Cloud", files)
+        self.assertIn("O'Malley Land", files)
         self.assertIn("Part of ", files)
         self.assertNotIn('id="site-nav"', files)
         self.assertNotIn("photos.omalleyland.com", files)
@@ -281,8 +281,8 @@ class DriveLoginTests(unittest.TestCase):
         self.assertEqual(html.count('href="/drive/logout"'), 1)
         self.assertNotIn('href="/drive/logout"', self.client.get("/").get_data(as_text=True), "only on the Files page")
         self.assertNotIn('href="/admin/logout"', html)
-        # OL Cloud is a dropdown holding Drive and Photos; Photos opens in a new tab.
-        self.assertRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*OL Cloud')
+        # O'Malley Land is a dropdown holding Drive and Photos; Photos opens in a new tab.
+        self.assertRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*O\'Malley Land')
         self.assertRegex(html, r'<a href="/files" class="nav-dropdown-item[^"]*" role="menuitem">[^<]*Drive</a>')
         self.assertRegex(html, r'<a href="https://photos\.omalleyland\.com" [^>]*target="_blank" rel="noopener">[^<]*Photos</a>')
         self.assertEqual(self.client.get("/api/files?path=Archive").status_code, 200)

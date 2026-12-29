@@ -735,8 +735,8 @@ _FILE_ACCESS_LOGIN_PATH: str = "/drive/login"
 _FILE_ACCESS_LOGOUT_PATH: str = "/drive/logout"
 _FILE_ACCESS_DEFAULT_NEXT: str = "/files"
 _FILE_ACCESS_LOGIN_PAGE_ID: str = "drive_login"
-_FILE_ACCESS_LOGIN_TITLE: str = "OL Cloud"
-_FILE_ACCESS_LOGIN_TEXT: str = "Sign in to use OMalleyLand Cloud: your files on the Drive, and Photos."
+_FILE_ACCESS_LOGIN_TITLE: str = "O'Malley Land"
+_FILE_ACCESS_LOGIN_TEXT: str = "Sign in to use O'Malley Land: your files on the Drive, and Photos."
 _FILE_ACCESS_AUTH_REQUIRED: str = "Sign in to the Drive to see this."
 _FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set DriveOidcClientId and DriveOidcClientSecret in meshbot.config to turn it on."
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
@@ -763,7 +763,7 @@ _POCKET_ID_FINGERPRINT_PURPOSE: str = "meshbot-pocket-id:"
 _POCKET_ID_ERR_UNREACHABLE: str = "Pocket ID can't be reached right now. Try again shortly."
 _POCKET_ID_ERR_FAILED: str = "That sign-in didn't work. Please try again."
 _POCKET_ID_LOG_FAILED: str = "[POCKET ID] Sign-in failed: {error}"
-# The photo library linked from the OL Cloud menu. It has its own sign-in.
+# The photo library linked from the O'Malley Land menu. It has its own sign-in.
 _PHOTOS_URL: str = "https://photos.omalleyland.com"
 # The main site's host name. Signing in from any other name moves here first,
 # because Pocket ID only answers on registered callback addresses.
