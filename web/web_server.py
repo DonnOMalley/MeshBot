@@ -1478,6 +1478,7 @@ class WebServer:
             "photos_url": _PHOTOS_URL,
             "drive_only": self._is_drive_host(),
             "pihole_admin_url": pihole_url,
+            "pocket_id_url": _POCKET_ID_ISSUER,
             "mfa_enabled": self._mfa_server_secret() is not None,
         }
         return context

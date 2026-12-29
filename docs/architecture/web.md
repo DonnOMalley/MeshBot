@@ -16,7 +16,7 @@ flowchart LR
     nav --> about["About (icon)"]
     mesh --> m["Dashboard, Nodes, Map, Chat,<br/>Settings, Bot Test,<br/>mesh admin sign-in or out"]
     cloud --> c["Drive, Photos"]
-    admin --> a["Dashboard, Verification code,<br/>Console, Claude, Storage,<br/>Pi-Hole Admin, Sign out"]
+    admin --> a["Dashboard, Verification code,<br/>Console, Claude, Storage,<br/>Pi-Hole Admin, Pocket ID, Sign out"]
 ```
 
 - **OL Cloud** shows to everyone while Pocket ID is set up, and is hidden otherwise. **Photos** opens
