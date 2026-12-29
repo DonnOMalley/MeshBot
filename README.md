@@ -536,6 +536,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.71 — 2026-12-29
+
+- **Sign in from the main page.** A **Sign in** button at the top of every page signs you in through Pocket ID and brings you back where you were; your name and **Sign out** then show there. No page is newly restricted. Needs the callback URL `https://www.omalleyland.com/drive/oidc/callback` added to the Pocket ID client.
+
 ### v0.13.70 — 2026-12-29
 
 - **Claude page: pinned sessions.** A star beside each session pins it to the top of the list, with **All**, **Pinned only** and **Hide pinned** filters.
