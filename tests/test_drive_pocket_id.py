@@ -118,6 +118,11 @@ class DrivePocketIdTests(unittest.TestCase):
         self.assertEqual(sent["code_challenge_method"], "S256")
         self.assertTrue(sent["state"] and sent["nonce"] and sent["code_challenge"])
 
+    def test_drive_host_header_has_sign_out(self) -> None:
+        self._finish()
+        html: str = self.client.get("/files", base_url=DRIVE).get_data(as_text=True)
+        self.assertIn('href="/drive/logout"', html.split("</header>")[0])
+
     def test_any_pocket_id_user_gets_in_until_sign_out(self) -> None:
         self.assertEqual(self._listing_status(), 403)
         self.assertEqual(self._finish().headers["Location"], "/files")

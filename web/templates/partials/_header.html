@@ -13,6 +13,7 @@
     <span id="refresh-label"></span>
     <button onclick="refreshAll()">&#8635; Refresh</button>
     {% endif %}
+    {% include "partials/_drive_signout.html" %}
   </div>
 </header>
 {% else %}
@@ -29,6 +30,7 @@
     <span id="refresh-label">Auto-refresh: …</span>
     <button onclick="refreshAll()">&#8635; Refresh</button>
     {% endif %}
+    {% include "partials/_drive_signout.html" %}
     <button type="button" id="nav-toggle" class="nav-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
       <span class="nav-toggle-icon" aria-hidden="true">&#9776;</span>
     </button>
