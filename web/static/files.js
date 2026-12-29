@@ -123,6 +123,7 @@ document.addEventListener("DOMContentLoaded", () => {
   folderInput.addEventListener("change", () => _flOnFolderPicked(folderInput));
   document.getElementById("fl-uploads-clear").addEventListener("click", _flClearFinishedUploads);
   _flSetUpDrop();
+  _flSetUpNewMenu();
   window.addEventListener("beforeunload", (e) => {
     if (_flUploading || flNamesPending()) e.preventDefault(); // ask before leaving mid-upload or mid-naming
   });
@@ -343,6 +344,32 @@ function _flRowButton(icon, label, onClick) {
   btn.textContent = icon;
   btn.addEventListener("click", onClick);
   return btn;
+}
+
+// ── "New" menu ──
+// A popover, so it draws above the panel (which clips its contents) and closes on Esc or an outside click.
+
+function _flSetUpNewMenu() {
+  const button = document.getElementById("fl-new");
+  const menu = document.getElementById("fl-new-menu");
+  // Lines the menu's right edge up under the button each time it opens.
+  menu.addEventListener("beforetoggle", (e) => {
+    if (e.newState !== "open") return;
+    const box = button.getBoundingClientRect();
+    menu.style.top = `${box.bottom + 4}px`;
+    menu.style.right = `${document.documentElement.clientWidth - box.right}px`;
+    menu.style.maxHeight = `${window.innerHeight - box.bottom - 12}px`;
+  });
+  // Capture phase: the menu is gone before the chosen item opens its prompt, picker or dialog.
+  menu.addEventListener("click", (e) => {
+    if (e.target.closest(".fl-menu-item")) menu.hidePopover();
+  }, true);
+  // The menu doesn't move with the page, so scrolling or resizing closes it.
+  const close = (e) => {
+    if (e.target !== menu && menu.matches(":popover-open")) menu.hidePopover();
+  };
+  window.addEventListener("scroll", close, true);
+  window.addEventListener("resize", close);
 }
 
 // ── Changes: new folder, rename, delete ──
