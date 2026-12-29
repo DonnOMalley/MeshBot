@@ -13,7 +13,6 @@ import requests
 from common.constants import (
     _POCKET_ID_DISCOVERY_SUFFIX,
     _POCKET_ID_LOG_FAILED,
-    _POCKET_ID_SCOPES,
     _POCKET_ID_TIMEOUT_SECONDS,
 )
 
@@ -32,10 +31,11 @@ class PocketIdClient:
     _client_id: str
     _client_secret: str
     _redirect_uri: str
+    _scopes: str
     # endregion Protected Variables
 
     # region Constructor
-    def __init__(self, issuer: str, client_id: str, client_secret: str, redirect_uri: str) -> None:
+    def __init__(self, issuer: str, client_id: str, client_secret: str, redirect_uri: str, scopes: str) -> None:
         """Keeps the client's settings.
 
         Args:
@@ -43,11 +43,13 @@ class PocketIdClient:
             client_id: The client's ID in Pocket ID.
             client_secret: The client's secret.
             redirect_uri: The callback address registered for the client.
+            scopes: Space-separated scopes to ask for.
         """
         self._issuer = issuer
         self._client_id = client_id
         self._client_secret = client_secret
         self._redirect_uri = redirect_uri
+        self._scopes = scopes
     # endregion Constructor
 
     # region Public Methods
@@ -70,7 +72,7 @@ class PocketIdClient:
                 "response_type": "code",
                 "client_id": self._client_id,
                 "redirect_uri": self._redirect_uri,
-                "scope": _POCKET_ID_SCOPES,
+                "scope": self._scopes,
                 "state": state,
                 "nonce": nonce,
                 "code_challenge": base64.urlsafe_b64encode(digest).decode("ascii").rstrip("="),

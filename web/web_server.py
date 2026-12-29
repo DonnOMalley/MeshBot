@@ -139,8 +139,12 @@ from common.constants import (
     _PHOTOS_URL,
     _DRIVE_HOST,
     _DRIVE_HOST_HOME,
+    _LIMITED_VIEW_PATH_PREFIXES,
+    _LIMITED_VIEW_PATHS,
+    _LIMITED_VIEW_REFUSED,
     _MAIN_HOST,
     _MESHBOT_CALLBACK_PATH,
+    _MESHBOT_FULL_ACCESS_GROUP,
     _MESHBOT_HOME,
     _MESHBOT_LOGIN_PAGE_ID,
     _MESHBOT_LOGIN_PATH,
@@ -150,6 +154,7 @@ from common.constants import (
     _MESHBOT_OIDC_CLIENT_ID_CONFIG_KEY,
     _MESHBOT_OIDC_CLIENT_SECRET_CONFIG_KEY,
     _MESHBOT_PENDING_KEY,
+    _MESHBOT_SCOPES,
     _MESHBOT_SESSION_KEY,
     _DRIVE_HOST_PATHS,
     _DRIVE_HOST_PATH_PREFIXES,
@@ -164,6 +169,7 @@ from common.constants import (
     _POCKET_ID_LOGOUT_URL,
     _POCKET_ID_NAME_CLAIMS,
     _POCKET_ID_PENDING_KEY,
+    _POCKET_ID_SCOPES,
     _POCKET_ID_SESSION_KEY,
     _POCKET_ID_SESSION_SECONDS,
     _CLAUDE_ALLOW_BYPASS_CONFIG_KEY,
@@ -312,6 +318,7 @@ import web.file_manager as _file_manager_module
 import web.mfa_code as _mfa_code_module
 import web.mfa_sessions as _mfa_sessions_module
 import web.pihole_client as _pihole_client_module
+import web.pocket_id as _pocket_id_module
 import web.pocket_id_app as _pocket_id_app_module
 
 # Re-read helper modules from disk whenever this module is (hot) reloaded.
@@ -335,6 +342,7 @@ importlib.reload(_file_manager_module)
 importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
+importlib.reload(_pocket_id_module)
 importlib.reload(_pocket_id_app_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
 from web.claude_session_pins import ClaudeSessionPins  # noqa: E402  (after the reload on purpose)
@@ -353,7 +361,7 @@ from web.file_manager import FileManager  # noqa: E402  (after the reload on pur
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
 from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
-from web.pocket_id import PocketIdClient
+from web.pocket_id import PocketIdClient  # noqa: E402  (after the reload on purpose)
 from web.pocket_id_app import PocketIdApp  # noqa: E402  (after the reload on purpose)
 from web.event_store import EventStore, EventStoreError, build_ics, upcoming_occurrences  # noqa: E402  (after the reload on purpose)
 
@@ -698,7 +706,7 @@ class WebServer:
             session_key=_POCKET_ID_SESSION_KEY, pending_key=_POCKET_ID_PENDING_KEY,
             default_next=_FILE_ACCESS_DEFAULT_NEXT, off_path=_FILE_ACCESS_LOGIN_PATH,
             elsewhere_url=_FILE_ACCESS_LOGIN_PATH, title=_FILE_ACCESS_LOGIN_TITLE,
-            text=_FILE_ACCESS_LOGIN_TEXT, page_id=_FILE_ACCESS_LOGIN_PAGE_ID,
+            text=_FILE_ACCESS_LOGIN_TEXT, page_id=_FILE_ACCESS_LOGIN_PAGE_ID, scopes=_POCKET_ID_SCOPES,
         )
         self._meshbot_app = PocketIdApp(
             client_id_key=_MESHBOT_OIDC_CLIENT_ID_CONFIG_KEY, client_secret_key=_MESHBOT_OIDC_CLIENT_SECRET_CONFIG_KEY,
@@ -706,7 +714,7 @@ class WebServer:
             session_key=_MESHBOT_SESSION_KEY, pending_key=_MESHBOT_PENDING_KEY,
             default_next=_MESHBOT_HOME, off_path=_MESHBOT_HOME,
             elsewhere_url=f"https://{_MAIN_HOST}{_MESHBOT_LOGIN_PATH}", title=_MESHBOT_LOGIN_TITLE,
-            text=_MESHBOT_LOGIN_TEXT, page_id=_MESHBOT_LOGIN_PAGE_ID,
+            text=_MESHBOT_LOGIN_TEXT, page_id=_MESHBOT_LOGIN_PAGE_ID, scopes=_MESHBOT_SCOPES,
         )
         self._app.context_processor(self._template_context)
         self._register_routes()
@@ -1093,7 +1101,7 @@ class WebServer:
     def _pocket_id_client(self, app: PocketIdApp, settings: tuple[str, str]) -> PocketIdClient:
         """A sign-in client for *app*'s callback address."""
         redirect_uri: str = f"https://{app.host}{app.callback_path}"
-        return PocketIdClient(_POCKET_ID_ISSUER, settings[0], settings[1], redirect_uri)
+        return PocketIdClient(_POCKET_ID_ISSUER, settings[0], settings[1], redirect_uri, app.scopes)
 
     def _pocket_id_fingerprint(self, settings: tuple[str, str]) -> str:
         """Kept in the session cookie, so changing the client signs its users out."""
@@ -1116,6 +1124,41 @@ class WebServer:
         if self._has_pocket_id_session(app):
             name = str(session[app.session_key].get("name", ""))
         return name
+
+    def _has_full_view(self) -> bool:
+        """True when this browser session may see every page of the main site.
+
+        A signed-in site admin always may, as may a Pocket ID user in the full
+        access group. While the MeshBot client is not set up there is no sign-in
+        to ask for, so everyone may.
+        """
+        return (
+            self._pocket_id(self._meshbot_app) is None
+            or self._is_admin()
+            or (
+                self._has_pocket_id_session(self._meshbot_app)
+                and bool(session[_MESHBOT_SESSION_KEY].get("full_access"))
+            )
+        )
+
+    def _limit_view(self) -> Response | tuple[Response, int] | None:
+        """Refuses what the limited view leaves out, for those without full access.
+
+        The Drive's host name is left to ``_limit_drive_host``.
+
+        Returns:
+            None to carry on with the request; otherwise a redirect to the
+            Dashboard for a page visit, or a 403 for API calls and changes.
+        """
+        result: Response | tuple[Response, int] | None = None
+        path: str = request.path
+        allowed: bool = path in _LIMITED_VIEW_PATHS or path.startswith(_LIMITED_VIEW_PATH_PREFIXES)
+        if not allowed and not self._is_drive_host() and not self._has_full_view():
+            if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
+                result = self._no_store(redirect(_MESHBOT_HOME))
+            else:
+                result = self._no_store(jsonify({"error": _LIMITED_VIEW_REFUSED, "auth_required": True})), 403
+        return result
 
     def _drive_enabled(self) -> bool:
         """True when the Drive's Pocket ID client is set up, the only way to sign in to the Drive."""
@@ -1176,10 +1219,12 @@ class WebServer:
         if settings is None or claims is None:
             result = self._pocket_id_sign_in_error(app, _POCKET_ID_ERR_FAILED, 401)
         else:
+            groups: object = claims.get("groups")
             session[app.session_key] = {
                 "client": self._pocket_id_fingerprint(settings),
                 "expires": time.time() + _POCKET_ID_SESSION_SECONDS,
                 "name": next((str(claims[key]) for key in _POCKET_ID_NAME_CLAIMS if claims.get(key)), ""),
+                "full_access": isinstance(groups, list) and _MESHBOT_FULL_ACCESS_GROUP in groups,
             }
             result = redirect(str(pending.get("next", app.default_next)))
         return result
@@ -1413,6 +1458,7 @@ class WebServer:
         pihole_url: str | None = PiholeClient.admin_url(PIHOLE_API_URL) if self._pihole_enabled() else None
         context: dict[str, object] = {
             "is_admin": self._is_admin(),
+            "full_view": self._has_full_view(),
             "is_mesh_admin": self._is_mesh_admin(),
             "mesh_admin_enabled": self._mesh_admin_login() is not None,
             "has_file_access": self._has_file_access(),
@@ -1811,6 +1857,7 @@ class WebServer:
     def _register_routes(self) -> None:
         """Registers all URL routes on the Flask application."""
         self._app.before_request(self._limit_drive_host)
+        self._app.before_request(self._limit_view)
 
         @self._app.route("/")
         def index():

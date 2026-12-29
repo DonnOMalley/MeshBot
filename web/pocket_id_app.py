@@ -25,6 +25,7 @@ class PocketIdApp:
         title: Heading of the page shown when a sign-in fails.
         text: Explanation on that page.
         page_id: That page's ``active_page`` name.
+        scopes: What the sign-in asks Pocket ID for.
     """
 
     client_id_key: str
@@ -40,3 +41,4 @@ class PocketIdApp:
     title: str
     text: str
     page_id: str
+    scopes: str

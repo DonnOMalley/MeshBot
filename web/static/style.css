@@ -3412,6 +3412,11 @@ body.home-dashboard main {
   overflow: hidden;
 }
 
+/* No events rail in the limited view, so Joy takes the whole row */
+.home-top.home-top-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .home-top {
   flex: 0 1 auto;
   min-height: 0;

@@ -27,14 +27,15 @@ class MeshBotSignInTests(unittest.TestCase):
                 f"MeshBotOidcClientId = {client_id}\nMeshBotOidcClientSecret = other\n"
             )
 
-    def _sign_in(self, next_path: str = "/", audience: str = "meshbot-client"):
+    def _sign_in(self, next_path: str = "/", audience: str = "meshbot-client", groups: tuple = ("meshbot_admin",)):
         location: str = self.client.get(
             "/oidc/login", base_url=MAIN, query_string={"next": next_path}
         ).headers["Location"]
         sent: dict = {key: value[0] for key, value in parse_qs(urlsplit(location).query).items()}
         self.assertEqual(sent["redirect_uri"], f"{MAIN}/oidc/callback")
         self.assertEqual(sent["client_id"], "meshbot-client")
-        self.claims = {"iss": ISSUER, "aud": audience, "name": "Donn", "exp": time.time() + 60, "nonce": sent["nonce"]}
+        self.claims = {"iss": ISSUER, "aud": audience, "name": "Donn", "exp": time.time() + 60, "nonce": sent["nonce"], "groups": list(groups)}
+        self.assertIn("groups", sent["scope"].split())
         return self.client.get("/oidc/callback", base_url=MAIN, query_string={"code": "abc", "state": sent["state"]})
 
     def _header(self) -> str:
@@ -59,6 +60,50 @@ class MeshBotSignInTests(unittest.TestCase):
 
     def test_never_returns_to_another_site(self) -> None:
         self.assertEqual(self._sign_in("//evil.example").headers["Location"], "/")
+
+    def _assert_limited(self) -> None:
+        for path in ("/", "/joy", "/history", "/survival", "/api/joy", "/api/chat-channels", "/api/history/primary"):
+            self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 200, path)
+        for path in ("/events", "/mesh", "/nodes", "/map", "/chat", "/about", "/settings", "/dm", "/admin", "/files"):
+            reply = self.client.get(path, base_url=MAIN)
+            self.assertEqual((reply.status_code, reply.headers.get("Location")), (302, "/"), path)
+        for path in ("/api/nodes", "/api/events", "/api/events/upcoming", "/api/channels", "/api/readme"):
+            self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 403, path)
+        self.assertEqual(self.client.post("/api/dm", base_url=MAIN, json={}).status_code, 403)
+        page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
+        for hidden in ('href="/events"', 'href="/mesh"', 'href="/chat"', 'href="/about"', "Administration", "OL Cloud", 'id="dash-events"', 'id="dash-now-banner"'):
+            self.assertNotIn(hidden, page)
+        for shown in ('href="/joy"', 'href="/history"', 'href="/survival"', 'id="dash-joy"', 'id="dash-chat"', 'id="dash-history"'):
+            self.assertIn(shown, page)
+        self.assertNotIn('id="joy-past-events"', self.client.get("/joy", base_url=MAIN).get_data(as_text=True))
+
+    def test_signed_out_gets_the_limited_view(self) -> None:
+        self._assert_limited()
+
+    def test_meshbot_group_gets_the_limited_view(self) -> None:
+        self._sign_in(groups=("meshbot",))
+        self._assert_limited()
+
+    def test_full_access_group_sees_everything(self) -> None:
+        self._sign_in(groups=("meshbot", "meshbot_admin"))
+        for path in ("/events", "/nodes", "/about", "/api/events/upcoming"):
+            self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 200, path)
+        self.assertIn('id="dash-events"', self.client.get("/", base_url=MAIN).get_data(as_text=True))
+
+    def test_signing_out_ends_full_access(self) -> None:
+        self._sign_in()
+        self.client.get("/oidc/logout", base_url=MAIN)
+        self._assert_limited()
+
+    def test_everything_is_open_until_the_client_is_set_up(self) -> None:
+        self._write_config(client_id="")
+        self.assertEqual(self.client.get("/events", base_url=MAIN).status_code, 200)
+
+    def test_primary_and_locked_bot_channel_only(self) -> None:
+        self.server._channel_name = "Test"  # a secondary channel, as the bot's is
+        channels: list = self.client.get("/api/chat-channels", base_url=MAIN).get_json()
+        self.assertEqual([(c["key"], c.get("locked", False)) for c in channels], [("primary", False), ("Test", True)])
+        self.assertEqual(self.client.get("/api/history/Test", base_url=MAIN).status_code, 403)
 
     def test_opens_neither_administration_nor_the_drive(self) -> None:
         self._sign_in()
