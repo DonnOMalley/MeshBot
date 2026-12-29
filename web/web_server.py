@@ -161,6 +161,8 @@ from common.constants import (
     _CLAUDE_HOME_DIR,
     _CLAUDE_MODE_BYPASS,
     _CLAUDE_PATH_CONFIG_KEY,
+    _CLAUDE_PIN_ERR_SAVE,
+    _CLAUDE_PIN_ERR_VALUE,
     _CLAUDE_RUN_ERR_JSON,
     _CLAUDE_RUN_ERR_NOT_FOUND,
     _CLAUDE_RUN_ERR_SESSION,
@@ -281,6 +283,7 @@ from messaging.command_register import CommandRegister
 from web.tile_cache import TileCache
 import web.event_store as _event_store_module
 import web.claude_sessions as _claude_sessions_module
+import web.claude_session_pins as _claude_session_pins_module
 import web.claude_session_purger as _claude_session_purger_module
 import web.claude_session_guard as _claude_session_guard_module
 import web.claude_orphan_cleaner as _claude_orphan_cleaner_module
@@ -300,6 +303,7 @@ import web.pihole_client as _pihole_client_module
 # Re-read helper modules from disk whenever this module is (hot) reloaded.
 importlib.reload(_event_store_module)
 importlib.reload(_claude_sessions_module)
+importlib.reload(_claude_session_pins_module)
 importlib.reload(_claude_session_purger_module)
 importlib.reload(_claude_session_guard_module)
 importlib.reload(_claude_orphan_cleaner_module)
@@ -318,6 +322,7 @@ importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
+from web.claude_session_pins import ClaudeSessionPins  # noqa: E402  (after the reload on purpose)
 from web.claude_session_purger import ClaudeSessionPurger  # noqa: E402  (after the reload on purpose)
 from web.claude_session_guard import ClaudeSessionGuard  # noqa: E402  (after the reload on purpose)
 from web.claude_orphan_cleaner import ClaudeOrphanCleaner  # noqa: E402  (after the reload on purpose)
@@ -496,6 +501,7 @@ class WebServer:
     _mfa_sessions: MfaSessions
     _claude_runner: ClaudeRunner
     _claude_usage: ClaudeUsage
+    _claude_pins: ClaudeSessionPins
     _claude_purger: ClaudeSessionPurger
     _claude_guard: ClaudeSessionGuard
     _claude_cleaner: ClaudeOrphanCleaner
@@ -608,6 +614,7 @@ class WebServer:
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
         self._claude_usage = ClaudeUsage(_CLAUDE_HOME_DIR)
         self._claude_runner = ClaudeRunner()
+        self._claude_pins = ClaudeSessionPins(data_dir)
         self._claude_purger = ClaudeSessionPurger(_CLAUDE_HOME_DIR)
         self._claude_guard = ClaudeSessionGuard(_CLAUDE_HOME_DIR)
         self._claude_session_lock = threading.Lock()
@@ -1440,6 +1447,23 @@ class WebServer:
         running: bool = self._claude_runner.is_session_running(session_id)
         return _CLAUDE_DELETE_ERR_LIVE if running else self._claude_guard.blocked_reason(session_id)
 
+    def _claude_pin_session(self, session_id: str, body: object) -> tuple[Response, int]:
+        """Pins or unpins a session, as the request's ``pinned`` value says."""
+        pinned: object = body.get("pinned") if isinstance(body, dict) else None
+        error: str = ""
+        status: int = 200
+        if not isinstance(pinned, bool):
+            error, status = _CLAUDE_PIN_ERR_VALUE, 400
+        elif self._claude_reader.get_session(session_id) is None:
+            error, status = _CLAUDE_DELETE_ERR_NOT_FOUND, 404
+        else:
+            try:
+                self._claude_pins.set_pinned(session_id, pinned)
+            except OSError as exc:
+                error, status = _CLAUDE_PIN_ERR_SAVE.format(error=exc), 500
+        response: Response = self._no_store(jsonify({"error": error} if error else {"pinned": pinned}))
+        return response, status
+
     def _claude_delete_session(self, session_id: str) -> tuple[Response, int]:
         """Permanently deletes a session that is not running, and replies with the outcome."""
         error: str = ""
@@ -1454,6 +1478,7 @@ class WebServer:
             try:
                 removed = self._claude_purger.purge(session_id)
                 self._claude_runner.forget_session(session_id)
+                self._claude_pins.set_pinned(session_id, False)
                 print(_CLAUDE_DELETE_LOG.format(session_id=session_id, removed=removed))
             except OSError as exc:
                 error, status = _CLAUDE_DELETE_ERR_FAILED.format(error=exc), 500
@@ -2368,7 +2393,9 @@ class WebServer:
         def api_claude_sessions():
             if not self._is_admin():
                 return self._admin_auth_error()
-            return self._no_store(jsonify({"sessions": self._claude_reader.list_sessions()}))
+            pinned: set[str] = self._claude_pins.pinned()
+            sessions: list[dict] = [{**s, "pinned": s["id"] in pinned} for s in self._claude_reader.list_sessions()]
+            return self._no_store(jsonify({"sessions": sessions}))
 
         @self._app.route("/api/claude/sessions/<session_id>", methods=["GET"])
         def api_claude_session(session_id: str):
@@ -2390,6 +2417,18 @@ class WebServer:
             else:
                 with self._claude_session_lock:
                     result = self._claude_delete_session(session_id)
+            return result
+
+        @self._app.route("/api/claude/sessions/<session_id>/pin", methods=["PUT"])
+        def api_claude_session_pin(session_id: str) -> tuple[Response, int]:
+            result: tuple[Response, int]
+            if not self._is_admin():
+                result = self._admin_auth_error()
+            elif not request.is_json:  # as for delete
+                result = self._no_store(jsonify({"error": _CLAUDE_RUN_ERR_JSON})), 415
+            else:
+                with self._claude_session_lock:
+                    result = self._claude_pin_session(session_id, request.get_json(silent=True))
             return result
 
         @self._app.route("/api/claude/usage", methods=["GET"])

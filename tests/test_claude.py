@@ -234,6 +234,34 @@ class AdminAndClaudePageTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/claude/sessions").get_json()["sessions"], [])
         self.assertEqual(self.client.delete(url, json={}).status_code, 404)
 
+    def _pinned(self) -> bool:
+        return self.client.get("/api/claude/sessions").get_json()["sessions"][0]["pinned"]
+
+    def test_pin_and_unpin(self) -> None:
+        self._sign_in()
+        url: str = f"/api/claude/sessions/{SID}/pin"
+        self.assertFalse(self._pinned())
+        for value in (True, False):
+            self.assertEqual(self.client.put(url, json={"pinned": value}).status_code, 200)
+            self.assertEqual(self._pinned(), value)
+
+    def test_pin_is_checked(self) -> None:
+        url: str = f"/api/claude/sessions/{SID}/pin"
+        self.assertEqual(self.client.put(url, json={"pinned": True}).status_code, 403)
+        self._sign_in()
+        self.assertEqual(self.client.put(url).status_code, 415)
+        self.assertEqual(self.client.put(url, json={"pinned": "yes"}).status_code, 400)
+        other: str = "/api/claude/sessions/99999999-2222-3333-4444-555555555555/pin"
+        self.assertEqual(self.client.put(other, json={"pinned": True}).status_code, 404)
+        self.assertFalse(self._pinned())
+
+    def test_delete_forgets_the_pin(self) -> None:
+        self._sign_in()
+        self._make_quiet()
+        self.client.put(f"/api/claude/sessions/{SID}/pin", json={"pinned": True})
+        self.client.delete(f"/api/claude/sessions/{SID}", json={})
+        self.assertEqual(self.server._claude_pins.pinned(), set())
+
     def test_delete_holds_the_session_lock(self) -> None:
         self._sign_in()
         self._make_quiet()
