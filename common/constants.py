@@ -742,8 +742,9 @@ _FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set DriveOidcClientI
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
 # Sign-out without a Pocket ID sign-in goes here (see _POCKET_ID_LOGOUT_URL for one with).
 _FILE_ACCESS_SIGNED_OUT_REDIRECT: str = "https://www.omalleyland.com/"
-# Pocket ID sign-in for the Drive, done on the Drive's own host name. It is on
+# Pocket ID sign-in, on the main site and on the Drive's own host name. It is on
 # while both keys are set in the config file, and lets in every Pocket ID user.
+# For now it opens only the Drive; no other page asks for it.
 _POCKET_ID_CLIENT_ID_CONFIG_KEY: str = "DriveOidcClientId"
 _POCKET_ID_CLIENT_SECRET_CONFIG_KEY: str = "DriveOidcClientSecret"
 _POCKET_ID_ISSUER: str = "https://id.omalleyland.com"
@@ -757,6 +758,10 @@ _POCKET_ID_LOGIN_PATH: str = "/drive/oidc/login"
 _POCKET_ID_CALLBACK_PATH: str = "/drive/oidc/callback"
 _POCKET_ID_SESSION_KEY: str = "pocket_id"
 _POCKET_ID_PENDING_KEY: str = "pocket_id_pending"
+# Claims shown as the signed-in user's name, the first one present winning.
+_POCKET_ID_NAME_CLAIMS: tuple[str, ...] = ("name", "preferred_username", "email")
+# Where the main site's sign-in returns to when no page was asked for.
+_POCKET_ID_MAIN_DEFAULT_NEXT: str = "/"
 _POCKET_ID_FINGERPRINT_PURPOSE: str = "meshbot-pocket-id:"
 _POCKET_ID_ERR_UNREACHABLE: str = "Pocket ID can't be reached right now. Try again shortly."
 _POCKET_ID_ERR_FAILED: str = "That sign-in didn't work. Please try again."
@@ -766,6 +771,9 @@ _PHOTOS_URL: str = "https://photos.omalleyland.com"
 # Visitors who arrive by this host name get the Drive and nothing else.
 _DRIVE_HOST: str = "drive.omalleyland.com"
 _DRIVE_HOST_HOME: str = "/files"
+# The main site's host name. Signing in from any other name moves here first,
+# because Pocket ID only answers on registered callback addresses.
+_MAIN_HOST: str = "www.omalleyland.com"
 _DRIVE_HOST_PATHS: tuple[str, ...] = (
     _DRIVE_HOST_HOME, _FILE_ACCESS_LOGIN_PATH, _FILE_ACCESS_LOGOUT_PATH, "/api/files",
     _POCKET_ID_LOGIN_PATH, _POCKET_ID_CALLBACK_PATH,

@@ -20,6 +20,7 @@ from web.web_server import WebServer
 
 DRIVE: str = "https://drive.omalleyland.com"
 ISSUER: str = "https://id.omalleyland.com"
+MAIN: str = "https://www.omalleyland.com"
 
 
 def _token(claims: dict) -> str:
@@ -89,6 +90,50 @@ class DrivePocketIdTests(unittest.TestCase):
 
     def _listing_status(self) -> int:
         return self.client.get("/api/files", base_url=DRIVE).status_code
+
+    def _sign_in_on_main(self, next_path: str):
+        """Signs in from the main site, returning the callback's reply."""
+        location: str = self.client.get(
+            "/drive/oidc/login", base_url=MAIN, query_string={"next": next_path}
+        ).headers["Location"]
+        sent: dict = {key: value[0] for key, value in parse_qs(urlsplit(location).query).items()}
+        self.assertEqual(sent["redirect_uri"], f"{MAIN}/drive/oidc/callback")
+        self.claims = {
+            "iss": ISSUER, "aud": "drive-client", "name": "Donn", "exp": time.time() + 60,
+            "nonce": sent["nonce"],
+        }
+        return self.client.get(
+            "/drive/oidc/callback", base_url=MAIN, query_string={"code": "abc", "state": sent["state"]}
+        )
+
+    def _header(self, path: str = "/") -> str:
+        return self.client.get(path, base_url=MAIN).get_data(as_text=True).split("</header>")[0]
+
+    def test_main_page_offers_sign_in(self) -> None:
+        self.assertIn('href="/drive/oidc/login?next=/"', self._header())
+        self.assertNotIn("/drive/logout", self._header())
+
+    def test_signing_in_from_the_main_site_returns_to_the_page(self) -> None:
+        self.assertEqual(self._sign_in_on_main("/events").headers["Location"], "/events")
+        header: str = self._header()
+        self.assertIn(">Donn</span>", header)
+        self.assertIn('href="/drive/logout"', header)
+        self.assertNotIn("/drive/oidc/login", header)
+
+    def test_signing_in_never_returns_to_another_site(self) -> None:
+        self.assertEqual(self._sign_in_on_main("//evil.example").headers["Location"], "/")
+
+    def test_signing_in_does_not_make_an_admin(self) -> None:
+        self._sign_in_on_main("/")
+        self.assertEqual(self.client.get("/admin", base_url=MAIN).status_code, 302)
+
+    def test_pages_stay_open_signed_out(self) -> None:
+        for path in ("/", "/events", "/chat"):
+            self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 200, path)
+
+    def test_other_host_names_sign_in_on_the_main_site(self) -> None:
+        reply = self.client.get("/drive/oidc/login?next=/events", base_url="https://mesh.omalleyland.com")
+        self.assertEqual(reply.headers["Location"], f"{MAIN}/drive/oidc/login?next=/events")
 
     def test_login_goes_straight_to_pocket_id(self) -> None:
         reply = self.client.get("/drive/login", base_url=DRIVE)

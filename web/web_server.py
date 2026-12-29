@@ -139,6 +139,7 @@ from common.constants import (
     _PHOTOS_URL,
     _DRIVE_HOST,
     _DRIVE_HOST_HOME,
+    _MAIN_HOST,
     _DRIVE_HOST_PATHS,
     _DRIVE_HOST_PATH_PREFIXES,
     _POCKET_ID_CALLBACK_PATH,
@@ -150,6 +151,8 @@ from common.constants import (
     _POCKET_ID_ISSUER,
     _POCKET_ID_LOGIN_PATH,
     _POCKET_ID_LOGOUT_URL,
+    _POCKET_ID_MAIN_DEFAULT_NEXT,
+    _POCKET_ID_NAME_CLAIMS,
     _POCKET_ID_PENDING_KEY,
     _POCKET_ID_SESSION_KEY,
     _POCKET_ID_SESSION_SECONDS,
@@ -1057,8 +1060,8 @@ class WebServer:
         return (client_id, secret) if client_id and secret else None
 
     def _pocket_id_client(self, settings: tuple[str, str]) -> PocketIdClient:
-        """A sign-in client for the Drive host's callback address."""
-        redirect_uri: str = f"https://{_DRIVE_HOST}{_POCKET_ID_CALLBACK_PATH}"
+        """A sign-in client for the callback address on this request's host name."""
+        redirect_uri: str = f"https://{self._request_host()}{_POCKET_ID_CALLBACK_PATH}"
         return PocketIdClient(_POCKET_ID_ISSUER, settings[0], settings[1], redirect_uri)
 
     def _pocket_id_fingerprint(self, settings: tuple[str, str]) -> str:
@@ -1075,6 +1078,13 @@ class WebServer:
             and float(stored.get("expires", 0)) > time.time()
             and hmac.compare_digest(str(stored.get("client", "")), self._pocket_id_fingerprint(settings))
         )
+
+    def _pocket_id_name(self) -> str:
+        """The signed-in Pocket ID user's name; "" when signed out or Pocket ID gave none."""
+        name: str = ""
+        if self._has_pocket_id_session():
+            name = str(session[_POCKET_ID_SESSION_KEY].get("name", ""))
+        return name
 
     def _drive_enabled(self) -> bool:
         """True when Pocket ID is set up, the only way to sign in to the Drive."""
@@ -1098,8 +1108,12 @@ class WebServer:
         """Sends the browser to Pocket ID, remembering what its answer must match."""
         result: Response
         settings: tuple[str, str] | None = self._pocket_id()
-        if settings is None or not self._is_drive_host():
+        default_next: str = _FILE_ACCESS_DEFAULT_NEXT if self._is_drive_host() else _POCKET_ID_MAIN_DEFAULT_NEXT
+        next_path: str = self._safe_next(request.args.get("next"), default_next)
+        if settings is None:
             result = redirect(_FILE_ACCESS_LOGIN_PATH)
+        elif self._request_host() not in (_DRIVE_HOST, _MAIN_HOST):
+            result = redirect(f"https://{_MAIN_HOST}{_POCKET_ID_LOGIN_PATH}?next={quote(next_path, safe='/')}")
         else:
             pending: dict[str, str] = {
                 "state": secrets.token_urlsafe(32),
@@ -1110,12 +1124,12 @@ class WebServer:
             if url is None:
                 result = self._drive_sign_in_error(_POCKET_ID_ERR_UNREACHABLE, 502)
             else:
-                session[_POCKET_ID_PENDING_KEY] = pending
+                session[_POCKET_ID_PENDING_KEY] = {**pending, "next": next_path}
                 result = self._no_store(redirect(url))
         return result
 
     def _pocket_id_finish(self) -> Response:
-        """Checks Pocket ID's answer and signs the browser in to the Drive."""
+        """Checks Pocket ID's answer, signs the browser in and returns to the page it started from."""
         result: Response
         settings: tuple[str, str] | None = self._pocket_id()
         # Used once, whether or not it works.
@@ -1134,8 +1148,9 @@ class WebServer:
             session[_POCKET_ID_SESSION_KEY] = {
                 "client": self._pocket_id_fingerprint(settings),
                 "expires": time.time() + _POCKET_ID_SESSION_SECONDS,
+                "name": next((str(claims[key]) for key in _POCKET_ID_NAME_CLAIMS if claims.get(key)), ""),
             }
-            result = redirect(_FILE_ACCESS_DEFAULT_NEXT)
+            result = redirect(str(pending["next"]))
         return result
 
     def _has_file_access(self) -> bool:
@@ -1333,10 +1348,13 @@ class WebServer:
         return value in _CONFIG_TRUE_VALUES
 
     @staticmethod
-    def _is_drive_host() -> bool:
+    def _request_host() -> str:
+        """The host name this request came in by, lower case, with no port."""
+        return request.host.split(":")[0].rstrip(".").lower()
+
+    def _is_drive_host(self) -> bool:
         """True when this request came in by the Drive's own host name."""
-        host: str = request.host.split(":")[0].rstrip(".").lower()
-        return host == _DRIVE_HOST
+        return self._request_host() == _DRIVE_HOST
 
     def _limit_drive_host(self) -> Response | tuple[str, int] | None:
         """On the Drive's host name, refuses everything that is not part of the Drive.
@@ -1368,6 +1386,8 @@ class WebServer:
             "mesh_admin_enabled": self._mesh_admin_login() is not None,
             "has_file_access": self._has_file_access(),
             "file_access_enabled": self._drive_enabled(),
+            "pocket_id_signed_in": self._has_pocket_id_session(),
+            "pocket_id_name": self._pocket_id_name(),
             "files_link_enabled": _FILES_LINK_ENABLED,
             "files_link_disabled_title": _FILES_LINK_DISABLED_TITLE,
             "photos_url": _PHOTOS_URL,
