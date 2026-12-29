@@ -1039,14 +1039,25 @@ class WebServer:
         return (username, password) if username and password else None
 
     def _is_admin(self) -> bool:
-        """True when this browser session signed in with the current admin login.
+        """True when this browser session may use Administration.
 
-        The login is read from the config file on every check, so changing the
-        username or password signs every admin out.
+        While the MeshBot Pocket ID client is set up, only a sign-in by a member
+        of the admin group counts; the admin password is ignored. Without the
+        client, the session must have signed in with the current admin login.
+        Both settings are read from the config file on every check.
         """
-        login: tuple[str, str] | None = self._admin_login()
-        stored: str = str(session.get(_ADMIN_SESSION_KEY, ""))
-        return login is not None and bool(stored) and hmac.compare_digest(stored, self._admin_fingerprint(login))
+        result: bool
+        if self._sso_enabled():
+            result = self._has_pocket_id_session(self._meshbot_app) and bool(session[_MESHBOT_SESSION_KEY].get("full_access"))
+        else:
+            login: tuple[str, str] | None = self._admin_login()
+            stored: str = str(session.get(_ADMIN_SESSION_KEY, ""))
+            result = login is not None and bool(stored) and hmac.compare_digest(stored, self._admin_fingerprint(login))
+        return result
+
+    def _sso_enabled(self) -> bool:
+        """True while the main site's Pocket ID client is set up."""
+        return self._pocket_id(self._meshbot_app) is not None
 
     def _admin_fingerprint(self, login: tuple[str, str]) -> str:
         """Value kept in the session cookie for a signed-in admin."""
@@ -1128,18 +1139,10 @@ class WebServer:
     def _has_full_view(self) -> bool:
         """True when this browser session may see every page of the main site.
 
-        A signed-in site admin always may, as may a Pocket ID user in the full
-        access group. While the MeshBot client is not set up there is no sign-in
-        to ask for, so everyone may.
+        A site admin may. While the MeshBot client is not set up there is no
+        sign-in to ask for, so everyone may.
         """
-        return (
-            self._pocket_id(self._meshbot_app) is None
-            or self._is_admin()
-            or (
-                self._has_pocket_id_session(self._meshbot_app)
-                and bool(session[_MESHBOT_SESSION_KEY].get("full_access"))
-            )
-        )
+        return not self._sso_enabled() or self._is_admin()
 
     def _limit_view(self) -> Response | tuple[Response, int] | None:
         """Refuses what the limited view leaves out, for those without full access.
@@ -1477,7 +1480,7 @@ class WebServer:
 
     def _admin_auth_error(self):
         """The 403 returned when an admin-only API request is not signed in."""
-        message: str = _ADMIN_AUTH_REQUIRED if self._admin_login() else _ADMIN_AUTH_DISABLED
+        message: str = _ADMIN_AUTH_REQUIRED if self._sso_enabled() or self._admin_login() else _ADMIN_AUTH_DISABLED
         return self._no_store(jsonify({"error": message, "auth_required": True})), 403
 
     def _claude_allowed_modes(self) -> list[str]:
@@ -2111,6 +2114,8 @@ class WebServer:
             target: str = self._safe_next(request.values.get("next"))
             if self._is_admin():
                 return redirect(target)
+            if self._sso_enabled():
+                return redirect(f"{_MESHBOT_LOGIN_PATH}?next={quote(target, safe='/')}")
 
             def sign_in(login: tuple[str, str]) -> None:
                 session[_ADMIN_SESSION_KEY] = self._admin_fingerprint(login)
@@ -2248,7 +2253,7 @@ class WebServer:
         @self._app.route("/admin/logout")
         def admin_logout():
             session.pop(_ADMIN_SESSION_KEY, None)
-            return redirect("/")
+            return redirect(_MESHBOT_LOGOUT_PATH if self._sso_enabled() else "/")
 
         @self._app.route(_ADMIN_DASHBOARD_PATH)
         def admin_dashboard():

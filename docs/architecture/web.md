@@ -21,7 +21,8 @@ flowchart LR
 
 - **OL Cloud** shows to everyone while Pocket ID is set up, and is hidden otherwise. **Photos** opens
   the Immich library in a new tab.
-- **Administration** is a sign-in link until a site admin signs in. **Verification code** needs
+- With MeshBot sign-in set up, **Administration** shows only to the Pocket ID group `meshbot_admin`.
+  Without it, **Administration** is a sign-in link until a site admin signs in. **Verification code** needs
   `EncryptionKey`, and **Pi-Hole Admin** needs Pi-hole enabled.
 - On a phone-width screen the menu opens from a button in the header.
 - On `drive.omalleyland.com` there is no menu: only an **OL Cloud** header over the Files page.
