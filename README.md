@@ -331,6 +331,7 @@ The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude
 - **Sign-in:** needs the admin login (see [Menus and admin sign-in](#menus-and-admin-sign-in)).
 - **All sessions summary** (top of the page): recorded cost, tokens in (new input plus cache writes), cache reads, tokens out, and the date range from the first session's start to the last activity. Totals cover every stored session, not just the filtered list, and include the tokens used by each session's subagents. Hover a token total for the exact count.
 - **List:** every session, most recent first, with its title, folder, last activity, number of turns, tokens used and subagents. Sessions that are open right now are marked **● open** or **● working**. Filter by title, folder or first prompt, and by date with **From**/**To** (filled in automatically with the first and last day in the history; a session shows when any of its activity falls in the range; **All dates** goes back to the full range). The list refreshes every 30 seconds.
+- **Pinned sessions:** click the star beside a session to pin it. Pinned sessions sort to the top, and **All**, **Pinned only** and **Hide pinned** choose which ones are listed (your browser remembers the choice). Pins are kept on the server in `data/claude_pins.json`. Pinning does not stop Claude Code from deleting old transcripts.
 - **Delete session:** permanently erases the picked session from the computer: its conversation and subagent logs, file checkpoints, session folders, cached log lines and your prompts from it. Files Claude created or changed and memory notes it saved are kept, and Anthropic's own records are not affected. A running session cannot be deleted, and as a safety buffer neither can one that was active in the last 15 minutes.
 - **Conversation:** click a session to read your prompts, Claude's replies and a one-line summary of each tool call (hide them with **Show tool calls**). Tool *results* (command output, file contents) and Claude's thinking are never sent to the browser, since that is where secrets are most likely to appear. Very long sessions show their newest 1,500 entries.
 - **Ask Claude** (top of the page): type a request, pick the **Folder** Claude works in (recent session folders are suggested) and the **Permissions**, then **Send** (or Ctrl+Enter). The server runs `claude -p` as the bot's user and streams everything back: replies, tool calls with their input, tool results (collapsed), and a final summary with cost, time, turns, tokens and denied tools. **Stop** ends the request and the commands it started. Recent requests are listed as chips, and reloading the page reattaches to one still running.
@@ -528,6 +529,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.70 — 2026-12-29
+
+- **Claude page: pinned sessions.** A star beside each session pins it to the top of the list, with **All**, **Pinned only** and **Hide pinned** filters.
 
 ### v0.13.69 — 2026-12-29
 
