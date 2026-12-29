@@ -551,6 +551,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.74 — 2026-12-29
+
+- **Administration is only for the `meshbot_admin` group.** With Pocket ID sign-in set up, members get the Administration menu as soon as they sign in. The admin password no longer works, and `/admin/login` goes to Pocket ID.
+
 ### v0.13.73 — 2026-12-29
 
 - **Limited view.** Signed out, or signed in outside the Pocket ID group `meshbot_admin`, the site shows the Dashboard (Joy, Today in history, mesh chat), Joy, History and Survival. Everything else is hidden and refused by the server. `meshbot_admin` members and the site admin login see every page. Sign out and in again to pick up your groups.
