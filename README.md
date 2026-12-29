@@ -529,6 +529,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.68 — 2026-12-29
+
+- **Drive: one New menu.** New folder, Upload files or photos, Upload folder, Take photo and Scan to PDF are now under a single **➕ New** button.
+- **Drive: new Markdown file.** **New → New Markdown file** makes an empty `.md` file in the folder you're viewing and opens it in the text editor.
+
 ### v0.13.67 — 2026-12-28
 
 - The bot can no longer publish anything on the public **primary** channel: broadcasts there are refused at the radio connection, and the web can't send to it.
