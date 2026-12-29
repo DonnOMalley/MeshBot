@@ -216,7 +216,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 
 | Page      | Path        | Description                                                                                                                                |
 | --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Dashboard | `/`         | A full-width banner shows any event happening now (picture, click to open it). Joy leads the page: the affirmation in large type with the quote and joke beneath, and a Coming up rail of the next 3 events with pictures beside it (repeats included, each opening its details). On wide screens Joy is as tall as that rail, leaving the rest of the page to Mesh Chat and Today in History below. Section titles open their full pages. |
+| Dashboard | `/`         | A full-width banner shows any event happening now (picture, click to open it). Joy leads the page: the affirmation in large type with the quote and joke beneath, and a Coming up rail of the next 3 events with pictures beside it (repeats included, each opening its details). On wide screens Joy is as tall as that rail, leaving the rest of the page to Mesh Chat (survival tips when signed out) and Today in History below. Section titles open their full pages. |
 | Mesh      | `/mesh`     | Mesh dashboard: channel chat history, node counts (known, heard in the last hour / 24h, direct, on the map), the bot's own node, and a mini-map. The **Mesh** menu also holds Nodes, Map and Chat. |
 | Nodes     | `/nodes`    | Full-page node table.                                                                                                                      |
 | Map       | `/map`      | Interactive map of all positioned nodes. Includes sidebar filter, marker selection, and a bot-locate button when the bot is reporting GPS. |
@@ -323,7 +323,7 @@ The **Sign in** button at the top of every page on the main site signs you in th
 
 | Who | What they get |
 | --- | ------------- |
-| Signed out, or signed in without the group below | The **Dashboard** (Joy, Today in history and mesh chat), **Joy**, **History** and **Survival**. Chat has the primary channel and the bot's channel, still locked behind `ChatPassword`. No events anywhere. |
+| Signed out, or signed in without the group below | The **Dashboard** (Joy, Today in history, and survival tips when signed out or mesh chat when signed in), **Joy**, **History** and **Survival**. Mesh chat needs a sign-in; it has the primary channel and the bot's channel, still locked behind `ChatPassword`. No events anywhere. |
 | Members of the Pocket ID group `meshbot_admin` | Every page, including **Administration**. |
 
 Everything else is refused by the server, not just hidden from the menu: pages go to the Dashboard and API calls get a 403. That includes shared event links and calendar files, and scripts that use the web API. The Administration menu is hidden too. A mesh admin sign-in alone no longer reaches the Nodes page. With either client key blank, every page is open to everyone, as before.
@@ -550,6 +550,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.75 — 2026-12-29
+
+- **No mesh chat when signed out.** The Dashboard shows a survival tips panel in its place, and the server refuses the chat APIs, including `/api/history/<channel>` for scripts. Any Pocket ID sign-in brings chat back.
 
 ### v0.13.74 — 2026-12-29
 
