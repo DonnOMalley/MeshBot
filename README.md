@@ -551,6 +551,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.77 — 2026-12-29
+
+- **OL Cloud is now O'Malley Land.** The menu, the Drive's header and its sign-in page use the new name.
+- **Only for the O'Malley Land group.** The menu shows only to members of the Pocket ID group `omalleyland` who are signed in to MeshBot, whether or not they are admins. Sign out and back in once to see it. Who can use the Drive and Photos is unchanged.
+
 ### v0.13.76 — 2026-12-29
 
 - **Pocket ID in the Administration menu.** Opens `https://id.omalleyland.com` in its own tab.
