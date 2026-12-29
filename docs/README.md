@@ -2,13 +2,13 @@
 
 For people working on the repository. The web dashboard does not serve or link to this folder.
 
-## The application as it is today (v0.13.56)
+## The application as it is today (v0.13.66)
 
 | Document | What is in it |
 |---|---|
 | [Overview](architecture/overview.md) | What the system does, its surroundings, hosting and components |
 | [Runtime](architecture/runtime.md) | Process, threads, startup, reconnect, message flows |
-| [Web dashboard](architecture/web.md) | Feature areas, routes, sign-ins |
+| [Web dashboard](architecture/web.md) | Menu layout, feature areas, routes, sign-ins |
 | [Data and integrations](architecture/data.md) | Files, storage, encryption, outside services |
 | [Findings](architecture/findings.md) | Coupling, defects and limits found while documenting |
 

@@ -64,7 +64,7 @@ EventsPasscode   =
 ; right away and lock everyone out again.
 ChatPassword     =
 
-; Admin login for the Administration menu (Console and Claude pages).
+; Admin login for the Administration menu (Console, Claude and Storage pages).
 ; Clicking Administration in the menu asks for these. Use a different password
 ; from EventsPasscode. Leave either blank (or remove) to turn Administration
 ; off. Changes apply right away and sign every admin out.
@@ -77,7 +77,7 @@ AdminPassword    =
 MeshAdminUsername =
 MeshAdminPassword =
 
-; Drive sign-in, for the Drive menu's Files page (the personal cloud files on the
+; Drive sign-in, for the OL Cloud menu's Drive page (the personal cloud files on the
 ; external drive), through Pocket ID on drive.omalleyland.com. Create a client in
 ; Pocket ID with callback URL https://drive.omalleyland.com/drive/oidc/callback
 ; and put its ID and secret here. Everyone with a Pocket ID account gets full

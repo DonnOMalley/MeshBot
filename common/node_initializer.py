@@ -53,8 +53,8 @@ class NodeInitializer:
     Required settings applied by ``apply()``:
       - ``lora.hop_limit`` → 7
       - ``device.node_info_broadcast_secs`` → 21600 (6 hours)
-      - ``device.role`` → CLIENT (0)
-      - ``device.rebroadcast_mode`` → ALL (0)
+      - ``device.role`` → CLIENT_MUTE (1)
+      - ``device.rebroadcast_mode`` → NONE (4)
 
     Expected settings verified (warnings logged on mismatch):
       - ``lora.region`` → US (1)

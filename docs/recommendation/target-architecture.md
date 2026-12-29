@@ -9,7 +9,7 @@ Status: **proposal**. Nothing described here is built.
 3. The mesh bot and community pages keep working when the internet is down.
 4. One person can run it. No Kubernetes, broker clusters or per-page microservices.
 
-## Recommendation: four services and one small hub
+## Recommendation: five services and one small hub
 
 Keep **one repository**. Split by failure and trust boundary, not by page.
 
@@ -23,12 +23,16 @@ flowchart TB
         hub["Mosquitto<br/>local MQTT hub"]
         bot["meshbot-bot<br/>commands, broadcasts"]
         site["meshbot-site<br/>public mesh and community pages"]
-        priv["meshbot-private<br/>Drive, console, storage, Pi-hole"]
+        drive["meshbot-drive<br/>OL Cloud files"]
+        priv["meshbot-private<br/>console, storage, Pi-hole"]
+        idp["Pocket ID"]
     end
     subgraph dev["Development laptop"]
         claude["claude-remote<br/>Claude page"]
     end
     pubu["Public"] --> cf["Cloudflare + Caddy"] --> site
+    cf --> drive
+    drive --> idp
     me["You"] --> vpn["Private network (Tailscale)"]
     vpn --> priv
     vpn --> claude
@@ -44,8 +48,13 @@ flowchart TB
 | `meshbot-gateway` | Radio, `nodes`, `messages`, send rate limit | Local only | Brief mesh outage; should be rare |
 | `meshbot-bot` | Commands, welcome and check-ins | Local only | Commands pause |
 | `meshbot-site` | `events`, `favorites`, content caches, map tiles | Internet | Site pause only |
-| `meshbot-private` | Drive files | Private network only | No public effect |
+| `meshbot-drive` | Drive files | Internet, its own host name, Pocket ID sign-in | Drive pause only |
+| `meshbot-private` | Nothing; reads host state | Private network only | No public effect |
 | `claude-remote` | Nothing; reads `~/.claude` | Private network only | No public effect |
+
+The Drive is already reachable on `drive.omalleyland.com` behind Pocket ID and limited to the Drive's
+pages there. Making it its own service turns that limit into a process boundary. Today a site admin
+can also open the Drive; after the split it would accept Pocket ID only.
 
 The verification-code page stays with `meshbot-site` if you need it from anywhere, otherwise move
 it to `meshbot-private`.
@@ -104,6 +113,7 @@ meshbot/
   services/gateway/
   services/bot/
   services/site/
+  services/drive/
   services/private/
   services/claude/
   firmware/            ESP32 projects
@@ -117,7 +127,7 @@ meshbot/
 |---|---|---|
 | Keep one process, tidy the modules (Flask blueprints) | Least work; fixes the 2,800-line file | Keeps one failure domain and one permission set |
 | **Two processes: radio+bot and web** | Much of the benefit for modest work | Public and private features still share a process |
-| **Four services (recommended)** | Clear failure and trust boundaries | More units to deploy; a contract to maintain |
+| **Five services (recommended)** | Clear failure and trust boundaries | More units to deploy; a contract to maintain |
 | Many microservices, or move to the cloud | Independent scaling you do not need | Operational weight; cloud loses offline use |
 
 If time is short, stop after step 4 of the [migration plan](migration-plan.md): the radio is

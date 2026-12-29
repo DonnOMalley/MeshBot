@@ -15,7 +15,7 @@ A configurable Meshtastic channel bot with a multi-page web dashboard. Monitors 
 - Welcome message includes the web dashboard URL
 - Optional bot description displayed in the web header
 - Traceroute command with SNR readings and elapsed time in the response
-- Multi-page web dashboard (Flask) with dashboard, nodes, map, chat, console, and about pages
+- Multi-page web dashboard (Flask): mesh, chat and map pages, community pages (Joy, History, Events, Survival), the OL Cloud file drive, and administration pages
 - Node table: live hop count shown alongside last-seen time
 - Node table: GPS position column with Google Maps link
 - Node table: web-initiated traceroute with live spinner and always-visible left-anchored result popup
@@ -41,7 +41,7 @@ Install dependencies with:
 pip install -r requirements.txt
 ```
 
-Dependencies: `cryptography`, `flask`, `meshtastic`, `pubsub`
+Dependencies: `cryptography`, `flask`, `meshtastic`, `requests`
 
 ---
 
@@ -79,13 +79,13 @@ RangeTestDelay    = 1
 | `bot_description`       | Optional description shown in the web header beneath the bot name.                                     |
 | `Channel`               | Channel name to join on startup. Omit to be prompted at launch.                                        |
 | `CaseSensitive`         | When `true`, command prefix and names must match exact case.                                           |
-| `ExcludeOOTB`           | When `true`, built-in commands (`ping`, `test`, `hello`, `last`) are not registered.                   |
+| `ExcludeOOTB`           | When `true`, built-in commands (`hello`, `ping`, `test`, `last`, `trace`, `web`) are not registered.                   |
 | `NoNodeInit`            | When `true`, skips node configuration on startup and shutdown. Default: `false`.                       |
 | `NodeRetentionDays`     | Days of inactivity before a node is removed from the local database. Default: `30`.                    |
 | `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text. Also the server secret for the verification code page, which is off without it. |
 | `ChatPassword`          | Password that opens the monitored channel's chat on the web. Separate from `EncryptionKey`, so it is safe to share. Blank keeps that chat locked. Applies without a restart. |
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
-| `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). While the Drive login is set, a signed-in admin can also use the Drive. |
+| `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). While Pocket ID is set up, a signed-in admin can also use the Drive. |
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
 | `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
 | `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
@@ -228,7 +228,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read or delete the Claude Code sessions stored here. Admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders, or of an external drive: overview, folder tree or file-type groups, and details for each. Admin only. |
-| Files     | `/files`    | Your personal files in `1TB_1-copy/Files/` on the 500 GB external drive: browse, search, preview, download, upload files or whole folders, new folder, rename and delete. Drive login or admin. |
+| Files     | `/files`    | Your personal files in `1TB_1-copy/Files/` on the 500 GB external drive: browse, search, preview, download, upload files or whole folders, new folder, rename and delete. Pocket ID sign-in or admin. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
 | Bot Test  | `/dm`       | Interactive direct-message session with the bot; includes quick-command buttons and a live chat window.                                    |
 | Settings  | `/settings` | Read-only view of the connected device's LoRa, device, owner, and channel configuration.                                                   |
@@ -236,7 +236,7 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 
 ### Node table
 
-The node table appears on both the Dashboard and Nodes pages. A toolbar above the table provides filtering and export.
+The node table is on the Nodes page. A toolbar above the table provides filtering and export.
 
 **Filter:** Type any text into the filter input to instantly narrow the list by long name, short name, or device type. The panel header updates to show how many nodes are visible.
 
@@ -300,10 +300,10 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 
 ### Menus and admin sign-in
 
-The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat), **Joy**, **History**, **Events**, **OL Cloud** and **Administration**. A gear at its right end opens **Settings**, which holds the Settings, Bot Test and About pages. On a phone they all sit in the ☰ menu.
+The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat, Settings, Bot Test), **Joy**, **History**, **Events**, **Survival**, **OL Cloud** (Drive, Photos) and **Administration**, with an ⓘ link to **About** at its right end. On a phone they all sit in the ☰ menu.
 
-- **Administration** (Dashboard, Console, Claude and Storage pages) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
-- Once you're signed in, Administration becomes a menu with Console, Claude, Storage and **Sign out**. You stay signed in until the browser closes or you sign out.
+- **Administration** (Dashboard, Console, Claude and Storage pages, plus links to Verification code and Pi-Hole Admin when those are set up) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
+- Once you're signed in, Administration becomes a menu with Dashboard, Console, Claude, Storage and **Sign out**. You stay signed in until the browser closes or you sign out.
 - Five wrong tries from one address lock sign-in for 15 minutes. The login is read from the config file on every request, so changing it takes effect right away and signs every admin out. With either key blank, Administration is off.
 - The admin login is separate from `EventsPasscode`: signing in to one never opens the other.
 
@@ -359,7 +359,7 @@ The **Storage** page (`/storage`, in the **Administration** menu) shows how much
 
 The **Files** page (`/files`, **Drive** in the **OL Cloud** menu) is a personal cloud drive for the `Files/` folder on the 500 GB external drive (`<drive mount>/1TB_1-copy/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
 
-- **Sign-in:** needs the Drive login or the admin login (see [Drive login](#drive-login)). Every listing, search and download checks it.
+- **Sign-in:** needs the Pocket ID sign-in or the admin login (see [Drive sign-in](#drive-sign-in)). Every listing, search and download checks it.
 - **Browse:** click a folder to open it; the path above the list takes you back up, and the browser's Back button works too (the folder is in the address, so a folder can be bookmarked). Sort by name, size or date by clicking a column heading. Folders always come first.
 - **Search:** the search box finds files and folders by name across the whole drive folder (case doesn't matter, up to 200 results). The name list is cached for 2 minutes, so a file added outside MeshBot may take that long to show up.
 - **Preview and download:** pictures, videos, music, PDFs and text files (`.txt`, `.md`, `.csv`, `.log`, `.json`) open in a preview with **Download** and **Open in new tab**; videos can be skipped through. Every other file downloads when clicked, and every file has a ⬇️ download link.
@@ -419,6 +419,7 @@ sudo firewall-cmd --reload
 meshbot.py                      Entry point
 meshbot.config                  Runtime configuration (git-ignored)
 meshbot.config.example          Example configuration template
+docs/                           Architecture documentation and proposal
 requirements.txt                Python dependencies
 service/
     meshbot.service             systemd user unit template (start at boot)
@@ -444,11 +445,9 @@ data/
         events.json             Events that have not ended yet
         events_history.json     Events that have ended (moved here automatically;
                                 unapproved submissions are deleted instead)
-        images/<event id>/      Event picture and participant photos (+ thumbnails,
-                                and <photo id>_exif.json with each photo's details)
 messaging/
     bot_commands.py             Built-in command definitions
-    bot_lifecycle_messenger.py  Welcome/check-in/signoff messages
+    bot_broadcaster.py          Welcome/check-in/signoff messages
     command_handler.py          Command dispatch logic
     command_register.py         Command registration
     monitors/
@@ -456,6 +455,7 @@ messaging/
         channel_monitor.py      Channel message monitor
         dm_monitor.py           Direct message monitor
         node_monitor.py         Node announcement monitor
+        connection_monitor.py   Notices a lost radio connection
 tests/
     test_events.py              Event store + Events API tests
     test_event_commands.py      Mesh !event / !events / !eventinfo commands
@@ -463,12 +463,14 @@ tests/
     test_claude_runner.py       Ask Claude: stream parser, runs, /api/claude/runs
     test_storage.py             Storage scanner + /storage page tests
     test_files.py               File browser, file manager + /files page tests
+    test_drive_pocket_id.py     Pocket ID sign-in for the Drive
     test_linkify_js.py          Clickable chat links (linkify in app.js, needs Node)
                                 (run: .venv/bin/python -m unittest discover -s tests -t .)
 log/
     console_<timestamp>.log     Console output log (one per session, git-ignored)
 web/
     web_server.py               Flask web server
+    pocket_id.py                Pocket ID (OpenID Connect) sign-in client
     event_store.py              Event storage (encrypted event JSON, plain images + EXIF)
     claude_sessions.py          Read-only reader for Claude Code sessions (~/.claude)
     claude_session_guard.py     Refuses to delete a session that may be running
@@ -519,13 +521,17 @@ web/
 
 Node records are stored in `data/nodes.json`. Chat history is stored per-channel as `data/<channel_name>.txt`. Favourites are stored in `data/favorites.json`.
 
-Events are stored in `data/Events/`: `events.json` holds events that have not ended, and `events_history.json` holds past events. An event moves to the history file automatically once its end time passes (and back again if it is edited to end in the future). A visitor submission that was never approved is deleted at that point instead. Each event's picture and participant photos are stored under `data/Events/images/<event id>/`, named for their real type (`cover.jpg`, `<photo id>_thumb.png`, ...). Images are saved exactly as uploaded and are never encrypted, so they open directly in any image viewer and download as-is. Each participant photo's details (EXIF, never GPS) sit beside it in `<photo id>_exif.json` as plain JSON, also never encrypted.
+Events are stored in `data/Events/`: `events.json` holds events that have not ended, and `events_history.json` holds past events. An event moves to the history file automatically once its end time passes (and back again if it is edited to end in the future). A visitor submission that was never approved is deleted at that point instead. Each event's picture and participant photos are stored on the external drive under `1TB_1-copy/media/events/<event id>/`, named for their real type (`cover.jpg`, `<photo id>_thumb.png`, ...). Images are saved exactly as uploaded and are never encrypted, so they open directly in any image viewer and download as-is. Each participant photo's details (EXIF, never GPS) sit beside it in `<photo id>_exif.json` as plain JSON, also never encrypted.
 
 When an `EncryptionKey` is provided, the node database, favourites, chat history and the two event files are encrypted using AES via the `cryptography` package. Event pictures, photos and photo EXIF are never encrypted. All instances sharing the same data files must use the same key.
 
 ---
 
 ## Release Notes
+
+### v0.13.66 — 2026-12-28
+
+- Documentation brought up to date with the current menus, the OL Cloud Drive and its Pocket ID sign-in: the architecture docs and proposal, this README and the About page. No change to how MeshBot works.
 
 ### v0.13.65 — 2026-12-28
 
