@@ -123,8 +123,12 @@ class DrivePocketIdTests(unittest.TestCase):
         self.assertEqual(self._finish().headers["Location"], "/files")
         self.assertEqual(self._listing_status(), 200)
         reply = self.client.get("/drive/logout", base_url=DRIVE)
-        self.assertEqual(reply.headers["Location"], "https://www.omalleyland.com/")
+        self.assertEqual(reply.headers["Location"], f"{ISSUER}/logout")
         self.assertEqual(self._listing_status(), 403)
+
+    def test_sign_out_without_pocket_id_goes_home(self) -> None:
+        reply = self.client.get("/drive/logout", base_url=DRIVE)
+        self.assertEqual(reply.headers["Location"], "https://www.omalleyland.com/")
 
     def test_untrusted_answers_are_refused(self) -> None:
         bad: list[dict] = [
