@@ -527,6 +527,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.65 — 2026-12-28
+
+- Signing out of the Drive after a **Pocket ID** sign-in goes to https://id.omalleyland.com/logout, to sign out there too.
+
 ### v0.13.64 — 2026-12-28
 
 - The Drive has no sign-in page any more: opening it goes straight to **Pocket ID**.
