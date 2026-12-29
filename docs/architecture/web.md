@@ -19,8 +19,8 @@ flowchart LR
     admin --> a["Dashboard, Verification code,<br/>Console, Claude, Storage,<br/>Pi-Hole Admin, Pocket ID, Sign out"]
 ```
 
-- **O'Malley Land** shows to everyone while Pocket ID is set up, and is hidden otherwise. **Photos** opens
-  the Immich library in a new tab.
+- **O'Malley Land** shows only to members of the Pocket ID group `omalleyland` who are signed in to
+  MeshBot, while the Drive's sign-in is set up. **Photos** opens the Immich library in a new tab.
 - With MeshBot sign-in set up, **Administration** shows only to the Pocket ID group `meshbot_admin`.
   Without it, **Administration** is a sign-in link until a site admin signs in. **Verification code** needs
   `EncryptionKey`, and **Pi-Hole Admin** needs Pi-hole enabled.

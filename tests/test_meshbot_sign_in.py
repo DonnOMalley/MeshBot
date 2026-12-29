@@ -111,6 +111,22 @@ class MeshBotSignInTests(unittest.TestCase):
         self.assertEqual([(c["key"], c.get("locked", False)) for c in channels], [("primary", False), ("Test", True)])
         self.assertEqual(self.client.get("/api/history/Test", base_url=MAIN).status_code, 403)
 
+    def test_omalley_land_menu_is_only_for_its_group(self) -> None:
+        menu: str = "O'Malley Land <span"
+        for groups, shown in (
+            (("omalleyland",), True), (("meshbot", "omalleyland"), True), (("meshbot_admin", "omalleyland"), True),
+            (("meshbot",), False), (("meshbot_admin",), False), ((), False),
+        ):
+            self._sign_in(groups=groups)
+            page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
+            self.assertEqual(menu in page, shown, groups)
+            self.assertEqual("photos.omalleyland.com" in page, shown, groups)
+
+    def test_signing_out_hides_the_omalley_land_menu(self) -> None:
+        self._sign_in(groups=("omalleyland",))
+        self.client.get("/oidc/logout", base_url=MAIN)
+        self.assertNotIn("O'Malley Land <span", self.client.get("/", base_url=MAIN).get_data(as_text=True))
+
     def test_admin_group_opens_administration(self) -> None:
         self._sign_in()
         for path in ("/admin", "/console", "/claude", "/storage"):

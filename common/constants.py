@@ -787,6 +787,8 @@ _MESHBOT_LOGIN_TEXT: str = "Sign in to MeshBot with Pocket ID."
 _MESHBOT_SCOPES: str = _POCKET_ID_SCOPES + " groups"
 # Members are the site admins: they see every page, including Administration.
 _MESHBOT_FULL_ACCESS_GROUP: str = "meshbot_admin"
+# Members are the only ones shown the O'Malley Land menu.
+_OMALLEY_LAND_GROUP: str = "omalleyland"
 # The limited view: the only addresses open to everyone else. Anything not
 # listed is refused, so a new page starts out hidden.
 _LIMITED_VIEW_PATHS: tuple[str, ...] = (

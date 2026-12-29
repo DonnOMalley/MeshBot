@@ -83,9 +83,8 @@
   <a href="/events" class="nav-link{% if active_page == 'events' %} active{% endif %}">&#127881; Events</a>
   {% endif %}
   <a href="/survival" class="nav-link{% if active_page == 'survival' %} active{% endif %}">&#127957;&#65039; Survival</a>
-  {% if full_view %}
   {% set _drive_active = active_page in ['files', 'drive_login'] %}
-  {% if file_access_enabled %}
+  {% if is_omalley_land_member and file_access_enabled %}
   <div class="nav-dropdown{% if _drive_active %} drive-active{% endif %}">
     <button class="nav-dropdown-trigger{% if _drive_active %} active{% endif %}" aria-haspopup="true">&#9729;&#65039; O'Malley Land <span class="nav-caret">&#9662;</span></button>
     <div class="nav-dropdown-menu" role="menu">
@@ -98,6 +97,7 @@
     </div>
   </div>
   {% endif %}
+  {% if full_view %}
   {% set _admin_active = active_page in ['admin', 'console', 'claude', 'storage', 'piholeAdmin', 'admin_login'] %}
   {% if is_admin %}
   <div class="nav-dropdown{% if _admin_active %} admin-active{% endif %}">
