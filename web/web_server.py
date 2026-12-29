@@ -217,6 +217,8 @@ from common.constants import (
     _ADMIN_DASHBOARD_PATH,
     _PIHOLE_ENABLED_CONFIG_KEY,
     _PIHOLE_ERR_DISABLED,
+    _PRIMARY_CHANNEL_INDEX,
+    _WEB_ERR_PRIMARY_SEND,
     _PIHOLE_PASSWORD_CONFIG_KEY,
 )
 from common.constants import (
@@ -575,7 +577,7 @@ class WebServer:
         self._iface = iface
         self._channel = channel
         self._tile_cache = tile_cache
-        self._channel_name = channel.settings.name or CHANNEL_NAME_PRIMARY
+        self._channel_name = self._web_channel_name(channel)
         self._data_dir = data_dir
         self._display_host = host
         self._port = port
@@ -752,12 +754,18 @@ class WebServer:
         """
         self._iface = iface
         self._channel = channel
-        self._channel_name = channel.settings.name or CHANNEL_NAME_PRIMARY
+        self._channel_name = self._web_channel_name(channel)
         self._pending_web_traces.clear()
         self._capturing_iface._real = iface
     # endregion Public Functions
 
     # region Protected Functions
+    @staticmethod
+    def _web_channel_name(channel: channel_pb2.Channel) -> str:
+        """The web's name for *channel*: the primary one is "primary" whatever it is called."""
+        is_primary: bool = channel.index == _PRIMARY_CHANNEL_INDEX
+        return CHANNEL_NAME_PRIMARY if is_primary else channel.settings.name or CHANNEL_NAME_PRIMARY
+
     @staticmethod
     def _sort_events_newest_first(events: list[dict]) -> list[dict]:
         """Sorts Today in History events by year, most recent first.
@@ -2161,11 +2169,14 @@ class WebServer:
             return jsonify(web_user.to_dict())
 
         @self._app.route("/api/send", methods=["POST"])
-        def api_send():
+        def api_send() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
             body = request.get_json(force=True, silent=True) or {}
             text: str = str(body.get("text", "")).strip()
             if not text or len(text) > _WEB_SERVER_MAX_SEND_LENGTH:
                 abort(400)
+            elif self._channel.index == _PRIMARY_CHANNEL_INDEX:
+                result = jsonify({"error": _WEB_ERR_PRIMARY_SEND}), 403
             elif self._is_chat_locked(self._channel_name):
                 abort(403)
             else:
@@ -2176,7 +2187,8 @@ class WebServer:
                 self._iface.sendText(text=mesh_text, channelIndex=self._channel.index)
                 if self._chat_history is not None:
                     self._chat_history.append(web_user.display_name, text)
-            return jsonify({"ok": True})
+                result = jsonify({"ok": True})
+            return result
 
         @self._app.route("/api/trace", methods=["POST"])
         def api_trace():

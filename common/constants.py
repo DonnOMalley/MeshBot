@@ -144,6 +144,11 @@ _EXCLAMATION_PREFIX: str = "!"
 
 # region Channel Names
 CHANNEL_NAME_PRIMARY: str = "primary"
+# The primary channel is public: the bot listens there and never publishes to it.
+_PRIMARY_CHANNEL_INDEX: int = 0
+_MSG_PRIMARY_BROADCAST_BLOCKED: str = "[BOT] Refused to publish on the public primary channel."
+_MSG_PRIMARY_NOT_BOT_CHANNEL: str = "[BOT] '{name}' is the primary channel, which is listen-only. The bot will not answer or post there."
+_WEB_ERR_PRIMARY_SEND: str = "Messages can't be sent on the public primary channel."
 # endregion Channel Names
 
 # region Application Messages (Startup)
