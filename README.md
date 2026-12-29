@@ -551,6 +551,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.75 — 2026-12-29
+
+- **No mesh chat when signed out.** The Dashboard shows a survival tips panel in its place, and the server refuses the chat APIs, including `/api/history/<channel>` for scripts. Any Pocket ID sign-in brings chat back.
+
 ### v0.13.74 — 2026-12-29
 
 - **Administration is only for the `meshbot_admin` group.** With Pocket ID sign-in set up, members get the Administration menu as soon as they sign in. The admin password no longer works, and `/admin/login` goes to Pocket ID.
