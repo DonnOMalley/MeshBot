@@ -410,6 +410,46 @@
                     <td class="cmd-desc">Per-channel chat history with a collapsible send form. Messages are attributed to a persistent browser identity.</td>
                   </tr>
                   <tr>
+                    <td class="cmd-name"><a href="/joy" style="color: var(--accent); text-decoration: none">Joy</a></td>
+                    <td class="cmd-syntax">/joy</td>
+                    <td class="cmd-desc">Affirmations, quotes and jokes, events happening now, and photo albums from past events.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name"><a href="/history" style="color: var(--accent); text-decoration: none">History</a></td>
+                    <td class="cmd-syntax">/history</td>
+                    <td class="cmd-desc">Today in History calendar.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name"><a href="/events" style="color: var(--accent); text-decoration: none">Events</a></td>
+                    <td class="cmd-syntax">/events</td>
+                    <td class="cmd-desc">Community events calendar, visitor submissions and event photos.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name"><a href="/survival" style="color: var(--accent); text-decoration: none">Survival</a></td>
+                    <td class="cmd-syntax">/survival</td>
+                    <td class="cmd-desc">Survival tips by topic, with their sources.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name"><a href="/files" style="color: var(--accent); text-decoration: none">Drive</a></td>
+                    <td class="cmd-syntax">/files</td>
+                    <td class="cmd-desc">Personal cloud files. In the OL Cloud menu, beside Photos; needs a Pocket ID or admin sign-in.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name"><a href="/admin" style="color: var(--accent); text-decoration: none">Admin</a></td>
+                    <td class="cmd-syntax">/admin</td>
+                    <td class="cmd-desc">Overview of Claude, Storage and Pi-hole. In the Administration menu; needs the admin sign-in.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name"><a href="/claude" style="color: var(--accent); text-decoration: none">Claude</a></td>
+                    <td class="cmd-syntax">/claude</td>
+                    <td class="cmd-desc">Run Claude Code requests and manage its sessions. In the Administration menu; needs the admin sign-in.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name"><a href="/storage" style="color: var(--accent); text-decoration: none">Storage</a></td>
+                    <td class="cmd-syntax">/storage</td>
+                    <td class="cmd-desc">Sizes of the bot&rsquo;s folders and the external drives. In the Administration menu; needs the admin sign-in.</td>
+                  </tr>
+                  <tr>
                     <td class="cmd-name"><a href="/console" style="color: var(--accent); text-decoration: none">Console</a></td>
                     <td class="cmd-syntax">/console</td>
                     <td class="cmd-desc">Live CRT-style console terminal mirroring all bot stdout&thinsp;/&thinsp;stderr output. In the Administration menu; needs the admin sign-in.</td>
@@ -417,17 +457,17 @@
                   <tr>
                     <td class="cmd-name"><a href="/dm" style="color: var(--accent); text-decoration: none">Bot Test</a></td>
                     <td class="cmd-syntax">/dm</td>
-                    <td class="cmd-desc">In the &#9881; Settings menu. Interactive DM session with the bot. Quick-command buttons for every command; responses appear in a live conversation window.</td>
+                    <td class="cmd-desc">In the Mesh menu. Interactive DM session with the bot. Quick-command buttons for every command; responses appear in a live conversation window.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name"><a href="/settings" style="color: var(--accent); text-decoration: none">Settings</a></td>
                     <td class="cmd-syntax">/settings</td>
-                    <td class="cmd-desc">In the &#9881; Settings menu. Read-only view of the connected device&rsquo;s LoRa, device, owner, and channel configuration.</td>
+                    <td class="cmd-desc">In the Mesh menu. Read-only view of the connected device&rsquo;s LoRa, device, owner, and channel configuration.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name"><a href="/about" style="color: var(--accent); text-decoration: none">About</a></td>
                     <td class="cmd-syntax">/about</td>
-                    <td class="cmd-desc">In the &#9881; Settings menu. This page, in three tabs: General (bot info and release notes), Interaction (commands, dashboard guide and usage notes) and Configuration (config reference).</td>
+                    <td class="cmd-desc">The &#9432; link at the right of the menu bar. This page, in three tabs: General (bot info and release notes), Interaction (commands, dashboard guide and usage notes) and Configuration (config reference).</td>
                   </tr>
                 </tbody>
               </table>
@@ -529,15 +569,7 @@
                     <td class="cmd-syntax">--ExcludeOOTB</td>
                     <td class="cmd-syntax">false</td>
                     <td class="cmd-desc">
-                      When true, suppresses the built-in
-                      <code>ping</code>
-                      and
-                      <code>test</code>
-                      commands. Only
-                      <code>hello</code>
-                      and
-                      <code>cmdList</code>
-                      are always registered.
+                      When true, the built-in <code>hello</code>, <code>ping</code>, <code>test</code>, <code>last</code>, <code>trace</code> and <code>web</code> commands are not registered. <code>cmdList</code> is always registered.
                     </td>
                   </tr>
                   <tr>
@@ -624,6 +656,83 @@
                       <code>!range</code>
                       test message. Clamped to 1&ndash;10.
                     </td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">EventsPasscode</td>
+                    <td class="cmd-syntax">EventsPasscode</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax"><em>none</em></td>
+                    <td class="cmd-desc">Passcode organizers enter to publish, edit, approve or delete events. Blank turns editing and submissions off.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">MeshAdminUsername</td>
+                    <td class="cmd-syntax">MeshAdminUsername</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax"><em>none</em></td>
+                    <td class="cmd-desc">With MeshAdminPassword, the login for managing the mesh (purging a node).</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">MeshAdminPassword</td>
+                    <td class="cmd-syntax">MeshAdminPassword</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax"><em>none</em></td>
+                    <td class="cmd-desc">Password for the mesh admin login. Leave either blank to turn it off.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">DriveOidcClientId</td>
+                    <td class="cmd-syntax">DriveOidcClientId</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax"><em>none</em></td>
+                    <td class="cmd-desc">With DriveOidcClientSecret, the Pocket ID client for signing in to the Drive. With either blank the Drive is closed.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">DriveOidcClientSecret</td>
+                    <td class="cmd-syntax">DriveOidcClientSecret</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax"><em>none</em></td>
+                    <td class="cmd-desc">Secret of the Pocket ID client.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">ClaudePath</td>
+                    <td class="cmd-syntax">ClaudePath</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax"><em>searched</em></td>
+                    <td class="cmd-desc">Where the claude command is, if it is not on the bot&rsquo;s PATH.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">ClaudeAllowBypassPermissions</td>
+                    <td class="cmd-syntax">ClaudeAllowBypassPermissions</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax">no</td>
+                    <td class="cmd-desc">yes offers Allow everything on the Claude page.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">PiholeEnabled</td>
+                    <td class="cmd-syntax">PiholeEnabled</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax">no</td>
+                    <td class="cmd-desc">yes shows the Pi-hole link and admin dashboard panel.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">PiholePassword</td>
+                    <td class="cmd-syntax">PiholePassword</td>
+                    <td class="cmd-syntax"><em>config only</em></td>
+                    <td class="cmd-syntax"><em>none</em></td>
+                    <td class="cmd-desc">Only needed when the Pi-hole API has a password.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">HideSecondaryChannels</td>
+                    <td class="cmd-syntax">HideSecondaryChannels</td>
+                    <td class="cmd-syntax">--HideSecondaryChannels</td>
+                    <td class="cmd-syntax">false</td>
+                    <td class="cmd-desc">When true, secondary channels are hidden from the web pages.</td>
+                  </tr>
+                  <tr>
+                    <td class="cmd-name">ZenQuotesPollInterval</td>
+                    <td class="cmd-syntax">ZenQuotesPollInterval</td>
+                    <td class="cmd-syntax">--ZenQuotesPollInterval</td>
+                    <td class="cmd-syntax">60</td>
+                    <td class="cmd-desc">Minutes between ZenQuotes polls.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name">Config</td>
