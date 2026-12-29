@@ -528,6 +528,12 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.67 — 2026-12-28
+
+- The bot can no longer publish anything on the public **primary** channel: broadcasts there are refused at the radio connection, and the web can't send to it.
+- Fixed: after a USB reconnect with no separate bot channel, the bot answered commands and sent check-ins on the primary channel. Setting `Channel` to the primary channel now leaves the bot listen-only too.
+- Fixed: primary chat is logged again after a USB reconnect, and a reconnect with no bot channel no longer stops the app.
+
 ### v0.13.66 — 2026-12-28
 
 - Documentation brought up to date with the current menus, the OL Cloud Drive and its Pocket ID sign-in: the architecture docs and proposal, this README and the About page. No change to how MeshBot works.
