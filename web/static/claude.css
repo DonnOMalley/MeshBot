@@ -195,6 +195,54 @@ body.claude-page main.cl-main {
   cursor: default;
 }
 
+.cl-pin-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 0;
+}
+
+.cl-pin-filter button {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.cl-pin-filter button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.cl-item {
+  position: relative;
+}
+
+.cl-item .cl-item-btn {
+  padding-right: 40px; /* room for the pin star */
+}
+
+.cl-pin-btn {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.cl-pin-btn:hover,
+.cl-pin-btn[aria-pressed="true"] {
+  color: var(--accent);
+}
+
 .cl-totals {
   margin: 6px 14px 4px;
   font-size: 12px;

@@ -4,15 +4,26 @@
 "use strict";
 
 const _CL_REFRESH_MS = 30_000;
+const _CL_PIN_FILTER_KEY = "claudePinFilter"; // remembered in this browser
 let _clSessions = [];
 let _clSelected = null;
 let _clTimer = null;
 let _clDatesTouched = false; // false: the date range follows the data as it grows
+let _clPinFilter = "all"; // "all", "pinned" or "unpinned"
 
 document.addEventListener("DOMContentLoaded", () => {
   const label = document.getElementById("refresh-label");
   if (label) label.textContent = "";
   document.getElementById("cl-filter").addEventListener("input", _clRenderList);
+  const saved = localStorage.getItem(_CL_PIN_FILTER_KEY);
+  document.querySelectorAll("#cl-pin-filter button").forEach((button) => {
+    if (button.dataset.filter === saved) _clPinFilter = saved;
+    button.addEventListener("click", () => {
+      _clPinFilter = button.dataset.filter;
+      localStorage.setItem(_CL_PIN_FILTER_KEY, _clPinFilter);
+      _clRenderList();
+    });
+  });
   ["cl-date-from", "cl-date-to"].forEach((id) =>
     document.getElementById(id).addEventListener("change", () => {
       _clDatesTouched = true;
@@ -196,13 +207,16 @@ function _clRenderList() {
   const query = document.getElementById("cl-filter").value.trim().toLowerCase();
   const from = document.getElementById("cl-date-from").value; // "YYYY-MM-DD" or ""
   const to = document.getElementById("cl-date-to").value;
+  document.querySelectorAll("#cl-pin-filter button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.filter === _clPinFilter)));
   const shown = _clSessions.filter(
     (s) =>
+      (_clPinFilter === "all" || Boolean(s.pinned) === (_clPinFilter === "pinned")) &&
       (!query || [s.title, s.cwd, s.first_prompt].some((v) => (v || "").toLowerCase().includes(query))) &&
       // A session counts when its activity overlaps the range (it may span days).
       (!from || !s.updated || _clYmd(s.updated) >= from) &&
       (!to || !s.started || _clYmd(s.started) <= to)
   );
+  shown.sort((a, b) => Boolean(b.pinned) - Boolean(a.pinned)); // stable: newest first within each group
   document.getElementById("cl-count").textContent = `${shown.length} of ${_clSessions.length}`;
   const total = shown.reduce((sum, s) => sum + _clTotalTokens(s), 0);
   const cost = shown.reduce((sum, s) => sum + (s.cost_usd || 0), 0);
@@ -225,10 +239,32 @@ function _clRenderList() {
       btn.append(top);
       btn.append(_clEl("div", "cl-item-folder", _clShortPath(s.cwd)));
       btn.append(_clEl("div", "cl-item-stats", `${_clAgo(s.updated)} · ${s.turns} turns · ${_clNum(_clTotalTokens(s))} tokens` + (s.subagents ? ` · ${s.subagents} subagent${s.subagents > 1 ? "s" : ""}` : "")));
-      li.append(btn);
+      li.append(btn, _clPinButton(s));
       return li;
     })
   );
+}
+
+// The star beside a session: pins it to the top of the list, or unpins it.
+function _clPinButton(s) {
+  const button = _clEl("button", "cl-pin-btn", s.pinned ? "★" : "☆");
+  button.type = "button";
+  button.title = s.pinned ? "Unpin this session" : "Pin this session to the top";
+  button.setAttribute("aria-label", "Pin session");
+  button.setAttribute("aria-pressed", String(Boolean(s.pinned)));
+  button.addEventListener("click", () => _clSetPinned(s.id, !s.pinned));
+  return button;
+}
+
+async function _clSetPinned(id, pinned) {
+  try {
+    await _clFetch("/api/claude/sessions/" + encodeURIComponent(id) + "/pin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pinned }) });
+    _clSessions = _clSessions.map((s) => (s.id === id ? { ...s, pinned } : s));
+    _clRenderList();
+    _clLoadList();
+  } catch (ex) {
+    alert(ex.message);
+  }
 }
 
 async function _clOpen(id, quiet) {
