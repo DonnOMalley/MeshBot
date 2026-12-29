@@ -11,7 +11,7 @@ flowchart LR
     nav["Menu bar"] --> dash["Dashboard"]
     nav --> mesh["Mesh"]
     nav --> pages["Joy, History,<br/>Events, Survival"]
-    nav --> cloud["OL Cloud"]
+    nav --> cloud["O'Malley Land"]
     nav --> admin["Administration"]
     nav --> about["About (icon)"]
     mesh --> m["Dashboard, Nodes, Map, Chat,<br/>Settings, Bot Test,<br/>mesh admin sign-in or out"]
@@ -19,13 +19,13 @@ flowchart LR
     admin --> a["Dashboard, Verification code,<br/>Console, Claude, Storage,<br/>Pi-Hole Admin, Pocket ID, Sign out"]
 ```
 
-- **OL Cloud** shows to everyone while Pocket ID is set up, and is hidden otherwise. **Photos** opens
-  the Immich library in a new tab.
+- **O'Malley Land** shows only to members of the Pocket ID group `omalleyland` who are signed in to
+  MeshBot, while the Drive's sign-in is set up. **Photos** opens the Immich library in a new tab.
 - With MeshBot sign-in set up, **Administration** shows only to the Pocket ID group `meshbot_admin`.
   Without it, **Administration** is a sign-in link until a site admin signs in. **Verification code** needs
   `EncryptionKey`, and **Pi-Hole Admin** needs Pi-hole enabled.
 - On a phone-width screen the menu opens from a button in the header.
-- On `drive.omalleyland.com` there is no menu: only an **OL Cloud** header over the Files page.
+- On `drive.omalleyland.com` there is no menu: only an **O'Malley Land** header over the Files page.
 
 The home page (`/`) leads with Joy and upcoming events, above mesh chat (survival tips when signed out) and Today in History. The
 mesh dashboard (`/mesh`) has chat, node counts, the bot's node and a mini-map. The full node table

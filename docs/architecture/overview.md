@@ -9,7 +9,7 @@ does all of this:
 | Mesh tracking | Node database, chat history, traceroute, radio settings | Yes |
 | Mesh web pages | Mesh dashboard, nodes, map, chat | Yes (live data, send, trace) |
 | Community pages | Dashboard, Joy, History, Events with photos, Survival | No |
-| Personal cloud drive (OL Cloud) | Browse, upload, rename and delete files on an external drive; Pocket ID sign-in; its own host name | No |
+| Personal cloud drive (O'Malley Land) | Browse, upload, rename and delete files on an external drive; Pocket ID sign-in; its own host name | No |
 | Host administration | Console, storage sizes, Pi-hole summary | Only the console shows radio output |
 | Claude Code remote | Run requests, read or delete sessions on the host, daily cleanup of leftovers | No |
 | Verification codes | Time-based codes from a passkey | No |

@@ -147,6 +147,7 @@ from common.constants import (
     _MAIN_HOST,
     _MESHBOT_CALLBACK_PATH,
     _MESHBOT_FULL_ACCESS_GROUP,
+    _OMALLEY_LAND_GROUP,
     _MESHBOT_HOME,
     _MESHBOT_LOGIN_PAGE_ID,
     _MESHBOT_LOGIN_PATH,
@@ -1138,6 +1139,10 @@ class WebServer:
             name = str(session[app.session_key].get("name", ""))
         return name
 
+    def _is_omalley_land_member(self) -> bool:
+        """True when this browser session signed in to MeshBot as a member of the O'Malley Land group."""
+        return self._has_pocket_id_session(self._meshbot_app) and bool(session[self._meshbot_app.session_key].get("omalley_land"))
+
     def _has_full_view(self) -> bool:
         """True when this browser session may see every page of the main site.
 
@@ -1232,6 +1237,7 @@ class WebServer:
                 "expires": time.time() + _POCKET_ID_SESSION_SECONDS,
                 "name": next((str(claims[key]) for key in _POCKET_ID_NAME_CLAIMS if claims.get(key)), ""),
                 "full_access": isinstance(groups, list) and _MESHBOT_FULL_ACCESS_GROUP in groups,
+                "omalley_land": isinstance(groups, list) and _OMALLEY_LAND_GROUP in groups,
             }
             result = redirect(str(pending.get("next", app.default_next)))
         return result
@@ -1466,6 +1472,7 @@ class WebServer:
         context: dict[str, object] = {
             "is_admin": self._is_admin(),
             "full_view": self._has_full_view(),
+            "is_omalley_land_member": self._is_omalley_land_member(),
             "is_mesh_admin": self._is_mesh_admin(),
             "mesh_admin_enabled": self._mesh_admin_login() is not None,
             "has_file_access": self._has_file_access(),

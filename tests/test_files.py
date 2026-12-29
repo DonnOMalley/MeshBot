@@ -12,6 +12,7 @@ from unittest import mock
 from unittest.mock import MagicMock, patch
 from urllib.parse import quote
 
+from flask.testing import FlaskClient
 from meshtastic import channel_pb2
 
 from web.web_server import WebServer  # first: it reloads web.file_browser on import
@@ -100,14 +101,25 @@ class FileBrowserTests(unittest.TestCase):
         self.assertEqual(missing.search("roster")["total"], 0)
 
 
+def _member_sign_in(server: WebServer, client: FlaskClient, config_path: str, full_access: bool = False) -> None:
+    """Adds the finished MeshBot sign-in of an O'Malley Land member (the flow is tested in test_meshbot_sign_in)."""
+    with open(config_path, "a", encoding="utf-8") as f:
+        f.write("MeshBotOidcClientId = meshbot-client\nMeshBotOidcClientSecret = other\n")
+    fingerprint: str = server._pocket_id_fingerprint(("meshbot-client", "other"))
+    with client.session_transaction() as stored:
+        stored["meshbot_sso"] = {
+            "client": fingerprint, "expires": time.time() + 60, "full_access": full_access, "omalley_land": True,
+        }
+
+
 class FilesPageTests(unittest.TestCase):
     def setUp(self) -> None:
         self.dir: str = tempfile.mkdtemp()
         self.root, _ = _make_tree(self.dir)
         data: str = os.path.join(self.dir, "data")
         os.makedirs(data)
-        config_path: str = os.path.join(self.dir, "meshbot.config")
-        with open(config_path, "w", encoding="utf-8") as f:
+        self.config_path = os.path.join(self.dir, "meshbot.config")
+        with open(self.config_path, "w", encoding="utf-8") as f:
             f.write(
                 f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\n"
                 f"DriveOidcClientId = drive-client\nDriveOidcClientSecret = s3cret\n"
@@ -117,7 +129,7 @@ class FilesPageTests(unittest.TestCase):
         self.server = WebServer(
             node_db=MagicMock(), iface=MagicMock(), channel=channel, config=MagicMock(),
             bot_name="TestBot", tile_cache=MagicMock(), data_dir=data,
-            passphrase="test-passphrase", config_file=config_path,
+            passphrase="test-passphrase", config_file=self.config_path,
         )
         self.server._files = FileBrowser(self.root, cache_seconds=0)
         self.client = self.server._app.test_client()
@@ -144,6 +156,7 @@ class FilesPageTests(unittest.TestCase):
 
     def test_browse_and_search(self) -> None:
         self._sign_in()
+        _member_sign_in(self.server, self.client, self.config_path, full_access=True)
         self.assertIn('href="/files"', self.client.get("/").get_data(as_text=True))
         self.assertIn('src="/static/files.js"', self.client.get("/files").get_data(as_text=True))
         res = self.client.get("/api/files?path=Archive")
@@ -245,6 +258,10 @@ class DriveLoginTests(unittest.TestCase):
             stored["pocket_id"] = {"client": fingerprint, "expires": time.time() + 60}
 
     def test_menu_signed_out(self) -> None:
+        signed_out: str = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("/drive/login", signed_out)
+        self.assertNotIn("photos.omalleyland.com", signed_out)
+        _member_sign_in(self.server, self.client, self.config_path)
         html: str = self.client.get("/").get_data(as_text=True)
         self.assertIn('href="/drive/login?next=/files"', html)
         self.assertNotIn('href="/files"', html)
@@ -255,7 +272,7 @@ class DriveLoginTests(unittest.TestCase):
         base: str = "https://drive.omalleyland.com"
         self._drive_sign_in(base)
         files: str = self.client.get("/files", base_url=base).get_data(as_text=True)
-        self.assertIn("OL Cloud", files)
+        self.assertIn("O'Malley Land", files)
         self.assertIn("Part of ", files)
         self.assertNotIn('id="site-nav"', files)
         self.assertNotIn("photos.omalleyland.com", files)
@@ -281,10 +298,6 @@ class DriveLoginTests(unittest.TestCase):
         self.assertEqual(html.count('href="/drive/logout"'), 1)
         self.assertNotIn('href="/drive/logout"', self.client.get("/").get_data(as_text=True), "only on the Files page")
         self.assertNotIn('href="/admin/logout"', html)
-        # OL Cloud is a dropdown holding Drive and Photos; Photos opens in a new tab.
-        self.assertRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*OL Cloud')
-        self.assertRegex(html, r'<a href="/files" class="nav-dropdown-item[^"]*" role="menuitem">[^<]*Drive</a>')
-        self.assertRegex(html, r'<a href="https://photos\.omalleyland\.com" [^>]*target="_blank" rel="noopener">[^<]*Photos</a>')
         self.assertEqual(self.client.get("/api/files?path=Archive").status_code, 200)
         res = self.client.post("/api/files/folder", json={"path": "", "name": "Taxes"}, headers=WRITE_HEADERS)
         self.assertEqual(res.get_json(), {"path": "Taxes"})
@@ -305,6 +318,12 @@ class DriveLoginTests(unittest.TestCase):
         html: str = self.client.get("/files").get_data(as_text=True)
         self.assertIn('src="/static/files.js"', html)
         self.assertNotIn('href="/drive/logout"', html, "an admin signs out from Administration")
+        _member_sign_in(self.server, self.client, self.config_path, full_access=True)
+        html = self.client.get("/files").get_data(as_text=True)
+        # O'Malley Land is a dropdown holding Drive and Photos; Photos opens in a new tab.
+        self.assertRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*O\'Malley Land')
+        self.assertRegex(html, r'<a href="/files" class="nav-dropdown-item[^"]*" role="menuitem">[^<]*Drive</a>')
+        self.assertRegex(html, r'<a href="https://photos\.omalleyland\.com" [^>]*target="_blank" rel="noopener">[^<]*Photos</a>')
 
     def test_drive_off_closes_it_to_everyone(self) -> None:
         self._drive_sign_in()
@@ -325,6 +344,7 @@ class DriveLoginTests(unittest.TestCase):
         self.assertNotIn("photos.omalleyland.com", html)
 
     def test_disabled_link(self) -> None:
+        _member_sign_in(self.server, self.client, self.config_path)
         with patch("web.web_server._FILES_LINK_ENABLED", False):
             signed_out: str = self.client.get("/").get_data(as_text=True)
             self._drive_sign_in()

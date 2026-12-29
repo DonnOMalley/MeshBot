@@ -23,7 +23,7 @@ flowchart TB
         hub["Mosquitto<br/>local MQTT hub"]
         bot["meshbot-bot<br/>commands, broadcasts"]
         site["meshbot-site<br/>public mesh and community pages"]
-        drive["meshbot-drive<br/>OL Cloud files"]
+        drive["meshbot-drive<br/>O'Malley Land files"]
         priv["meshbot-private<br/>console, storage, Pi-hole"]
         idp["Pocket ID"]
     end
