@@ -277,7 +277,9 @@ class DriveLoginTests(unittest.TestCase):
         self._drive_sign_in()
         html: str = self.client.get("/files").get_data(as_text=True)
         self.assertIn('src="/static/files.js"', html)
-        self.assertIn('href="/drive/logout"', html)
+        self.assertIn('href="/drive/logout"', html.split("</header>")[0], "beside Refresh in the header")
+        self.assertEqual(html.count('href="/drive/logout"'), 1)
+        self.assertNotIn('href="/drive/logout"', self.client.get("/").get_data(as_text=True), "only on the Files page")
         self.assertNotIn('href="/admin/logout"', html)
         # OL Cloud is a dropdown holding Drive and Photos; Photos opens in a new tab.
         self.assertRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*OL Cloud')
