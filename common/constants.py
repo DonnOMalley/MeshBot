@@ -863,6 +863,42 @@ _MUSINGS_SPACES: tuple[str, ...] = ("work", "personal")
 # Highest first. The last is shown for a musing that has no priority.
 _MUSINGS_PRIORITIES: tuple[str, ...] = ("urgent", "high", "medium", "low", "none")
 _MUSINGS_UNAVAILABLE: str = "The musings folder can't be read. Check MusingsFolder in meshbot.config and that the drive is plugged in."
+# The Claude Code prompt each musing on the Musings page offers to copy.
+_MUSINGS_PROMPT_WORK_SPACE: str = "work"
+_MUSINGS_PROMPT_ACCOUNTS: dict[str, str] = {
+    "work": "This is a work musing, so it belongs to MinuteBots: use the Coach-Donn GitHub account.",
+    "personal": "This is a personal musing: confirm which GitHub account the project belongs to before committing.",
+}
+_MUSINGS_PROMPT_TEMPLATE: str = """Implement my {space} musing #{number}: {title}
+
+## The musing
+
+- Category: {category}
+- Tags: {tags}
+- Priority: {priority}
+
+### Summary
+
+{abstract}
+
+### My words, oldest first
+
+These were dictated, so expect words that were heard wrong. Where the summary and my words differ, my words win.
+
+{entries}
+
+## Before you write any code
+
+1. Work out which project this belongs to from the title, category and words above. If you can't tell, ask me.
+2. Read that project's CLAUDE.md and the code this touches.
+3. List every question whose answer would change what you build, including anything above that is unclear or missing. Ask me all of them at once and wait for my answers. If there are none, say so, state your assumptions and carry on.
+
+## How to do it
+
+- {account}
+- Follow my usual process from the global and project CLAUDE.md files: a feature branch, tests, documentation, a version bump with release notes, a pull request, review, merge and branch cleanup.
+- When it is finished, report what changed and remind me to say "mark {number} done" to the musings agent.
+"""
 # endregion Musings
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same
