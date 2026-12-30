@@ -10,11 +10,8 @@
   <body class="dashboard-page home-dashboard">
     {% set active_page = 'dashboard' %} {% include "partials/_header.html" %}
 
-    {# Mesh chat needs a sign-in; visitors get survival tips in its place. #}
-    {% set show_chat = full_view or meshbot_signed_in %}
-
-    <main>
-      {% if full_view %}
+        <main>
+      {% if mesh_events %}
       <!-- Happening-now banner: full width at the top; hidden when nothing is on -->
       <section class="home-now" id="dash-now-banner" aria-label="Happening now" hidden>
         <!-- populated by dashboard.js -->
@@ -22,7 +19,7 @@
       {% endif %}
 
       <!-- Top: Joy as the page's headline, upcoming events in a rail beside it -->
-      <div class="home-top{% if not full_view %} home-top-solo{% endif %}">
+      <div class="home-top{% if not mesh_events %} home-top-solo{% endif %}">
         <section class="home-joy" id="dash-joy" aria-labelledby="home-joy-title">
           <div class="home-joy-head">
             <a href="/joy" class="home-joy-title" id="home-joy-title" title="Open Joy">&#10024; Joy</a>
@@ -34,7 +31,7 @@
           </div>
         </section>
 
-        {% if full_view %}
+        {% if mesh_events %}
         <section class="home-events" id="dash-events" aria-labelledby="home-events-title">
           <div class="home-section-head">
             <a href="/events" class="home-section-title" id="home-events-title" title="Open Events">&#127881; Coming up</a>
@@ -50,14 +47,11 @@
 
       <!-- Bottom: the reading panels, quieter than the top -->
       <div class="home-bottom">
-        {% if show_chat %}
+        {# Without the group, survival tips take the chat's place. #}
+        {% if mesh_events %}
           <section class="home-panel" id="dash-chat" aria-labelledby="home-chat-title">
             <div class="home-section-head">
-              {% if full_view %}
               <a href="/chat" class="home-section-title" id="home-chat-title" title="Open Chat">&#128172; Mesh Chat</a>
-              {% else %}
-              <span class="home-section-title" id="home-chat-title">&#128172; Mesh Chat</span>
-              {% endif %}
             </div>
             <div id="channel-tabs" class="tabs">
               <span class="tab-empty">No channel history found.</span>
@@ -102,7 +96,7 @@
     <script src="/static/dashboard.js"></script>
     <script>
       document.addEventListener("DOMContentLoaded", () => {
-        {% if show_chat %}
+        {% if mesh_events %}
         fetchChannels();
         setInterval(fetchChannels, REFRESH_INTERVAL_MS);
         {% endif %}

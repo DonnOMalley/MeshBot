@@ -804,10 +804,20 @@ _LIMITED_VIEW_PATH_PREFIXES: tuple[str, ...] = (
     # The Drive has its own sign-in, which only its own host name answers.
     "/drive/",
 )
-# Mesh chat also needs a Pocket ID sign-in, in any group. Each channel keeps
-# its own lock.
-_SIGNED_IN_VIEW_PATHS: tuple[str, ...] = ("/api/chat-channels", "/api/chat-unlock")
-_SIGNED_IN_VIEW_PATH_PREFIXES: tuple[str, ...] = ("/api/history/",)
+# The Mesh and Events menus and everything under them are only for members of
+# this group and for site admins.
+_SELBTORIA_GROUP: str = "selbtoria"
+_SELBTORIA_PATHS: tuple[str, ...] = (
+    "/mesh", "/nodes", "/map", "/chat", "/settings", "/dm", "/events",
+    "/mesh-admin/login", "/mesh-admin/logout",
+    "/api/nodes", "/api/map-nodes", "/api/favorites", "/api/channel",
+    "/api/channels", "/api/chat-channels", "/api/chat-unlock", "/api/web-user",
+    "/api/send", "/api/trace", "/api/settings", "/api/dm", "/api/events",
+)
+_SELBTORIA_PATH_PREFIXES: tuple[str, ...] = (
+    "/events/", "/tiles/", "/api/history/", "/api/trace/", "/api/events/",
+    "/api/mesh-admin/",
+)
 _LIMITED_VIEW_REFUSED: str = "Sign in with an account that has access to see this."
 # endregion MeshBot sign-in
 # Visitors who arrive by this host name get the Drive and nothing else.

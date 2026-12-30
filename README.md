@@ -323,10 +323,11 @@ The **Sign in** button at the top of every page on the main site signs you in th
 
 | Who | What they get |
 | --- | ------------- |
-| Signed out, or signed in without the group below | The **Dashboard** (Joy, Today in history, and survival tips when signed out or mesh chat when signed in), **Joy**, **History** and **Survival**. Mesh chat needs a sign-in; it has the primary channel and the bot's channel, still locked behind `ChatPassword`. No events anywhere. |
-| Members of the Pocket ID group `meshbot_admin` | Every page, including **Administration**. |
+| Signed out, or signed in without the groups below | The **Dashboard** (Joy, Today in history, survival tips), **Joy**, **History** and **Survival**. |
+| Members of the Pocket ID group `Selbtoria` | Also the **Mesh** menu, the **Events** menu and everything under them: mesh chat, nodes, the map, settings, Bot Test, events and their photos, on the Dashboard and Joy too. |
+| Members of the Pocket ID group `meshbot_admin` | Every page, including **Mesh**, **Events** and **Administration**. The **O'Malley Land** menu still needs the `omalleyland` group. |
 
-Everything else is refused by the server, not just hidden from the menu: pages go to the Dashboard and API calls get a 403. That includes shared event links and calendar files, and scripts that use the web API. The Administration menu is hidden too. A mesh admin sign-in alone no longer reaches the Nodes page. With either client key blank, every page is open to everyone, as before.
+Everything else is refused by the server, not just hidden from the menu: pages go to the Dashboard and API calls get a 403. That includes shared event links and calendar files, and scripts that use the web API. The Administration menu is hidden too. A mesh admin sign-in alone doesn't reach the Nodes page. Radio commands such as `!events` are not affected. With either client key blank, every page is open to everyone, as before.
 
 `AdminUsername` / `AdminPassword` do not work while the client is set up; `/admin/login` goes to Pocket ID instead. If Pocket ID is down, blank either client key to get the password login back. The Drive's host name keeps its own sign-in. Group changes apply at the next sign-in.
 
@@ -550,6 +551,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.78 — 2026-12-29
+
+- **Mesh and Events are only for the `Selbtoria` group and `meshbot_admin`.** Both menus, their pages and web APIs, and the Dashboard and Joy panels that show their data are hidden and refused for everyone else. Other signed-in users no longer get mesh chat. Sign out and back in to pick up a new group.
 
 ### v0.13.77 — 2026-12-29
 
