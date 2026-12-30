@@ -1148,6 +1148,16 @@ _FILES_UPLOAD_COPY_BYTES: int = 1024 * 1024
 # Space always left free on the drive after an upload.
 _FILES_UPLOAD_RESERVE_BYTES: int = 1024 * 1024 * 1024
 _FILES_UPLOAD_ID_PATTERN: str = r"[0-9a-f]{32}"
+# Folder downloads: the ZIP is built as it is sent, this much of a file at a time.
+_FILES_ZIP_COPY_BYTES: int = 1024 * 1024
+# The ZIP's name when the whole Drive is downloaded.
+_FILES_ZIP_ROOT_NAME: str = "Drive"
+_FILES_ZIP_MIME: str = "application/zip"
+_FILES_ZIP_DISPOSITION: str = "attachment; filename*=UTF-8''{name}.zip"
+# Files whose inline type starts with one of these are already compressed.
+_FILES_ZIP_STORED_PREFIXES: tuple[str, ...] = ("image/", "audio/", "video/", "application/pdf")
+_FILES_ZIP_SKIPPED_NAME: str = "_not_included.txt"
+_FILES_ZIP_SKIPPED_HEADER: str = "These could not be read and are not in this ZIP:"
 _FILES_UNIQUE_NAME_FORMAT: str = "{stem} ({n}){ext}"
 _FILES_UNIQUE_NAME_TRIES: int = 1000
 _FILES_NAME_MAX_BYTES: int = 255

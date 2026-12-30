@@ -291,6 +291,8 @@ from common.constants import (
     _FILES_QUERY_TRUE,
     _FILES_ROOT_SUBDIR,
     _FILES_SANDBOX_CSP,
+    _FILES_ZIP_DISPOSITION,
+    _FILES_ZIP_MIME,
     _FILES_SEARCH_MIN_CHARS,
     _FILES_SEARCH_TOO_SHORT,
     _FILES_UNSANDBOXED_TYPES,
@@ -330,6 +332,7 @@ import web.file_browser as _file_browser_module
 import web.musings_reader as _musings_reader_module
 import web.file_action_error as _file_action_error_module
 import web.file_manager as _file_manager_module
+import web.file_zipper as _file_zipper_module
 import web.mfa_code as _mfa_code_module
 import web.mfa_sessions as _mfa_sessions_module
 import web.pihole_client as _pihole_client_module
@@ -355,6 +358,7 @@ importlib.reload(_file_browser_module)
 importlib.reload(_musings_reader_module)
 importlib.reload(_file_action_error_module)
 importlib.reload(_file_manager_module)
+importlib.reload(_file_zipper_module)
 importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
@@ -375,6 +379,7 @@ from web.file_browser import FileBrowser  # noqa: E402  (after the reload on pur
 from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
 from web.file_action_error import FileActionError  # noqa: E402  (after the reload on purpose)
 from web.file_manager import FileManager  # noqa: E402  (after the reload on purpose)
+from web.file_zipper import FileZipper  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
 from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
@@ -1900,6 +1905,24 @@ class WebServer:
             response.headers["Content-Security-Policy"] = _FILES_SANDBOX_CSP
         return response
 
+    def _folder_zip_response(self, folder: str, show_protected: bool) -> Response:
+        """Sends one folder from the Files page as a ZIP, built while it downloads.
+
+        Args:
+            folder: Root-relative path of the folder, already checked to exist.
+            show_protected: Include the musings folder.
+
+        Returns:
+            The download response; no proxy may keep a copy.
+        """
+        zipper: FileZipper = FileZipper(self._files)
+        response: Response = Response(zipper.stream(folder, show_protected), mimetype=_FILES_ZIP_MIME)
+        name: str = quote(zipper.folder_name(folder), safe="", errors="replace")
+        response.headers["Content-Disposition"] = _FILES_ZIP_DISPOSITION.format(name=name)
+        response.headers["Cache-Control"] = _FILES_CACHE_CONTROL
+        response.headers["X-Content-Type-Options"] = _FILES_NOSNIFF
+        return response
+
     def _files_change_refusal(self) -> Response | tuple[Response, int] | None:
         """Why a change on the Files page must be refused, or None when it may go ahead.
 
@@ -2876,6 +2899,22 @@ class WebServer:
                     result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
                 else:
                     result = self._file_response(path, request.args.get(_FILES_QUERY_INLINE) == _FILES_QUERY_TRUE)
+            return result
+
+        @self._app.route("/api/files/zip", methods=["GET"])
+        def api_files_zip() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
+            if not self._has_file_access():
+                result = self._file_access_auth_error()
+            elif not self._files.available:
+                result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
+            else:
+                show_protected: bool = self._may_see_musings()
+                listing: dict | None = self._files.listing(request.args.get(_FILES_QUERY_PATH, ""), show_protected)
+                if listing is None:
+                    result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
+                else:
+                    result = self._folder_zip_response(str(listing["path"]), show_protected)
             return result
 
         @self._app.route("/api/files/folder", methods=["POST"])

@@ -9,6 +9,7 @@ import unittest
 from web.file_action_error import FileActionError
 from web.file_browser import FileBrowser
 from web.file_manager import FileManager
+from web.file_zipper import FileZipper
 
 
 class MusingsProtectionTest(unittest.TestCase):
@@ -34,6 +35,11 @@ class MusingsProtectionTest(unittest.TestCase):
         self.assertIsNone(self.browser.file_path("musings/topics/boats.md"))
         self.assertIsNone(self.browser.file_path("shortcut/topics/boats.md"))
         self.assertEqual(0, self.browser.search("boats")["total"])
+
+    def test_left_out_of_folder_zips(self) -> None:
+        zipper: FileZipper = FileZipper(self.browser)
+        self.assertNotIn(b"boats.md", b"".join(zipper.stream("")))
+        self.assertIn(b"boats.md", b"".join(zipper.stream("", True)))
 
     def test_shown_to_admins(self) -> None:
         self.assertEqual(["musings"], [e["name"] for e in self.browser.listing("", True)["entries"]])
