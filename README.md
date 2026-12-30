@@ -512,6 +512,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.89 — 2026-12-30
+
+- **Musings, Pi-Hole Admin and Pocket ID** moved from the Administration menu to the **O'Malley Land** menu. Only site admins see them there, and like the rest of that menu they need the `omalleyland` group.
+
 ### v0.13.88 — 2026-12-30
 
 - **Claude page**: a session that was given a name shows it as its title, so the musings agent's sessions appear as "Musings".
