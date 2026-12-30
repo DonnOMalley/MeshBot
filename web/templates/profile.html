@@ -15,16 +15,51 @@
         <section class="about-section">
           <div class="about-section-header">Your profile</div>
           <div class="about-section-body">
-            {% if profile.picture %}
-            <img src="{{ profile.picture }}" class="profile-picture" alt="Your profile picture" />
-            {% endif %}
-            {% for key, label in [('name', 'Name'), ('given_name', 'First name'), ('family_name', 'Last name'), ('preferred_username', 'Username'), ('email', 'Email')] %}
-            {% if profile[key] %}
-            <p><strong>{{ label }}:</strong> {{ profile[key] }}</p>
-            {% endif %}
-            {% endfor %}
-            <p><strong>Groups:</strong> {{ profile.groups|join(', ') or 'None' }}</p>
-            <p>These are from Pocket ID, as of your last sign-in. <a href="{{ account_url }}" target="_blank" rel="noopener">Manage your account in Pocket ID</a></p>
+            <div class="profile-identity">
+              {% if profile.picture %}
+              <img src="{{ profile.picture }}" class="profile-picture" alt="Your profile picture" />
+              {% endif %}
+              <div>
+                <h2 class="profile-name">{{ profile.name or profile.preferred_username or 'Your account' }}</h2>
+                {% if profile.email %}
+                <div class="profile-email">{{ profile.email }}</div>
+                {% endif %}
+              </div>
+            </div>
+            <div class="profile-columns">
+              <div>
+                <h3 class="profile-heading">Details</h3>
+                <table class="profile-details">
+                  {% for key, label in [('name', 'Name'), ('given_name', 'First name'), ('family_name', 'Last name'), ('preferred_username', 'Username'), ('email', 'Email')] %}
+                  {% if profile[key] %}
+                  <tr>
+                    <th scope="row">{{ label }}</th>
+                    <td>{{ profile[key] }}</td>
+                  </tr>
+                  {% endif %}
+                  {% endfor %}
+                </table>
+              </div>
+              <div>
+                <h3 class="profile-heading">Groups</h3>
+                {% if profile.groups %}
+                <ul class="profile-groups">
+                  {% for group in profile.groups %}
+                  <li>{{ group }}</li>
+                  {% endfor %}
+                </ul>
+                {% else %}
+                <p>None</p>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="about-section">
+          <div class="about-section-header">Pocket ID account</div>
+          <div class="about-section-body">
+            <p>These details are from Pocket ID, as of your last sign-in.</p>
+            <p><a href="{{ account_url }}" class="profile-manage" target="_blank" rel="noopener">Manage your account in Pocket ID</a></p>
           </div>
         </section>
       </div>

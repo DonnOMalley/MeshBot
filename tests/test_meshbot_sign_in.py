@@ -55,8 +55,10 @@ class MeshBotSignInTests(unittest.TestCase):
     def test_profile_after_signing_in(self) -> None:
         self._sign_in("/profile", groups=("selbtoria",))
         html: str = self.client.get("/profile", base_url=MAIN).get_data(as_text=True)
-        self.assertIn("<strong>Name:</strong> Donn", html)
-        self.assertIn("<strong>Groups:</strong> selbtoria", html)
+        self.assertIn('<h2 class="profile-name">Donn</h2>', html)
+        self.assertIn("<td>Donn</td>", html)
+        self.assertIn("<li>selbtoria</li>", html)
+        self.assertIn('class="profile-manage"', html)
 
     def test_profile_needs_a_sign_in(self) -> None:
         reply = self.client.get("/profile", base_url=MAIN)
