@@ -26,6 +26,7 @@ class PocketIdApp:
         text: Explanation on that page.
         page_id: That page's ``active_page`` name.
         scopes: What the sign-in asks Pocket ID for.
+        signed_out_url: Where signing out ends up.
     """
 
     client_id_key: str
@@ -42,3 +43,4 @@ class PocketIdApp:
     text: str
     page_id: str
     scopes: str
+    signed_out_url: str
