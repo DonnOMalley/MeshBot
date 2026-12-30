@@ -125,3 +125,8 @@ Verbose          = false
 
 ; Hide secondary channels from the chat, dashboard, and settings pages of the web portal.
 HideSecondaryChannels = false
+
+; Folder of musings written by the musings-agent, shown on the Musings page
+; (Administration). MeshBot only reads it. Blank leaves the page empty. It
+; should be the Drive's "musings" folder, which only admins can see there.
+MusingsFolder    =

@@ -276,6 +276,8 @@ from common.constants import (
     _MFA_WORD_MAX_LEN,
     _MFA_WORD_TOO_LONG,
     _FILES_CACHE_CONTROL,
+    _MUSINGS_FOLDER_CONFIG_KEY,
+    _MUSINGS_UNAVAILABLE,
     _FILES_DRIVE_LABEL,
     _FILES_LINK_DISABLED_TITLE,
     _FILES_LINK_ENABLED,
@@ -325,6 +327,7 @@ import web.claude_run as _claude_run_module
 import web.claude_runner as _claude_runner_module
 import web.storage_scanner as _storage_scanner_module
 import web.file_browser as _file_browser_module
+import web.musings_reader as _musings_reader_module
 import web.file_action_error as _file_action_error_module
 import web.file_manager as _file_manager_module
 import web.mfa_code as _mfa_code_module
@@ -349,6 +352,7 @@ importlib.reload(_storage_scanner_module)
 import web.drive_storage as _drive_storage_module
 importlib.reload(_drive_storage_module)
 importlib.reload(_file_browser_module)
+importlib.reload(_musings_reader_module)
 importlib.reload(_file_action_error_module)
 importlib.reload(_file_manager_module)
 importlib.reload(_mfa_code_module)
@@ -368,6 +372,7 @@ from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on p
 from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  (after the reload on purpose)
 from web.drive_storage import DriveStorage  # noqa: E402
 from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
+from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
 from web.file_action_error import FileActionError  # noqa: E402  (after the reload on purpose)
 from web.file_manager import FileManager  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
@@ -2740,6 +2745,26 @@ class WebServer:
             if not self._is_admin():
                 return self._admin_login_redirect()
             return render_template("storage.html", bot_name=self._bot_name, bot_description=self._bot_description)
+
+        @self._app.route("/musings")
+        def musings_page() -> Response | str:
+            if not self._is_admin():
+                return self._admin_login_redirect()
+            return render_template("musings.html", bot_name=self._bot_name, bot_description=self._bot_description)
+
+        @self._app.route("/api/musings", methods=["GET"])
+        def api_musings() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
+            if not self._is_admin():
+                result = self._admin_auth_error()
+            else:
+                folder: str | None = self._config_passcode(_MUSINGS_FOLDER_CONFIG_KEY)
+                topics: list[dict] | None = None if folder is None else MusingsReader(folder).topics()
+                if topics is None:
+                    result = self._no_store(jsonify({"error": _MUSINGS_UNAVAILABLE})), 503
+                else:
+                    result = self._no_store(jsonify({"topics": topics}))
+            return result
 
         @self._app.route("/api/storage", methods=["GET"])
         def api_storage() -> Response | tuple[Response, int]:
