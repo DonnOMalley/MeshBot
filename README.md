@@ -512,6 +512,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.95 — 2026-12-30
+
+- **Musings page**: **Copy Claude Code prompt** now copies a prompt written for that musing: a goal, requirements and the questions to answer, then the usual process and your own words. Needs musings-agent 0.1.6.
+
 ### v0.13.94 — 2026-12-30
 
 - **Musings page**: each musing has a **Copy Claude Code prompt** button. The prompt holds the summary and your own words, tells Claude to ask its questions before writing code, and to follow the usual branch, test and release steps. `/api/musings` returns the same text as `prompt` on each topic.
