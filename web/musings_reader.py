@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import os
 
-from common.constants import _MUSINGS_TOPICS_SUBDIR
+from common.constants import _MUSINGS_SPACES, _MUSINGS_TOPICS_SUBDIR
 
 
 class MusingsReader:
-    """Parses the Markdown documents in the ``topics`` folder of the musings folder.
+    """Parses the Markdown documents in ``work/topics`` and ``personal/topics``.
 
     The format is written by the musings-agent's ``store.py``: a front matter
     block, an ``## Abstract`` section and an ``## Entries`` section holding one
@@ -32,7 +32,7 @@ class MusingsReader:
         Args:
             folder: The musings folder.
         """
-        self._folder = os.path.join(folder, _MUSINGS_TOPICS_SUBDIR)
+        self._folder = folder
     # endregion Constructor
 
     # region Public Functions
@@ -44,20 +44,28 @@ class MusingsReader:
             gives an empty list.
         """
         result: list[dict] | None = None
-        root: str = os.path.dirname(self._folder)
-        if os.path.isdir(root) and not os.path.islink(self._folder):
+        if os.path.isdir(self._folder):
             result = []
-            if os.path.isdir(self._folder):
-                with os.scandir(self._folder) as found:
-                    for item in found:
-                        topic: dict | None = self._read(item)
-                        if topic is not None:
-                            result.append(topic)
+            for space in _MUSINGS_SPACES:
+                result.extend(self._space_topics(space))
             result.sort(key=lambda t: str(t["updated"]), reverse=True)
         return result
     # endregion Public Functions
 
     # region Protected Functions
+    def _space_topics(self, space: str) -> list[dict]:
+        """The topics filed as *space*, each labelled with it."""
+        result: list[dict] = []
+        parent: str = os.path.join(self._folder, space)
+        topics: str = os.path.join(parent, _MUSINGS_TOPICS_SUBDIR)
+        if not os.path.islink(parent) and not os.path.islink(topics) and os.path.isdir(topics):
+            with os.scandir(topics) as found:
+                for item in found:
+                    topic: dict | None = self._read(item)
+                    if topic is not None:
+                        result.append({**topic, "space": space})
+        return result
+
     def _read(self, item: os.DirEntry) -> dict | None:
         """One topic, or None when *item* is not a topic document."""
         text: str = ""

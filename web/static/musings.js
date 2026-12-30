@@ -3,6 +3,7 @@
   "use strict";
   const list = document.getElementById("mu-topics");
   const search = document.getElementById("mu-search");
+  const space = document.getElementById("mu-space");
   const category = document.getElementById("mu-category");
   const tag = document.getElementById("mu-tag");
   const count = document.getElementById("mu-count");
@@ -24,7 +25,8 @@
   function matches(topic) {
     const text = [topic.title, topic.category, topic.tags.join(" "), topic.abstract,
       ...topic.entries.map((e) => e.words)].join("\n").toLowerCase();
-    return (!category.value || topic.category === category.value)
+    return (!space.value || topic.space === space.value)
+      && (!category.value || topic.category === category.value)
       && (!tag.value || topic.tags.includes(tag.value))
       && search.value.toLowerCase().split(/\s+/).every((word) => text.includes(word));
   }
@@ -33,7 +35,7 @@
     const node = element("article", "panel mu-topic");
     node.append(
       element("h2", "", topic.title),
-      element("div", "mu-meta", [topic.category, topic.tags.map((t) => "#" + t).join(" "),
+      element("div", "mu-meta", [topic.space, topic.category, topic.tags.map((t) => "#" + t).join(" "),
         "updated " + topic.updated.slice(0, 10)].filter(Boolean).join(" \u00b7 ")),
       element("p", "mu-abstract", topic.abstract),
     );
@@ -56,7 +58,7 @@
     if (!found.length) list.append(element("p", "cl-muted", topics.length ? "Nothing matches." : "No musings yet."));
   }
 
-  [search, category, tag].forEach((control) => control.addEventListener("input", show));
+  [search, space, category, tag].forEach((control) => control.addEventListener("input", show));
 
   fetch("/api/musings", { cache: "no-store" })
     .then((response) => response.json())
