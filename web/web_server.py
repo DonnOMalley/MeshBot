@@ -1147,11 +1147,9 @@ class WebServer:
     def _has_mesh_events_access(self) -> bool:
         """True when this browser session may use the Mesh and Events menus.
 
-        Only members of the Selbtoria group may, site admins included. While the
-        MeshBot client is not set up there is no sign-in to ask for, so
-        everyone may.
+        Members of the Selbtoria group may, and so may anyone with the full view.
         """
-        return not self._sso_enabled() or (
+        return self._has_full_view() or (
             self._has_pocket_id_session(self._meshbot_app)
             and bool(session[self._meshbot_app.session_key].get("selbtoria"))
         )

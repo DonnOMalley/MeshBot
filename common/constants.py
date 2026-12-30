@@ -805,7 +805,7 @@ _LIMITED_VIEW_PATH_PREFIXES: tuple[str, ...] = (
     "/drive/",
 )
 # The Mesh and Events menus and everything under them are only for members of
-# this group, site admins included.
+# this group and for site admins.
 _SELBTORIA_GROUP: str = "selbtoria"
 _SELBTORIA_PATHS: tuple[str, ...] = (
     "/mesh", "/nodes", "/map", "/chat", "/settings", "/dm", "/events",
