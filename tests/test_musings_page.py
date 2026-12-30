@@ -27,22 +27,34 @@ class MusingsReaderTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root: str = temp.name
         self.folder: str = os.path.join(self.root, "musings")
-        os.makedirs(os.path.join(self.folder, "topics"))
+        os.makedirs(os.path.join(self.folder, "personal", "topics"))
 
     def test_reads_a_topic_and_skips_links_and_other_files(self) -> None:
-        topics: str = os.path.join(self.folder, "topics")
+        topics: str = os.path.join(self.folder, "personal", "topics")
         for path in (os.path.join(topics, "boats.md"), os.path.join(self.root, "outside.md")):
             with open(path, "w", encoding="utf-8") as file:
                 file.write(DOCUMENT)
         with open(os.path.join(topics, "notes.md"), "w", encoding="utf-8") as file:
             file.write("not a topic")
         os.symlink(os.path.join(self.root, "outside.md"), os.path.join(topics, "link.md"))
+        # A linked work folder is not followed.
+        os.symlink(os.path.join(self.folder, "personal"), os.path.join(self.folder, "work"))
         found: list[dict] = MusingsReader(self.folder).topics()
         self.assertEqual(["boats"], [t["slug"] for t in found])
         self.assertEqual("Boats: ideas", found[0]["title"])
+        self.assertEqual("personal", found[0]["space"])
         self.assertEqual(["sail", "wood"], found[0]["tags"])
         self.assertEqual("## Entries are quoted\nsecond line", found[0]["entries"][0]["words"])
         self.assertEqual("more", found[0]["entries"][1]["words"])
+
+    def test_reads_work_and_personal(self) -> None:
+        for space in ("work", "personal"):
+            topics: str = os.path.join(self.folder, space, "topics")
+            os.makedirs(topics, exist_ok=True)
+            with open(os.path.join(topics, "boats.md"), "w", encoding="utf-8") as file:
+                file.write(DOCUMENT)
+        found: list[dict] = MusingsReader(self.folder).topics()
+        self.assertEqual(["personal", "work"], sorted(t["space"] for t in found))
 
     def test_missing_and_empty_folders(self) -> None:
         self.assertIsNone(MusingsReader(os.path.join(self.root, "gone")).topics())
