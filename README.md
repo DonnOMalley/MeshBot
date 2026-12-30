@@ -512,6 +512,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.86 — 2026-12-30
+
+- **Drive**: download a whole folder, or the whole Drive, as a ZIP. Each folder has a ⬇️ link, and **Download folder** takes the one you are in.
+
 ### v0.13.85 — 2026-12-30
 
 - **Musings page**: shows work and personal musings, labelled, with a filter for either. Needs musings-agent 0.1.1.
