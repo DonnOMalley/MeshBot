@@ -114,6 +114,7 @@ class ClaudeSessionReader:
             "tokens": dict.fromkeys(_TOKEN_KEYS, 0), "subagent_tokens": dict.fromkeys(_TOKEN_KEYS, 0),
             "cost_usd": None, "subagents": len(_subagent_paths(path)),
         }
+        given_title: str | None = None  # set by ``claude --name`` or /rename
         for rec in _records(path):
             kind = rec.get("type")
             ts = rec.get("timestamp")
@@ -124,6 +125,8 @@ class ClaudeSessionReader:
                 s["cwd"] = rec["cwd"]
             if kind == "ai-title" and isinstance(rec.get("aiTitle"), str):
                 s["title"] = rec["aiTitle"]
+            elif kind == "custom-title" and isinstance(rec.get("customTitle"), str):
+                given_title = rec["customTitle"]
             elif kind == "cost-state":
                 try:
                     s["cost_usd"] = round(float(rec["totalCostUSD"]), 4)
@@ -155,6 +158,7 @@ class ClaudeSessionReader:
                         if isinstance(value, int):
                             s["tokens"][k] += value
                             s["subagent_tokens"][k] += value
+        s["title"] = given_title or s["title"]
         s["models"].pop("<synthetic>", None)
         return s
     # endregion Listing
