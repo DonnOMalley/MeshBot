@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import zipfile
+from dataclasses import replace
 from urllib.parse import quote
 from datetime import datetime, timezone
 from collections.abc import Callable
@@ -139,6 +140,8 @@ from common.constants import (
     _FILE_ACCESS_SIGNED_OUT_REDIRECT,
     _PHOTOS_URL,
     _DRIVE_HOST,
+    _DRIVE_VIEW_PATHS,
+    _DRIVE_VIEW_PATH_PREFIXES,
     _DRIVE_HOST_HOME,
     _LIMITED_VIEW_PATH_PREFIXES,
     _LIMITED_VIEW_PATHS,
@@ -1186,6 +1189,10 @@ class WebServer:
                 path in _LIMITED_VIEW_PATHS
                 or path.startswith(_LIMITED_VIEW_PATH_PREFIXES)
                 or self._has_full_view()
+                or (
+                    (path in _DRIVE_VIEW_PATHS or path.startswith(_DRIVE_VIEW_PATH_PREFIXES))
+                    and self._has_file_access()
+                )
             )
         if not allowed and not self._is_drive_host():
             if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
@@ -1197,6 +1204,20 @@ class WebServer:
     def _drive_enabled(self) -> bool:
         """True when the Drive's Pocket ID client is set up, the only way to sign in to the Drive."""
         return self._pocket_id(self._drive_app) is not None
+
+    def _drive_app_for_host(self) -> PocketIdApp:
+        """The Drive's sign-in for the host name this request came in by.
+
+        It runs on the Drive's own host name there, and on the main site
+        everywhere else, so a visitor to the main site stays on it.
+        """
+        app: PocketIdApp = self._drive_app
+        if not self._is_drive_host():
+            app = replace(
+                app, host=_MAIN_HOST, elsewhere_url=f"https://{_MAIN_HOST}{_FILE_ACCESS_LOGIN_PATH}",
+                signed_out_url=_MESHBOT_SIGNED_OUT_REDIRECT,
+            )
+        return app
 
     def _pocket_id_sign_in_error(self, app: PocketIdApp, error: str, status: int) -> Response:
         """Explains why a Pocket ID sign-in didn't go through, with a button to try again.
@@ -2219,20 +2240,17 @@ class WebServer:
                 result = self._drive_closed_redirect()
             elif self._has_file_access():
                 result = redirect(self._safe_next(request.args.get("next"), _FILE_ACCESS_DEFAULT_NEXT))
-            elif not self._is_drive_host():
-                # Pocket ID only answers on the Drive's host name.
-                result = redirect(f"https://{_DRIVE_HOST}{_DRIVE_HOST_HOME}")
             else:
-                result = self._pocket_id_start(self._drive_app)
+                result = self._pocket_id_start(self._drive_app_for_host())
             return result
 
         @self._app.route(_POCKET_ID_LOGIN_PATH)
         def drive_pocket_id_login():
-            return self._pocket_id_start(self._drive_app)
+            return self._pocket_id_start(self._drive_app_for_host())
 
         @self._app.route(_POCKET_ID_CALLBACK_PATH)
         def drive_pocket_id_callback():
-            return self._pocket_id_finish(self._drive_app)
+            return self._pocket_id_finish(self._drive_app_for_host())
 
         @self._app.route(_MESHBOT_LOGIN_PATH)
         def meshbot_login():
@@ -2250,7 +2268,8 @@ class WebServer:
         @self._app.route(_FILE_ACCESS_LOGOUT_PATH)
         def drive_logout():
             used_pocket_id: bool = session.pop(_POCKET_ID_SESSION_KEY, None) is not None
-            return self._pocket_id_sign_out(self._drive_app) if used_pocket_id else redirect(_FILE_ACCESS_SIGNED_OUT_REDIRECT)
+            app: PocketIdApp = self._drive_app_for_host()
+            return self._pocket_id_sign_out(app) if used_pocket_id else redirect(app.signed_out_url)
 
         @self._app.route(_FILE_ACCESS_SIGNED_OUT_PATH)
         def drive_signed_out():
