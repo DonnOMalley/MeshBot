@@ -1,0 +1,92 @@
+"""The Musings page's script and default filters, run in Node against a stand-in page."""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+_ROOT: Path = Path(__file__).resolve().parent.parent
+_SCRIPT: Path = _ROOT / "web" / "static" / "musings.js"
+_TEMPLATE: Path = _ROOT / "web" / "templates" / "musings.html"
+# Just enough of a browser for the script: it prints the titles it lists, in order.
+_HARNESS: str = """
+const [script, defaults, changes, topics] = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const nodes = {};
+function node() {
+  return { value: "", children: [], listeners: {}, className: "", textContent: "",
+    append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; },
+    add(c) { this.children.push(c); }, addEventListener(n, f) { this.listeners[n] = f; },
+    setAttribute() {} };
+}
+global.document = { createElement: node,
+  getElementById(id) { return nodes[id] || (nodes[id] = Object.assign(node(), { value: defaults[id] || "" })); } };
+global.Option = function () {};
+global.fetch = () => Promise.resolve({ json: () => ({ topics }) });
+eval(require("fs").readFileSync(script, "utf8"));
+setImmediate(() => {
+  for (const [id, value] of Object.entries(changes)) {
+    nodes[id].value = value;
+    nodes[id].listeners.input();
+  }
+  const titles = nodes["mu-topics"].children.filter((c) => c.children.length)
+    .map((c) => c.children[0].children.find((x) => typeof x === "string" && x !== " "));
+  console.log(JSON.stringify(titles));
+});
+"""
+
+
+def _topic(number: int, title: str, priority: str, space: str = "personal", completed: str = "") -> dict:
+    """A topic as ``/api/musings`` returns it."""
+    return {
+        "id": number, "title": title, "priority": priority, "space": space, "completed": completed,
+        "category": "", "tags": [], "abstract": "", "entries": [], "prompt": "",
+        "updated": f"2026-12-{number:02d}",
+    }
+
+
+# Newest first, as the server sends them.
+_TOPICS: list[dict] = [
+    _topic(8, "work", "urgent", space="work"),
+    _topic(7, "done", "urgent", completed="2026-12-30"),
+    _topic(6, "none", "none"),
+    _topic(5, "low", "low"),
+    _topic(4, "high new", "high"),
+    _topic(3, "medium", "medium"),
+    _topic(2, "high old", "high"),
+    _topic(1, "urgent", "urgent"),
+]
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class MusingsViewTest(unittest.TestCase):
+    """What the page lists, and in what order."""
+
+    def _listed(self, changes: dict[str, str]) -> list[str]:
+        """The titles shown after *changes* to the controls, starting from the template's defaults."""
+        defaults: dict[str, str] = {}
+        html: str = _TEMPLATE.read_text(encoding="utf-8")
+        for name, body in re.findall(r'<select id="([\w-]+)"[^>]*>(.*?)</select>', html, re.DOTALL):
+            chosen: re.Match | None = re.search(r'value="([^"]*)" selected', body)
+            defaults[name] = chosen.group(1) if chosen else ""
+        done: subprocess.CompletedProcess = subprocess.run(
+            ["node", "-e", _HARNESS], input=json.dumps([str(_SCRIPT), defaults, changes, _TOPICS]),
+            capture_output=True, text=True, check=True, timeout=30,
+        )
+        return json.loads(done.stdout)
+
+    def test_opens_on_open_personal_musings_by_priority(self) -> None:
+        self.assertEqual(["urgent", "high new", "high old", "medium", "low", "none"], self._listed({}))
+
+    def test_the_filters_can_still_be_changed(self) -> None:
+        self.assertEqual(["work"], self._listed({"mu-space": "work"}))
+
+    def test_a_number_search_ignores_the_dropdowns(self) -> None:
+        self.assertEqual(["work"], self._listed({"mu-search": "#8"}))
+        self.assertEqual(["done"], self._listed({"mu-search": "#7"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
