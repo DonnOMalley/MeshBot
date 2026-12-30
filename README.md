@@ -511,6 +511,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.84 — 2026-12-30
+
+- **Musings page** (Administration): search and browse the topics the musings-agent writes, by words, category and tag. Set `MusingsFolder` in `meshbot.config`.
+- In the Drive the `musings` folder is read-only, and only site admins and members of `meshbot_admin` see it. The Drive sign-in now asks Pocket ID for group membership.
+
 ### v0.13.83 — 2026-12-29
 
 - Documentation brought up to date with Pocket ID sign-in, the access groups and the current menus: this README, the About page, the example config and the developer docs, which gain access control, operations and decision documents. The target design now shows what is done and what is left. No change to how MeshBot works.
