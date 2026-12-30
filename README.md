@@ -556,6 +556,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.82 — 2026-12-29
+
+- **Your profile.** Your name at the top of the page now links to your account details from Pocket ID.
+
 ### v0.13.81 — 2026-12-29
 
 - **Drive keeps the menu on the main site.** Opening the Drive from www.omalleyland.com now stays there, with the full header and menu. The limited header is only on drive.omalleyland.com. Add `https://www.omalleyland.com/drive/oidc/callback` as a callback URL on the Drive's Pocket ID client.
