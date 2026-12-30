@@ -155,13 +155,24 @@ class MeshBotSignInTests(unittest.TestCase):
             self.assertEqual(menu in page, shown, groups)
             self.assertEqual("photos.omalleyland.com" in page, shown, groups)
 
+    def test_admin_links_in_the_omalley_land_menu(self) -> None:
+        links: tuple[str, ...] = ('href="/musings"', 'target="pocketIdAdmin"')
+        for groups, shown in ((("meshbot_admin", "omalleyland"), True), (("omalleyland",), False)):
+            self._sign_in(groups=groups)
+            page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
+            menu: str = page.split("O'Malley Land <span", 1)[1]
+            drive_menu, _, rest = menu.partition("Administration <span")
+            for link in links:
+                self.assertEqual(link in drive_menu, shown, (groups, link))
+                self.assertNotIn(link, rest, (groups, link))
+
     def test_signing_out_hides_the_omalley_land_menu(self) -> None:
         self._sign_in(groups=("omalleyland",))
         self.client.get("/oidc/logout", base_url=MAIN)
         self.assertNotIn("O'Malley Land <span", self.client.get("/", base_url=MAIN).get_data(as_text=True))
 
     def test_admin_group_opens_administration(self) -> None:
-        self._sign_in()
+        self._sign_in(groups=("meshbot_admin", "omalleyland"))
         for path in ("/admin", "/console", "/claude", "/storage"):
             self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 200, path)
         page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
