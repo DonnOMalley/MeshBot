@@ -10,6 +10,7 @@ from meshtastic import channel_pb2
 
 from web.web_server import WebServer
 from web.musings_reader import MusingsReader
+from web.musing_prompt import MusingPrompt
 
 DOCUMENT: str = (
     "---\ntitle: Boats: ideas\ncategory: Hobbies\ntags: sail, wood\ncreated: 2026-12-30T09:00:00-06:00\n"
@@ -78,6 +79,30 @@ class MusingsReaderTest(unittest.TestCase):
         self.assertEqual([], MusingsReader(self.folder).topics())
 
 
+class MusingPromptTest(unittest.TestCase):
+    """The prompt carries the musing and asks for questions first."""
+
+    TOPIC: dict = {
+        "space": "personal", "id": 10, "title": "A {button}", "category": "Mesh", "tags": ["web", "claude"],
+        "priority": "high", "abstract": "Copy a prompt.",
+        "entries": [{"when": "2026-12-30 15:03", "words": "add a button\nplease"}],
+    }
+
+    def test_holds_the_musing_and_the_process(self) -> None:
+        text: str = MusingPrompt().build(self.TOPIC)
+        for part in (
+            "Implement my personal musing #10: A {button}", "Tags: web, claude", "Priority: high",
+            "Copy a prompt.", "> add a button\n> please", "Ask me all of them", "CLAUDE.md", "mark 10 done",
+        ):
+            self.assertIn(part, text)
+        self.assertNotIn("Coach-Donn", text)
+
+    def test_work_musings_name_the_work_account(self) -> None:
+        text: str = MusingPrompt().build({**self.TOPIC, "space": "work", "tags": [], "entries": []})
+        self.assertIn("Coach-Donn", text)
+        self.assertIn("Tags: none", text)
+
+
 class MusingsRouteTest(unittest.TestCase):
     """The page and API are for admins only, and read the configured folder."""
 
@@ -85,6 +110,7 @@ class MusingsRouteTest(unittest.TestCase):
         temp: tempfile.TemporaryDirectory = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         os.makedirs(os.path.join(temp.name, "musings"))
+        self.folder: str = os.path.join(temp.name, "musings")
         config_path: str = os.path.join(temp.name, "meshbot.config")
         with open(config_path, "w", encoding="utf-8") as file:
             file.write(
@@ -106,6 +132,11 @@ class MusingsRouteTest(unittest.TestCase):
         self.client.post("/admin/login", data={"username": "donn", "password": "secret"})
         self.assertIn('src="/static/musings.js"', self.client.get("/musings").get_data(as_text=True))
         self.assertEqual({"topics": []}, self.client.get("/api/musings").get_json())
+        topics: str = os.path.join(self.folder, "personal", "topics")
+        os.makedirs(topics)
+        with open(os.path.join(topics, "boats.md"), "w", encoding="utf-8") as file:
+            file.write(DOCUMENT)
+        self.assertIn("A boat.", self.client.get("/api/musings").get_json()["topics"][0]["prompt"])
 
 
 if __name__ == "__main__":

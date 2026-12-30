@@ -38,6 +38,28 @@
         : search.value.toLowerCase().split(/\s+/).every((word) => text.includes(word)));
   }
 
+  // The button that copies the musing's Claude Code prompt.
+  function promptButton(topic) {
+    const label = "Copy Claude Code prompt";
+    const button = element("button", "mu-copy", label);
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(topic.prompt);
+        button.textContent = "Copied";
+        setTimeout(() => { button.textContent = label; }, 1500);
+      } catch (_) {
+        // No clipboard access (e.g. plain HTTP): show it, selected, to copy by hand.
+        const box = element("textarea", "mu-prompt", topic.prompt);
+        box.readOnly = true;
+        box.setAttribute("aria-label", "Claude Code prompt");
+        button.replaceWith(box);
+        box.select();
+      }
+    });
+    return button;
+  }
+
   function card(topic) {
     const node = element("article", topic.completed ? "panel mu-topic mu-done" : "panel mu-topic");
     const title = element("h2", "");
@@ -50,6 +72,7 @@
       element("div", "mu-meta", [topic.space, topic.category, topic.tags.map((t) => "#" + t).join(" "),
         "updated " + topic.updated.slice(0, 10)].filter(Boolean).join(" \u00b7 ")),
       element("p", "mu-abstract", topic.abstract),
+      promptButton(topic),
     );
     const details = element("details");
     details.open = Boolean(search.value);
