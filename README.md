@@ -552,6 +552,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.79 — 2026-12-29
+
+- **Sign out goes straight home.** Signing out of MeshBot or the Drive also signs out of Pocket ID without its sign-out screen, then returns to https://www.omalleyland.com/. Add that address as a logout callback URL on both Pocket ID clients.
+
 ### v0.13.78 — 2026-12-29
 
 - **Mesh and Events are only for the `Selbtoria` group and `meshbot_admin`.** Both menus, their pages and web APIs, and the Dashboard and Joy panels that show their data are hidden and refused for everyone else. Other signed-in users no longer get mesh chat. Sign out and back in to pick up a new group.
