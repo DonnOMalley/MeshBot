@@ -1,0 +1,83 @@
+"""The Musings page's reader, fed the musings-agent's document format."""
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+from unittest.mock import MagicMock
+
+from meshtastic import channel_pb2
+
+from web.web_server import WebServer
+from web.musings_reader import MusingsReader
+
+DOCUMENT: str = (
+    "---\ntitle: Boats: ideas\ncategory: Hobbies\ntags: sail, wood\ncreated: 2026-12-30T09:00:00-06:00\n"
+    "updated: 2026-12-30T10:00:00-06:00\n---\n\n## Abstract\n\nA boat.\n\n## Entries\n"
+    "\n### 2026-12-30 09:00:00-06:00\n\n> ## Entries are quoted\n> second line\n"
+    "\n### 2026-12-30 10:00:00-06:00\n\n> more\n"
+)
+
+
+class MusingsReaderTest(unittest.TestCase):
+    """Parsing and the limits on what is read."""
+
+    def setUp(self) -> None:
+        temp: tempfile.TemporaryDirectory = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root: str = temp.name
+        self.folder: str = os.path.join(self.root, "musings")
+        os.makedirs(os.path.join(self.folder, "topics"))
+
+    def test_reads_a_topic_and_skips_links_and_other_files(self) -> None:
+        topics: str = os.path.join(self.folder, "topics")
+        for path in (os.path.join(topics, "boats.md"), os.path.join(self.root, "outside.md")):
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(DOCUMENT)
+        with open(os.path.join(topics, "notes.md"), "w", encoding="utf-8") as file:
+            file.write("not a topic")
+        os.symlink(os.path.join(self.root, "outside.md"), os.path.join(topics, "link.md"))
+        found: list[dict] = MusingsReader(self.folder).topics()
+        self.assertEqual(["boats"], [t["slug"] for t in found])
+        self.assertEqual("Boats: ideas", found[0]["title"])
+        self.assertEqual(["sail", "wood"], found[0]["tags"])
+        self.assertEqual("## Entries are quoted\nsecond line", found[0]["entries"][0]["words"])
+        self.assertEqual("more", found[0]["entries"][1]["words"])
+
+    def test_missing_and_empty_folders(self) -> None:
+        self.assertIsNone(MusingsReader(os.path.join(self.root, "gone")).topics())
+        self.assertEqual([], MusingsReader(self.folder).topics())
+
+
+class MusingsRouteTest(unittest.TestCase):
+    """The page and API are for admins only, and read the configured folder."""
+
+    def setUp(self) -> None:
+        temp: tempfile.TemporaryDirectory = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        os.makedirs(os.path.join(temp.name, "musings"))
+        config_path: str = os.path.join(temp.name, "meshbot.config")
+        with open(config_path, "w", encoding="utf-8") as file:
+            file.write(
+                "[meshbot]\nAdminUsername = donn\nAdminPassword = secret\n"
+                f"MusingsFolder = {os.path.join(temp.name, 'musings')}\n"
+            )
+        channel: channel_pb2.Channel = channel_pb2.Channel()
+        channel.settings.name = "Test"
+        server: WebServer = WebServer(
+            node_db=MagicMock(), iface=MagicMock(), channel=channel, config=MagicMock(),
+            bot_name="TestBot", tile_cache=MagicMock(), data_dir=temp.name,
+            passphrase="test-passphrase", config_file=config_path,
+        )
+        self.client = server._app.test_client()
+
+    def test_signed_out_and_signed_in(self) -> None:
+        self.assertEqual(302, self.client.get("/musings").status_code)
+        self.assertEqual(403, self.client.get("/api/musings").status_code)
+        self.client.post("/admin/login", data={"username": "donn", "password": "secret"})
+        self.assertIn('src="/static/musings.js"', self.client.get("/musings").get_data(as_text=True))
+        self.assertEqual({"topics": []}, self.client.get("/api/musings").get_json())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -850,6 +850,17 @@ _DRIVE_HOST_PATHS: tuple[str, ...] = (
 )
 _DRIVE_HOST_PATH_PREFIXES: tuple[str, ...] = ("/api/files/", "/static/", "/images/")
 # endregion Drive login
+
+# region Musings
+# The musings-agent writes to this top folder of the Drive. In the Drive only
+# site admins (and Drive sessions in the admin group) see it, and nobody can change it.
+_MUSINGS_SUBDIR: str = "musings"
+_MUSINGS_PROTECTED_MESSAGE: str = "The musings folder is read-only."
+# The Musings page reads the topic documents in this folder and nothing else.
+_MUSINGS_FOLDER_CONFIG_KEY: str = "MusingsFolder"
+_MUSINGS_TOPICS_SUBDIR: str = "topics"
+_MUSINGS_UNAVAILABLE: str = "The musings folder can't be read. Check MusingsFolder in meshbot.config and that the drive is plugged in."
+# endregion Musings
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same
 # code at the same time on bots that share EncryptionKey, which is mixed into

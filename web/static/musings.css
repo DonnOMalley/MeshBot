@@ -1,0 +1,10 @@
+.mu-main { max-width: 900px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.mu-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+.mu-tools input { flex: 1 1 240px; }
+.mu-tools input, .mu-tools select { padding: 6px 8px; }
+.mu-topic { padding: 12px 16px; margin-bottom: 12px; }
+.mu-topic h2 { margin: 0 0 4px; font-size: 18px; }
+.mu-meta { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+.mu-abstract { white-space: pre-wrap; }
+.mu-entry { border-left: 3px solid var(--accent); padding-left: 10px; margin: 10px 0; white-space: pre-wrap; }
+.mu-topic summary { cursor: pointer; }

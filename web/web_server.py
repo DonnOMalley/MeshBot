@@ -182,7 +182,6 @@ from common.constants import (
     _POCKET_ID_SILENT_PROMPT,
     _POCKET_ID_NAME_CLAIMS,
     _POCKET_ID_PENDING_KEY,
-    _POCKET_ID_SCOPES,
     _POCKET_ID_SESSION_KEY,
     _POCKET_ID_SESSION_SECONDS,
     _CLAUDE_ALLOW_BYPASS_CONFIG_KEY,
@@ -277,6 +276,8 @@ from common.constants import (
     _MFA_WORD_MAX_LEN,
     _MFA_WORD_TOO_LONG,
     _FILES_CACHE_CONTROL,
+    _MUSINGS_FOLDER_CONFIG_KEY,
+    _MUSINGS_UNAVAILABLE,
     _FILES_DRIVE_LABEL,
     _FILES_LINK_DISABLED_TITLE,
     _FILES_LINK_ENABLED,
@@ -326,6 +327,7 @@ import web.claude_run as _claude_run_module
 import web.claude_runner as _claude_runner_module
 import web.storage_scanner as _storage_scanner_module
 import web.file_browser as _file_browser_module
+import web.musings_reader as _musings_reader_module
 import web.file_action_error as _file_action_error_module
 import web.file_manager as _file_manager_module
 import web.mfa_code as _mfa_code_module
@@ -350,6 +352,7 @@ importlib.reload(_storage_scanner_module)
 import web.drive_storage as _drive_storage_module
 importlib.reload(_drive_storage_module)
 importlib.reload(_file_browser_module)
+importlib.reload(_musings_reader_module)
 importlib.reload(_file_action_error_module)
 importlib.reload(_file_manager_module)
 importlib.reload(_mfa_code_module)
@@ -369,6 +372,7 @@ from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on p
 from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  (after the reload on purpose)
 from web.drive_storage import DriveStorage  # noqa: E402
 from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
+from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
 from web.file_action_error import FileActionError  # noqa: E402  (after the reload on purpose)
 from web.file_manager import FileManager  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
@@ -719,7 +723,7 @@ class WebServer:
             session_key=_POCKET_ID_SESSION_KEY, pending_key=_POCKET_ID_PENDING_KEY,
             default_next=_FILE_ACCESS_DEFAULT_NEXT, off_path=_FILE_ACCESS_LOGIN_PATH,
             elsewhere_url=_FILE_ACCESS_LOGIN_PATH, title=_FILE_ACCESS_LOGIN_TITLE,
-            text=_FILE_ACCESS_LOGIN_TEXT, page_id=_FILE_ACCESS_LOGIN_PAGE_ID, scopes=_POCKET_ID_SCOPES,
+            text=_FILE_ACCESS_LOGIN_TEXT, page_id=_FILE_ACCESS_LOGIN_PAGE_ID, scopes=_MESHBOT_SCOPES,
             signed_out_url=_FILE_ACCESS_SIGNED_OUT_REDIRECT,
         )
         self._meshbot_app = PocketIdApp(
@@ -1332,6 +1336,13 @@ class WebServer:
         signs its users out of the Drive.
         """
         return self._drive_enabled() and (self._has_pocket_id_session(self._drive_app) or self._is_admin())
+
+    def _may_see_musings(self) -> bool:
+        """True for a site admin, and for a Drive sign-in by a member of the admin group."""
+        return self._is_admin() or (
+            self._has_pocket_id_session(self._drive_app)
+            and bool(session[self._drive_app.session_key].get("full_access"))
+        )
 
     def _file_access_auth_error(self) -> tuple[Response, int]:
         """The 403 returned when a Drive API request is not signed in (or the Drive is off)."""
@@ -2735,6 +2746,26 @@ class WebServer:
                 return self._admin_login_redirect()
             return render_template("storage.html", bot_name=self._bot_name, bot_description=self._bot_description)
 
+        @self._app.route("/musings")
+        def musings_page() -> Response | str:
+            if not self._is_admin():
+                return self._admin_login_redirect()
+            return render_template("musings.html", bot_name=self._bot_name, bot_description=self._bot_description)
+
+        @self._app.route("/api/musings", methods=["GET"])
+        def api_musings() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
+            if not self._is_admin():
+                result = self._admin_auth_error()
+            else:
+                folder: str | None = self._config_passcode(_MUSINGS_FOLDER_CONFIG_KEY)
+                topics: list[dict] | None = None if folder is None else MusingsReader(folder).topics()
+                if topics is None:
+                    result = self._no_store(jsonify({"error": _MUSINGS_UNAVAILABLE})), 503
+                else:
+                    result = self._no_store(jsonify({"topics": topics}))
+            return result
+
         @self._app.route("/api/storage", methods=["GET"])
         def api_storage() -> Response | tuple[Response, int]:
             result: Response | tuple[Response, int]
@@ -2807,7 +2838,9 @@ class WebServer:
             elif not self._files.available:
                 result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:
-                listing: dict | None = self._files.listing(request.args.get(_FILES_QUERY_PATH, ""))
+                listing: dict | None = self._files.listing(
+                    request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings()
+                )
                 if listing is None:
                     result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
                 else:
@@ -2825,7 +2858,7 @@ class WebServer:
             elif len(query) < _FILES_SEARCH_MIN_CHARS:
                 result = self._no_store(jsonify({"error": _FILES_SEARCH_TOO_SHORT})), 400
             else:
-                result = self._no_store(jsonify(self._files.search(query)))
+                result = self._no_store(jsonify(self._files.search(query, self._may_see_musings())))
             return result
 
         @self._app.route("/api/files/download", methods=["GET"])
@@ -2836,7 +2869,9 @@ class WebServer:
             elif not self._files.available:
                 result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:
-                path: str | None = self._files.file_path(request.args.get(_FILES_QUERY_PATH, ""))
+                path: str | None = self._files.file_path(
+                    request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings()
+                )
                 if path is None:
                     result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
                 else:

@@ -33,6 +33,7 @@ from common.constants import (
     _FILES_ERR_NOT_FOLDER,
     _FILES_ERR_OS,
     _FILES_ERR_ROOT,
+    _MUSINGS_PROTECTED_MESSAGE,
     _FILES_ERR_TOO_DEEP,
     _FILES_ERR_UNIQUE,
     _FILES_ERR_UPLOAD_OFFSET,
@@ -103,6 +104,11 @@ class FileManager:
     # endregion Constructor
 
     # region Protected Functions
+    def _refuse_protected(self, path: str) -> None:
+        """Refuses a change to the musings folder, which only the musings-agent writes."""
+        if self._browser.is_protected(self._browser.relative(path)):
+            raise FileActionError(_MUSINGS_PROTECTED_MESSAGE, HTTPStatus.FORBIDDEN)
+
     def _existing(self, rel: str) -> str:
         """Absolute path of an existing file or folder (not the root itself)."""
         path: str | None = self._browser.resolve(rel)
@@ -110,6 +116,7 @@ class FileManager:
             raise FileActionError(_FILES_NOT_FOUND, HTTPStatus.NOT_FOUND)
         if path == self._browser.root:
             raise FileActionError(_FILES_ERR_ROOT, HTTPStatus.BAD_REQUEST)
+        self._refuse_protected(path)
         return path
 
     def _folder(self, rel: str) -> str:
@@ -117,6 +124,7 @@ class FileManager:
         path: str | None = self._browser.resolve(rel)
         if path is None or not os.path.isdir(path):
             raise FileActionError(_FILES_ERR_NOT_FOLDER, HTTPStatus.NOT_FOUND)
+        self._refuse_protected(path)
         return path
 
     def _unique_path(self, folder: str, name: str) -> str:
@@ -480,6 +488,8 @@ class FileManager:
             or length > _FILES_UPLOAD_CHUNK_BYTES or offset + length > size
         ):
             raise FileActionError(_FILES_ERR_BAD_UPLOAD, HTTPStatus.BAD_REQUEST)
+        # A folder upload names a path, which could lead into the musings folder.
+        self._refuse_protected(os.path.join(folder, *path))
         with self._upload_lock(upload_id):
             result: dict = self._store_chunk(upload_id, folder, path, offset, size, stream)
         return result

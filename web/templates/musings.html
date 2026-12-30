@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>{{ bot_name }} &mdash; Musings</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/claude.css" />
+    <link rel="stylesheet" href="/static/musings.css" />
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+  </head>
+  <body class="tih-page claude-page musings-page">
+    {% set active_page = 'musings' %} {% include "partials/_header.html" %}
+
+    <main class="mu-main">
+      <!-- Admin only: the server sends signed-out visitors to /admin/login -->
+      <section class="panel">
+        <div class="panel-header"><span class="panel-header-text">&#128161; Musings</span><span class="cl-count" id="mu-count"></span></div>
+        <div class="mu-tools">
+          <input type="search" id="mu-search" placeholder="Search words, abstracts and tags" aria-label="Search" />
+          <select id="mu-category" aria-label="Category"></select>
+          <select id="mu-tag" aria-label="Tag"></select>
+        </div>
+      </section>
+      <div id="mu-topics"><p class="cl-muted">Loading&hellip;</p></div>
+    </main>
+
+    <script src="/static/musings.js"></script>
+  </body>
+</html>
