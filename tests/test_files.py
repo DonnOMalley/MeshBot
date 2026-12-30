@@ -8,6 +8,7 @@ import tempfile
 import time
 import threading
 import unittest
+import zipfile
 from unittest import mock
 from unittest.mock import MagicMock, patch
 from urllib.parse import quote
@@ -159,6 +160,7 @@ class FilesPageTests(unittest.TestCase):
         _member_sign_in(self.server, self.client, self.config_path, full_access=True)
         self.assertIn('href="/files"', self.client.get("/").get_data(as_text=True))
         self.assertIn('src="/static/files.js"', self.client.get("/files").get_data(as_text=True))
+        self.assertIn('id="fl-download-folder"', self.client.get("/files").get_data(as_text=True))
         res = self.client.get("/api/files?path=Archive")
         self.assertEqual(res.headers.get("Cache-Control"), "no-store")
         self.assertEqual([e["name"] for e in res.get_json()["entries"]], ["Soccer", "Budget.ods"])
@@ -205,6 +207,50 @@ class FilesPageTests(unittest.TestCase):
         res.close()
         for path in ("../secret/secret.txt", "link_file.txt", "Archive", "missing.txt"):
             self.assertEqual(self.client.get("/api/files/download?path=" + path).status_code, 404, path)
+
+    def _zip(self, path: str) -> zipfile.ZipFile:
+        res = self.client.get("/api/files/zip?path=" + quote(path))
+        self.assertEqual(res.status_code, 200)
+        archive: zipfile.ZipFile = zipfile.ZipFile(io.BytesIO(res.get_data()))
+        self.assertIsNone(archive.testzip())
+        return archive
+
+    def test_folder_zip(self) -> None:
+        self._sign_in()
+        res = self.client.get("/api/files/zip?path=Archive")
+        self.assertEqual(res.headers["Content-Disposition"], "attachment; filename*=UTF-8''Archive.zip")
+        self.assertEqual(res.headers["Cache-Control"], "private, no-store")
+        res.close()
+        archive: zipfile.ZipFile = self._zip("Archive")
+        self.assertEqual(sorted(archive.namelist()), ["Archive/Budget.ods", "Archive/Soccer/Roster 2024.pdf"])
+        self.assertEqual(archive.read("Archive/Soccer/Roster 2024.pdf"), b"%PDF-1.4 roster")
+
+    def test_whole_drive_zip_leaves_out_links(self) -> None:
+        self._sign_in()
+        names: list[str] = self._zip("").namelist()
+        self.assertIn("Drive/Empty/", names)
+        self.assertIn("Drive/video.mp4", names)
+        self.assertFalse([n for n in names if "link_" in n or "secret" in n])
+
+    def test_folder_zip_names_what_it_could_not_read(self) -> None:
+        self._sign_in()
+        real_open = open
+
+        def refuse(path, *args, **kwargs):
+            if str(path).endswith("Budget.ods"):
+                raise PermissionError(path)
+            return real_open(path, *args, **kwargs)
+
+        with patch("web.file_zipper.open", refuse, create=True):
+            archive: zipfile.ZipFile = self._zip("Archive")
+        self.assertNotIn("Archive/Budget.ods", archive.namelist())
+        self.assertIn(b"Archive/Budget.ods", archive.read("Archive/_not_included.txt"))
+
+    def test_folder_zip_refusals(self) -> None:
+        self.assertEqual(self.client.get("/api/files/zip?path=Archive").status_code, 403)
+        self._sign_in()
+        for path in ("..", "../secret", "link_dir", "photo.png", "missing"):
+            self.assertEqual(self.client.get("/api/files/zip?path=" + path).status_code, 404, path)
 
     def test_drive_unplugged(self) -> None:
         self._sign_in()

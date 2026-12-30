@@ -255,7 +255,7 @@ the Dashboard, Joy, History and Survival are open.
 | Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Site admin only. |
 | Claude    | `/claude`   | Ask Claude Code to do something on this computer, see plan usage, and read, pin or delete the Claude Code sessions stored here. Site admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders, or of an external drive: overview, folder tree or file-type groups, and details for each. Admin only. |
-| Files     | `/files`    | Your personal files in `1TB_1-copy/Files/` on the 500 GB external drive: browse, search, preview, download, upload files or whole folders, new folder, new Markdown file, edit text files, rename and delete. Drive sign-in or site admin. |
+| Files     | `/files`    | Your personal files in `1TB_1-copy/Files/` on the 500 GB external drive: browse, search, preview, download files or whole folders (as a ZIP), upload files or whole folders, new folder, new Markdown file, edit text files, rename and delete. Drive sign-in or site admin. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
 | Bot Test  | `/dm`       | Interactive direct-message session with the bot; includes quick-command buttons and a live chat window.                                    |
 | Settings  | `/settings` | Read-only view of the connected device's LoRa, device, owner, and channel configuration.                                                   |
@@ -417,6 +417,7 @@ The **Files** page (`/files`, **Drive** in the **O'Malley Land** menu) is a pers
 - **Browse:** click a folder to open it; the path above the list takes you back up, and the browser's Back button works too (the folder is in the address, so a folder can be bookmarked). Sort by name, size or date by clicking a column heading. Folders always come first.
 - **Search:** the search box finds files and folders by name across the whole drive folder (case doesn't matter, up to 200 results). The name list is cached for 2 minutes, so a file added outside MeshBot may take that long to show up.
 - **Preview and download:** pictures, videos, music, PDFs and text files (`.txt`, `.md`, `.csv`, `.log`, `.json`) open in a preview with **Download** and **Open in new tab**; videos can be skipped through. Every other file downloads when clicked, and every file has a ⬇️ download link.
+- **Folder download:** every folder has a ⬇️ link, and **Download folder** beside **New** takes the one you are in (at the top level, the whole Drive). You get one `.zip` with everything inside, built as it downloads, so it starts at once and the browser can't show how long is left. Symlinks are left out, as is `musings` for anyone who can't see it. A file that can't be read is named in `_not_included.txt` inside the ZIP.
 - **Safety:** nothing outside `Files/` can be listed or downloaded (`..`, absolute paths and symlinks are refused, and symlinks are never shown). Files that can't be previewed always download instead of opening, text opens as plain text, and every file except a PDF is sent with a sandbox policy so nothing in it can run as part of the site. Downloads are marked `private, no-store`, so Cloudflare, Caddy and browsers never keep a copy.
 - **New menu:** the **➕ New** button holds everything that adds to the folder you're viewing: **New folder**, **New Markdown file**, **Upload files or photos**, **Upload folder**, **Take photo** and **Scan to PDF**.
 - **Upload:** choose **Upload files or photos** or drop files onto the list to put them in the folder you're looking at. Files of any size go up in 16 MB pieces (under Cloudflare's 100 MB request limit), one file at a time, with a progress bar each. Before anything is sent, every file (chosen, dropped, photographed or inside an uploaded folder) is listed with its name to change, or a button to leave it out; the extension stays as it is. If the connection drops, the upload picks up where the server left off. A file is only shown once it has fully arrived, and an upload never overwrites anything: if the name is taken it is saved as `name (1).ext`. The drive always keeps 1 GB free. Unfinished uploads wait in `.files-uploads/` on the drive and are cleared after a day.
@@ -510,6 +511,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.86 — 2026-12-30
+
+- **Drive**: download a whole folder, or the whole Drive, as a ZIP. Each folder has a ⬇️ link, and **Download folder** takes the one you are in.
 
 ### v0.13.85 — 2026-12-30
 
@@ -807,7 +812,7 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ### v0.13.19 — 2026-12-10
 
 - New **Files** page (`/files`, in the **Administration** menu, admin only): browse the personal files in `Files/` on the 1 TB external drive (the unpacked Google Drive export). Open folders, sort by name, size or date, and search every file and folder by name.
-- Pictures, videos, music, PDFs and text files open in a preview, and every file can be downloaded. Videos can be skipped through.
+- Pictures, videos, music, PDFs and text files open in a preview, and every file can be downloaded, as can a whole folder as a ZIP. Videos can be skipped through.
 - Only files inside `Files/` can be reached. Downloads are sandboxed, marked so Cloudflare and other caches never keep a copy, and file types that can't be previewed always download instead of opening in the browser. The page shows a clear message when the drive is unplugged.
 
 ### v0.13.18 — 2026-12-06
