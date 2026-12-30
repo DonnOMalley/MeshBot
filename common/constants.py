@@ -860,6 +860,8 @@ _MUSINGS_PROTECTED_MESSAGE: str = "The musings folder is read-only."
 _MUSINGS_FOLDER_CONFIG_KEY: str = "MusingsFolder"
 _MUSINGS_TOPICS_SUBDIR: str = "topics"
 _MUSINGS_SPACES: tuple[str, ...] = ("work", "personal")
+# Highest first. The last is shown for a musing that has no priority.
+_MUSINGS_PRIORITIES: tuple[str, ...] = ("urgent", "high", "medium", "low", "none")
 _MUSINGS_UNAVAILABLE: str = "The musings folder can't be read. Check MusingsFolder in meshbot.config and that the drive is plugged in."
 # endregion Musings
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit

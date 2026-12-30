@@ -10,4 +10,10 @@
 .mu-topic summary { cursor: pointer; }
 .mu-id { color: var(--muted); font-family: var(--mono); }
 .mu-badge { border: 1px solid var(--accent); border-radius: 4px; padding: 1px 6px; font-size: 12px; white-space: nowrap; }
+/* Each badge names its priority, so colour is never the only cue. */
+.mu-priority-urgent { border-color: #f85149; background: #f85149; color: #0d1117; font-weight: 600; }
+.mu-priority-high { border-color: #f0883e; color: #f0883e; }
+.mu-priority-medium { border-color: #d29922; color: #d29922; }
+.mu-priority-low { border-color: var(--accent); color: var(--accent); }
+.mu-priority-none { border-color: var(--muted); color: var(--muted); }
 .mu-done .mu-abstract { color: var(--muted); }

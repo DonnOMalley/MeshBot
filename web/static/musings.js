@@ -6,6 +6,7 @@
   const space = document.getElementById("mu-space");
   const category = document.getElementById("mu-category");
   const tag = document.getElementById("mu-tag");
+  const priority = document.getElementById("mu-priority");
   const state = document.getElementById("mu-status");
   const count = document.getElementById("mu-count");
   let topics = [];
@@ -31,6 +32,7 @@
     return (!space.value || topic.space === space.value)
       && (!category.value || topic.category === category.value)
       && (!tag.value || topic.tags.includes(tag.value))
+      && (!priority.value || topic.priority === priority.value)
       && (!state.value || (topic.completed ? "done" : "open") === state.value)
       && (wanted ? topic.id === Number(wanted[1])
         : search.value.toLowerCase().split(/\s+/).every((word) => text.includes(word)));
@@ -40,7 +42,8 @@
     const node = element("article", topic.completed ? "panel mu-topic mu-done" : "panel mu-topic");
     const title = element("h2", "");
     if (topic.id) title.append(element("span", "mu-id", "#" + topic.id), " ");
-    title.append(topic.title);
+    title.append(topic.title, " ", element("span", "mu-badge mu-priority-" + topic.priority,
+      topic.priority[0].toUpperCase() + topic.priority.slice(1)));
     if (topic.completed) title.append(" ", element("span", "mu-badge", "Done " + topic.completed.slice(0, 10)));
     node.append(
       title,
@@ -67,7 +70,7 @@
     if (!found.length) list.append(element("p", "cl-muted", topics.length ? "Nothing matches." : "No musings yet."));
   }
 
-  [search, space, state, category, tag].forEach((control) => control.addEventListener("input", show));
+  [search, space, state, priority, category, tag].forEach((control) => control.addEventListener("input", show));
 
   fetch("/api/musings", { cache: "no-store" })
     .then((response) => response.json())

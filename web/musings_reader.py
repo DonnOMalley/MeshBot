@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 
-from common.constants import _MUSINGS_SPACES, _MUSINGS_TOPICS_SUBDIR
+from common.constants import _MUSINGS_PRIORITIES, _MUSINGS_SPACES, _MUSINGS_TOPICS_SUBDIR
 
 
 class MusingsReader:
@@ -81,10 +81,12 @@ class MusingsReader:
         if front.startswith("---\n") and marker and entries_marker:
             meta: dict[str, str] = dict(line.split(": ", 1) for line in front.splitlines() if ": " in line)
             slug: str = item.name[: -len(self._SUFFIX)]
+            priority: str = meta.get("priority", "")
             topic = {
                 "slug": slug,
                 "id": int(meta["id"]) if meta.get("id", "").isdecimal() else None,
                 "completed": meta.get("completed", ""),
+                "priority": priority if priority in _MUSINGS_PRIORITIES else _MUSINGS_PRIORITIES[-1],
                 "title": meta.get("title", slug),
                 "category": meta.get("category", ""),
                 "tags": [t.strip() for t in meta.get("tags", "").split(",") if t.strip()],

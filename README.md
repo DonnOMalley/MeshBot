@@ -512,6 +512,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.92 — 2026-12-30
+
+- **Musings page**: each musing has a priority badge (Urgent, High, Medium, Low or None), with a priority filter. Set priorities by voice with musings-agent 0.1.5.
+
 ### v0.13.91 — 2026-12-30
 
 - **Musings page**: each musing shows its number, and finished ones are marked **Done**, with an Open / Done filter. Search `#5` to find musing 5. Mark them by voice with musings-agent 0.1.4; the page stays read-only.
