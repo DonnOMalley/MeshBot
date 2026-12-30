@@ -99,7 +99,10 @@
       <a href="{{ photos_url }}" class="nav-dropdown-item" role="menuitem" target="_blank" rel="noopener">&#128247; Photos</a>
       {% if is_admin %}
       <a href="/musings" class="nav-dropdown-item{% if active_page == 'musings' %} active{% endif %}" role="menuitem">&#128161; Musings</a>
-      <a href="{{ pocket_id_url }}" target="pocketIdAdmin" class="nav-dropdown-item" role="menuitem">&#128100; Pocket ID</a>
+      <a href="{{ pocket_id_url }}" target="pocketIdAdmin" class="nav-dropdown-item" role="menuitem">
+        <img src="/images/pocket-id%20icon.png" class="nav-icon" alt="" />
+        Pocket ID
+      </a>
       {% endif %}
     </div>
   </div>
