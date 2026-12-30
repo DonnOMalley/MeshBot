@@ -512,6 +512,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.87 — 2026-12-30
+
+- **Backups**: an encrypted nightly backup to the Drive's Backups folder, and a restore script for a new computer. See [Operations](docs/operations.md#backups).
+
 ### v0.13.86 — 2026-12-30
 
 - **Drive**: download a whole folder, or the whole Drive, as a ZIP. Each folder has a ⬇️ link, and **Download folder** takes the one you are in.

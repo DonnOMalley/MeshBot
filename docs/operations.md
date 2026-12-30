@@ -53,16 +53,34 @@ If Pocket ID is down or misconfigured:
 
 ## Backups
 
-Nothing in this repository backs anything up. These are what a rebuild needs:
+A nightly backup runs at 3:30 AM and saves an encrypted file to the Drive's `Backups` folder
+(`1TB_1-copy/Files/Backups`), keeping the newest 14. Set it up once with
+`./service/install_backup.sh`.
 
-| Keep | Why |
+**Save `~/.config/meshbot-backup/recovery-key.asc` somewhere off this computer.** It has no
+passphrase, and without it no backup can be opened. Anyone who has both it and a backup can read
+every secret, so don't put it on the Drive.
+
+| In the backup | Not in the backup |
 |---|---|
-| `meshbot.config` | Settings and secrets |
-| `data/`, including `data/salt.bin` | State; the salt and `EncryptionKey` together open the encrypted files |
-| A separate copy of `EncryptionKey` | Without it the encrypted files are lost |
-| External drive: `1TB_1-copy/Files` and `1TB_1-copy/media` | Drive files and event pictures |
-| Pocket ID's data folder | Accounts, passkeys, groups and clients |
+| `meshbot.config` | Drive files and event pictures on the external drive |
+| `data/`, including `data/salt.bin` | `data/tiles`, a map download cache |
+| Pocket ID's databases, uploads and settings | |
+| The web server's `Caddyfile` | |
+| Claude instructions, settings, skills, agents, hooks and memory | Claude and GitHub sign-ins |
 
-To restore: check out the repository, create `.venv` and install `requirements.txt`, put back
-`meshbot.config` and `data/`, mount the drive with the same label, then run
-`./service/install_service.sh`.
+The backups sit on the same computer's external drive. If that drive is lost with the computer, only
+a copy you downloaded elsewhere survives.
+
+| Question | Command |
+|---|---|
+| Did last night's run work? | `journalctl --user -u meshbot-backup -n 20` |
+| Back up now | `systemctl --user start meshbot-backup` |
+
+### Restoring on a new computer
+
+1. Install Python, Git, GnuPG, and Docker and Caddy if you want Pocket ID and the web server.
+2. Clone this repository.
+3. Take a backup file from the external drive (or one you downloaded) and your recovery key.
+4. Run `./service/restore.sh <backup> <recovery-key.asc>`. It does not start the bot; follow the
+   steps it prints.
