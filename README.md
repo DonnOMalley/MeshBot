@@ -552,6 +552,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.81 — 2026-12-29
+
+- **Drive keeps the menu on the main site.** Opening the Drive from www.omalleyland.com now stays there, with the full header and menu. The limited header is only on drive.omalleyland.com. Add `https://www.omalleyland.com/drive/oidc/callback` as a callback URL on the Drive's Pocket ID client.
+
 ### v0.13.80 — 2026-12-29
 
 - **Drive sign-out has its own page.** Signing out of the Drive now ends on a signed-out page at https://drive.omalleyland.com/drive/signed-out, with a button to sign in again, instead of going to the main site. Add that address as a logout callback URL on the Drive's Pocket ID client.
