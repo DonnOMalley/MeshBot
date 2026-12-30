@@ -145,6 +145,11 @@ function _flDownloadUrl(path, inline) {
   return "/api/files/download?path=" + encodeURIComponent(path) + (inline ? "&inline=1" : "");
 }
 
+// A folder and everything in it, zipped by the server as it downloads; "" is the whole Drive.
+function _flZipUrl(path) {
+  return "/api/files/zip?path=" + encodeURIComponent(path);
+}
+
 async function _flFetch(url) {
   const res = await fetch(url);
   const result = await res.json();
@@ -178,10 +183,14 @@ async function _flOpenFolder(path, push) {
     _flRenderCrumbs();
     _flRender();
     _flShowMessage(err.message, true);
+    document.getElementById("fl-download-folder").hidden = true; // there is no folder to zip
   }
 }
 
 function _flRenderCrumbs() {
+  const zip = document.getElementById("fl-download-folder");
+  zip.href = _flZipUrl(_flPath);
+  zip.hidden = !!_flResults; // search results aren't one folder; each folder in them has its own button
   const nav = document.getElementById("fl-crumbs");
   nav.replaceChildren();
   const parts = _flPath ? _flPath.split("/") : [];
@@ -319,15 +328,13 @@ function _flRow(entry) {
   act.className = "fl-col-act";
   const actions = document.createElement("div");
   actions.className = "fl-row-actions";
-  if (!entry.dir) {
-    const dl = document.createElement("a");
-    dl.className = "fl-dl";
-    dl.href = _flDownloadUrl(entry.path, false);
-    dl.title = "Download";
-    dl.setAttribute("aria-label", "Download " + entry.name);
-    dl.textContent = "⬇️";
-    actions.append(dl);
-  }
+  const dl = document.createElement("a");
+  dl.className = "fl-dl";
+  dl.href = entry.dir ? _flZipUrl(entry.path) : _flDownloadUrl(entry.path, false);
+  dl.title = entry.dir ? "Download as ZIP" : "Download";
+  dl.setAttribute("aria-label", "Download " + entry.name + (entry.dir ? " as a ZIP" : ""));
+  dl.textContent = "⬇️";
+  actions.append(dl);
   actions.append(
     _flRowButton("✏️", "Rename " + entry.name, () => _flRename(entry)),
     _flRowButton("🗑️", "Delete " + entry.name, () => _flDelete(entry)),

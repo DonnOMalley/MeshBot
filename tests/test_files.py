@@ -160,6 +160,7 @@ class FilesPageTests(unittest.TestCase):
         _member_sign_in(self.server, self.client, self.config_path, full_access=True)
         self.assertIn('href="/files"', self.client.get("/").get_data(as_text=True))
         self.assertIn('src="/static/files.js"', self.client.get("/files").get_data(as_text=True))
+        self.assertIn('id="fl-download-folder"', self.client.get("/files").get_data(as_text=True))
         res = self.client.get("/api/files?path=Archive")
         self.assertEqual(res.headers.get("Cache-Control"), "no-store")
         self.assertEqual([e["name"] for e in res.get_json()["entries"]], ["Soccer", "Budget.ods"])
