@@ -10,7 +10,6 @@ from meshtastic import channel_pb2
 
 from web.web_server import WebServer
 from web.musings_reader import MusingsReader
-from web.musing_prompt import MusingPrompt
 
 DOCUMENT: str = (
     "---\ntitle: Boats: ideas\ncategory: Hobbies\ntags: sail, wood\ncreated: 2026-12-30T09:00:00-06:00\n"
@@ -74,33 +73,21 @@ class MusingsReaderTest(unittest.TestCase):
         found: list[dict] = MusingsReader(self.folder).topics()
         self.assertEqual(["personal", "work"], sorted(t["space"] for t in found))
 
+    def test_a_linked_prompt_is_not_read(self) -> None:
+        topics: str = os.path.join(self.folder, "personal", "topics")
+        prompts: str = os.path.join(self.folder, "personal", "prompts")
+        os.makedirs(prompts)
+        with open(os.path.join(topics, "boats.md"), "w", encoding="utf-8") as file:
+            file.write(DOCUMENT)
+        outside: str = os.path.join(self.root, "secret.md")
+        with open(outside, "w", encoding="utf-8") as file:
+            file.write("secret")
+        os.symlink(outside, os.path.join(prompts, "boats.md"))
+        self.assertEqual("", MusingsReader(self.folder).topics()[0]["prompt"])
+
     def test_missing_and_empty_folders(self) -> None:
         self.assertIsNone(MusingsReader(os.path.join(self.root, "gone")).topics())
         self.assertEqual([], MusingsReader(self.folder).topics())
-
-
-class MusingPromptTest(unittest.TestCase):
-    """The prompt carries the musing and asks for questions first."""
-
-    TOPIC: dict = {
-        "space": "personal", "id": 10, "title": "A {button}", "category": "Mesh", "tags": ["web", "claude"],
-        "priority": "high", "abstract": "Copy a prompt.",
-        "entries": [{"when": "2026-12-30 15:03", "words": "add a button\nplease"}],
-    }
-
-    def test_holds_the_musing_and_the_process(self) -> None:
-        text: str = MusingPrompt().build(self.TOPIC)
-        for part in (
-            "Implement my personal musing #10: A {button}", "Tags: web, claude", "Priority: high",
-            "Copy a prompt.", "> add a button\n> please", "Ask me all of them", "CLAUDE.md", "mark 10 done",
-        ):
-            self.assertIn(part, text)
-        self.assertNotIn("Coach-Donn", text)
-
-    def test_work_musings_name_the_work_account(self) -> None:
-        text: str = MusingPrompt().build({**self.TOPIC, "space": "work", "tags": [], "entries": []})
-        self.assertIn("Coach-Donn", text)
-        self.assertIn("Tags: none", text)
 
 
 class MusingsRouteTest(unittest.TestCase):
@@ -136,7 +123,12 @@ class MusingsRouteTest(unittest.TestCase):
         os.makedirs(topics)
         with open(os.path.join(topics, "boats.md"), "w", encoding="utf-8") as file:
             file.write(DOCUMENT)
-        self.assertIn("A boat.", self.client.get("/api/musings").get_json()["topics"][0]["prompt"])
+        self.assertEqual("", self.client.get("/api/musings").get_json()["topics"][0]["prompt"])
+        prompts: str = os.path.join(self.folder, "personal", "prompts")
+        os.makedirs(prompts)
+        with open(os.path.join(prompts, "boats.md"), "w", encoding="utf-8") as file:
+            file.write("Build a boat.")
+        self.assertEqual("Build a boat.", self.client.get("/api/musings").get_json()["topics"][0]["prompt"])
 
 
 if __name__ == "__main__":

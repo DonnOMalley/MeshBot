@@ -330,7 +330,6 @@ import web.claude_runner as _claude_runner_module
 import web.storage_scanner as _storage_scanner_module
 import web.file_browser as _file_browser_module
 import web.musings_reader as _musings_reader_module
-import web.musing_prompt as _musing_prompt_module
 import web.file_action_error as _file_action_error_module
 import web.file_manager as _file_manager_module
 import web.file_zipper as _file_zipper_module
@@ -357,7 +356,6 @@ import web.drive_storage as _drive_storage_module
 importlib.reload(_drive_storage_module)
 importlib.reload(_file_browser_module)
 importlib.reload(_musings_reader_module)
-importlib.reload(_musing_prompt_module)
 importlib.reload(_file_action_error_module)
 importlib.reload(_file_manager_module)
 importlib.reload(_file_zipper_module)
@@ -379,7 +377,6 @@ from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  
 from web.drive_storage import DriveStorage  # noqa: E402
 from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
 from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
-from web.musing_prompt import MusingPrompt  # noqa: E402  (after the reload on purpose)
 from web.file_action_error import FileActionError  # noqa: E402  (after the reload on purpose)
 from web.file_manager import FileManager  # noqa: E402  (after the reload on purpose)
 from web.file_zipper import FileZipper  # noqa: E402  (after the reload on purpose)
@@ -2789,8 +2786,7 @@ class WebServer:
                 if topics is None:
                     result = self._no_store(jsonify({"error": _MUSINGS_UNAVAILABLE})), 503
                 else:
-                    writer: MusingPrompt = MusingPrompt()
-                    result = self._no_store(jsonify({"topics": [{**t, "prompt": writer.build(t)} for t in topics]}))
+                    result = self._no_store(jsonify({"topics": topics}))
             return result
 
         @self._app.route("/api/storage", methods=["GET"])

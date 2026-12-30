@@ -3,7 +3,12 @@ from __future__ import annotations
 
 import os
 
-from common.constants import _MUSINGS_PRIORITIES, _MUSINGS_SPACES, _MUSINGS_TOPICS_SUBDIR
+from common.constants import (
+    _MUSINGS_PRIORITIES,
+    _MUSINGS_PROMPTS_SUBDIR,
+    _MUSINGS_SPACES,
+    _MUSINGS_TOPICS_SUBDIR,
+)
 
 
 class MusingsReader:
@@ -11,7 +16,8 @@ class MusingsReader:
 
     The format is written by the musings-agent's ``store.py``: a front matter
     block, an ``## Abstract`` section and an ``## Entries`` section holding one
-    ``### <time>`` heading and quoted words per entry. Symlinks are skipped, so
+    ``### <time>`` heading and quoted words per entry. A topic's Claude Code
+    prompt is the file of the same name in ``prompts``. Symlinks are skipped, so
     nothing outside the folder is ever read.
     """
 
@@ -63,7 +69,20 @@ class MusingsReader:
                 for item in found:
                     topic: dict | None = self._read(item)
                     if topic is not None:
-                        result.append({**topic, "space": space})
+                        result.append({**topic, "space": space, "prompt": self._prompt(parent, item.name)})
+        return result
+
+    def _prompt(self, parent: str, name: str) -> str:
+        """The topic's prompt, or "" while the musings-agent has not written one."""
+        result: str = ""
+        folder: str = os.path.join(parent, _MUSINGS_PROMPTS_SUBDIR)
+        path: str = os.path.join(folder, name)
+        if not os.path.islink(folder) and not os.path.islink(path) and os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as file:
+                    result = file.read()
+            except (OSError, UnicodeDecodeError):
+                result = ""
         return result
 
     def _read(self, item: os.DirEntry) -> dict | None:
