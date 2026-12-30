@@ -8,3 +8,6 @@
 .mu-abstract { white-space: pre-wrap; }
 .mu-entry { border-left: 3px solid var(--accent); padding-left: 10px; margin: 10px 0; white-space: pre-wrap; }
 .mu-topic summary { cursor: pointer; }
+.mu-id { color: var(--muted); font-family: var(--mono); }
+.mu-badge { border: 1px solid var(--accent); border-radius: 4px; padding: 1px 6px; font-size: 12px; white-space: nowrap; }
+.mu-done .mu-abstract { color: var(--muted); }

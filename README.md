@@ -512,6 +512,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.91 — 2026-12-30
+
+- **Musings page**: each musing shows its number, and finished ones are marked **Done**, with an Open / Done filter. Search `#5` to find musing 5. Mark them by voice with musings-agent 0.1.4; the page stays read-only.
+
 ### v0.13.90 — 2026-12-30
 
 - **Pi-Hole Admin** is back in the Administration menu. Musings and Pocket ID stay in the O'Malley Land menu.
