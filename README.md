@@ -512,6 +512,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.96 — 2026-12-30
+
+- **Musings page**: opens on open personal musings, sorted by priority (urgent, high, medium, low, none), with the newest update first within a priority. A new **Sort by** control also sorts by newest or oldest update, number or title. A `#5` search now finds that musing whatever the filters are set to.
+
 ### v0.13.95 — 2026-12-30
 
 - **Musings page**: **Copy Claude Code prompt** now copies a prompt written for that musing: a goal, requirements and the questions to answer, then the usual process and your own words. Needs musings-agent 0.1.6.

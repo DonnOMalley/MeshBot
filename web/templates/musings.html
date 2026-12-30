@@ -22,11 +22,11 @@
           <select id="mu-space" aria-label="Work or personal">
             <option value="">Work and personal</option>
             <option value="work">Work</option>
-            <option value="personal">Personal</option>
+            <option value="personal" selected>Personal</option>
           </select>
           <select id="mu-status" aria-label="Open or done">
             <option value="">Open and done</option>
-            <option value="open">Open</option>
+            <option value="open" selected>Open</option>
             <option value="done">Done</option>
           </select>
           <select id="mu-priority" aria-label="Priority">
@@ -36,6 +36,13 @@
             <option value="medium">Medium</option>
             <option value="low">Low</option>
             <option value="none">None</option>
+          </select>
+          <select id="mu-sort" aria-label="Sort by">
+            <option value="priority" selected>Sort: priority</option>
+            <option value="newest">Sort: newest update</option>
+            <option value="oldest">Sort: oldest update</option>
+            <option value="number">Sort: number</option>
+            <option value="title">Sort: title</option>
           </select>
           <select id="mu-category" aria-label="Category"></select>
           <select id="mu-tag" aria-label="Tag"></select>
