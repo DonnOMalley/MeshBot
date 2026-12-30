@@ -12,7 +12,7 @@ flowchart TB
             caddy["Caddy"]
             site["site, bot, MQTT hub"]
             drive["Drive"]
-            priv["private apps"]
+            priv["admin app"]
             idp["Pocket ID"]
             immich["Immich"]
             disks[("Data drives")]
@@ -28,21 +28,21 @@ flowchart TB
     cf --> caddy
     caddy --> site
     caddy --> drive
+    caddy --> priv
     caddy --> idp
     caddy --> immich
     gw -->|MQTT| site
     disks --> backup
-    you["You, away from home"] -->|Tailscale| priv
-    you -->|Tailscale| lap
+    you["You, away from home"] -->|Tailscale| lap
 ```
 
 | What | Where | Why |
 |---|---|---|
-| Public site, bot, hub, Drive, private apps, Immich, Pocket ID | A small x86 mini PC (Intel N100/N150 class, 16 GB, SSD) | Frees production from your development laptop; low power; runs Docker and Immich comfortably |
+| Public site, bot, hub, Drive, admin app, Immich, Pocket ID | A small x86 mini PC (Intel N100/N150 class, 16 GB, SSD) | Frees production from your development laptop; low power; runs Docker and Immich comfortably |
 | Radio gateway | A Raspberry Pi beside the antenna | Put the radio where reception is best; server work never touches it |
 | Claude page | The laptop, where the sessions are | It only makes sense beside `~/.claude` |
 | Public entry | Cloudflare and Caddy, as now | Already works |
-| Private entry | Tailscale (or Cloudflare Access) | Console, storage and Claude need not be on the public internet; the Drive stays public behind Pocket ID |
+| Private entry | Tailscale (or Cloudflare Access) | For the Claude page. The Drive and administration stay public behind Pocket ID |
 | Backups | Nightly to a second drive, plus an off-site copy | Photos and files cannot be recreated |
 
 Not recommended: moving the site to a cloud server. The radio and the large files are at home, so
@@ -55,7 +55,8 @@ link is down. A tiny external uptime check is the useful cloud piece.
 ## Deploying
 
 Run the services as systemd units or one Docker Compose file, from a **release checkout or tagged
-image**, never from the folder you are editing. A small deploy script (fetch tag, test, restart one
+image**, never from the folder you are editing, and serve the web apps with a production WSGI
+server (waitress or gunicorn) instead of Werkzeug's development server. A small deploy script (fetch tag, test, restart one
 service, check health) replaces `reload_web.sh`.
 
 ## Backups (do this before anything else)
