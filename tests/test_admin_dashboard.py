@@ -14,7 +14,6 @@ from meshtastic import channel_pb2
 import web.web_server as web_server_module  # first: it reloads web.pihole_client on import
 from web.web_server import WebServer
 from web.pihole_client import PiholeClient
-from tests.test_files import _member_sign_in
 
 USERNAME: str = "donn"
 PASSWORD: str = "admin only"
@@ -108,8 +107,7 @@ class AdminDashboardPageTests(unittest.TestCase):
         self.dir: str = tempfile.mkdtemp()
         config_path: str = os.path.join(self.dir, "meshbot.config")
         with open(config_path, "w", encoding="utf-8") as f:
-            f.write(f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\nPiholeEnabled = yes\n"
-                    "DriveOidcClientId = drive-client\nDriveOidcClientSecret = s3cret\n")
+            f.write(f"[meshbot]\nbot_name = TestBot\nAdminUsername = {USERNAME}\nAdminPassword = {PASSWORD}\nPiholeEnabled = yes\n")
         self.config_path: str = config_path
         channel = channel_pb2.Channel()
         channel.settings.name = "Test"
@@ -129,10 +127,6 @@ class AdminDashboardPageTests(unittest.TestCase):
             data["next"] = next_path
         return self.client.post("/admin/login", data=data)
 
-    def _sign_in_as_member(self) -> None:
-        """An admin who is also in the O'Malley Land group, so that menu shows."""
-        _member_sign_in(self.server, self.client, self.config_path, full_access=True)
-
     def test_signed_out(self) -> None:
         res = self.client.get("/admin")
         self.assertEqual(res.status_code, 302)
@@ -151,7 +145,7 @@ class AdminDashboardPageTests(unittest.TestCase):
         self.assertEqual(self.client.get("/admin/login").headers["Location"], "/admin")
 
     def test_dashboard_page_and_menu(self) -> None:
-        self._sign_in_as_member()
+        self._sign_in()
         html: str = self.client.get("/admin").get_data(as_text=True)
         for needle in ('src="/static/admin.js"', 'href="/claude"', 'href="/storage"', 'target="piholeAdmin"'):
             self.assertIn(needle, html)
@@ -172,7 +166,7 @@ class AdminDashboardPageTests(unittest.TestCase):
             f.write(text)
 
     def test_pihole_flag_off_hides_it(self) -> None:
-        self._sign_in_as_member()
+        self._sign_in()
         for value in ("no", "0", "false", ""):
             self._set_pihole_enabled(value)
             html: str = self.client.get("/admin").get_data(as_text=True)
@@ -188,7 +182,7 @@ class AdminDashboardPageTests(unittest.TestCase):
             self._set_pihole_enabled("yes")
 
     def test_pihole_no_url_hides_it(self) -> None:
-        self._sign_in_as_member()
+        self._sign_in()
         with patch.object(web_server_module, "PIHOLE_API_URL", ""):
             html: str = self.client.get("/admin").get_data(as_text=True)
         self.assertNotIn("Pi-Hole Admin", html)
