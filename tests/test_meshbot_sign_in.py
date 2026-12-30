@@ -55,7 +55,9 @@ class MeshBotSignInTests(unittest.TestCase):
     def test_sign_out(self) -> None:
         self._sign_in()
         reply = self.client.get("/oidc/logout", base_url=MAIN)
-        self.assertEqual(reply.headers["Location"], f"{ISSUER}/logout")
+        sent: dict = parse_qs(urlsplit(reply.headers["Location"]).query)
+        self.assertEqual(sent["prompt"], ["none"])
+        self.assertEqual(sent["redirect_uri"], [f"{MAIN}/oidc/callback"])
         self.assertIn("/oidc/login", self._header())
 
     def test_never_returns_to_another_site(self) -> None:

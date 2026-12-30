@@ -69,6 +69,7 @@ class DrivePocketIdTests(unittest.TestCase):
         return _reply({
             "authorization_endpoint": f"{ISSUER}/authorize",
             "token_endpoint": f"{ISSUER}/token",
+            "end_session_endpoint": f"{ISSUER}/api/oidc/end-session",
         })
 
     def _post(self, url: str, **kwargs) -> MagicMock:
@@ -128,7 +129,47 @@ class DrivePocketIdTests(unittest.TestCase):
         self.assertEqual(self._finish().headers["Location"], "/files")
         self.assertEqual(self._listing_status(), 200)
         reply = self.client.get("/drive/logout", base_url=DRIVE)
-        self.assertEqual(reply.headers["Location"], f"{ISSUER}/logout")
+        self.assertTrue(reply.headers["Location"].startswith(f"{ISSUER}/authorize?"))
+        self.assertEqual(self._listing_status(), 403)
+
+    def _sign_out(self) -> dict:
+        self._finish()
+        location: str = self.client.get("/drive/logout", base_url=DRIVE).headers["Location"]
+        sent: dict = {key: value[0] for key, value in parse_qs(urlsplit(location).query).items()}
+        self.claims["nonce"] = sent["nonce"]
+        return sent
+
+    def _callback(self, **query: str):
+        return self.client.get("/drive/oidc/callback", base_url=DRIVE, query_string=query)
+
+    def test_sign_out_ends_the_pocket_id_session_and_comes_home(self) -> None:
+        sent: dict = self._sign_out()
+        self.assertEqual(sent["prompt"], "none")
+        location: str = self._callback(code="abc", state=sent["state"]).headers["Location"]
+        self.assertTrue(location.startswith(f"{ISSUER}/api/oidc/end-session?"))
+        query: dict = parse_qs(urlsplit(location).query)
+        self.assertEqual(query["id_token_hint"], [_token(self.claims)])
+        self.assertEqual(query["client_id"], ["drive-client"])
+        self.assertEqual(query["post_logout_redirect_uri"], ["https://www.omalleyland.com/"])
+        self.assertEqual(self._listing_status(), 403)
+
+    def test_sign_out_when_pocket_id_is_already_signed_out_comes_home(self) -> None:
+        sent: dict = self._sign_out()
+        reply = self._callback(error="login_required", state=sent["state"])
+        self.assertEqual(reply.headers["Location"], "https://www.omalleyland.com/")
+
+    def test_a_sign_out_answer_never_signs_in(self) -> None:
+        sent: dict = self._sign_out()
+        for state in ("forged", sent["state"]):
+            reply = self._callback(code="abc", state=state)
+            self.assertEqual(self._listing_status(), 403, state)
+        self.assertEqual(reply.status_code, 401, "the pending sign-out is used once")
+
+    def test_sign_out_while_pocket_id_is_down_comes_home(self) -> None:
+        self._finish()
+        with patch("web.pocket_id.requests.get", side_effect=requests.ConnectionError("down")):
+            reply = self.client.get("/drive/logout", base_url=DRIVE)
+        self.assertEqual(reply.headers["Location"], "https://www.omalleyland.com/")
         self.assertEqual(self._listing_status(), 403)
 
     def test_sign_out_without_pocket_id_goes_home(self) -> None:

@@ -317,7 +317,7 @@ A second, narrower login for managing the mesh, set as `MeshAdminUsername` and `
 
 ### MeshBot sign-in
 
-The **Sign in** button at the top of every page on the main site signs you in through **Pocket ID** and brings you back to the page you were on. Your name and a red **Sign out** button then show in the header (the name is hidden on phones). Sign-out also signs you out of Pocket ID.
+The **Sign in** button at the top of every page on the main site signs you in through **Pocket ID** and brings you back to the page you were on. Your name and a red **Sign out** button then show in the header (the name is hidden on phones). Sign-out also signs you out of Pocket ID, without showing its sign-out screen, and returns you to https://www.omalleyland.com/.
 
 **Who sees what.** While the client is set up:
 
@@ -331,16 +331,16 @@ Everything else is refused by the server, not just hidden from the menu: pages g
 
 `AdminUsername` / `AdminPassword` do not work while the client is set up; `/admin/login` goes to Pocket ID instead. If Pocket ID is down, blank either client key to get the password login back. The Drive's host name keeps its own sign-in. Group changes apply at the next sign-in.
 
-**Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://www.omalleyland.com/oidc/callback`, and set `MeshBotOidcClientId` and `MeshBotOidcClientSecret` in `meshbot.config`. The button shows once both are set. To limit who can sign in, choose the client's allowed user groups in Pocket ID. A sign-in lasts 12 hours, and changing either key signs everyone out.
+**Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://www.omalleyland.com/oidc/callback` and logout callback URL `https://www.omalleyland.com/`, and set `MeshBotOidcClientId` and `MeshBotOidcClientSecret` in `meshbot.config`. The button shows once both are set. To limit who can sign in, choose the client's allowed user groups in Pocket ID. A sign-in lasts 12 hours, and changing either key signs everyone out.
 
 ### Drive sign-in
 
 The **Drive** (the Files page) is signed in to through **Pocket ID**, so you can open your files without the site admin login. It opens no Administration pages. While Pocket ID is set up, a signed-in site admin can use the Drive too.
 
 - There is no sign-in page: opening `/files` or `/drive/login` while signed out goes straight to Pocket ID and comes back to the Files page. On other host names it goes to drive.omalleyland.com first. A page with a **Sign in with Pocket ID** button appears only when a sign-in fails or Pocket ID can't be reached.
-- The **O'Malley Land** menu holds **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). It shows only to members of the Pocket ID group `omalleyland` who have signed in to MeshBot, admins included; without `MeshBotOidcClientId` and `MeshBotOidcClientSecret` it shows to no one. Drive and Photos each keep their own sign-in, and hiding the menu doesn't change who can use them. **Sign out** is the red button beside **Refresh** on the Files page: it ends the Drive session and, after a Pocket ID sign-in, goes to https://id.omalleyland.com/logout to sign out of Pocket ID too.
+- The **O'Malley Land** menu holds **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). It shows only to members of the Pocket ID group `omalleyland` who have signed in to MeshBot, admins included; without `MeshBotOidcClientId` and `MeshBotOidcClientSecret` it shows to no one. Drive and Photos each keep their own sign-in, and hiding the menu doesn't change who can use them. **Sign out** is the red button beside **Refresh** on the Files page: it ends the Drive session and, after a Pocket ID sign-in, signs out of Pocket ID too, then returns you to https://www.omalleyland.com/.
 - **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **O'Malley Land** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
-- **Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://drive.omalleyland.com/drive/oidc/callback`, and set `DriveOidcClientId` and `DriveOidcClientSecret`. Everyone with a Pocket ID account gets in, with full use of the Drive, including upload, rename and delete, so only create accounts for people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once.
+- **Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://drive.omalleyland.com/drive/oidc/callback` and logout callback URL `https://www.omalleyland.com/`, and set `DriveOidcClientId` and `DriveOidcClientSecret`. Everyone with a Pocket ID account gets in, with full use of the Drive, including upload, rename and delete, so only create accounts for people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once.
 - With either key blank the Drive is closed to everyone, admin included: the O'Malley Land menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 - The old `FileAccessUsername` and `FileAccessPassword` keys are no longer read.
 
@@ -551,6 +551,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.79 — 2026-12-29
+
+- **Sign out goes straight home.** Signing out of MeshBot or the Drive also signs out of Pocket ID without its sign-out screen, then returns to https://www.omalleyland.com/. Add that address as a logout callback URL on both Pocket ID clients.
 
 ### v0.13.78 — 2026-12-29
 
