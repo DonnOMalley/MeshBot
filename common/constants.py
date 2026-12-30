@@ -798,6 +798,13 @@ _MESHBOT_SCOPES: str = _POCKET_ID_SCOPES + " groups"
 _MESHBOT_FULL_ACCESS_GROUP: str = "meshbot_admin"
 # Members are the only ones shown the O'Malley Land menu.
 _OMALLEY_LAND_GROUP: str = "omalleyland"
+# The signed-in user's own account details, as Pocket ID gave them at sign-in.
+_MESHBOT_PROFILE_PATH: str = "/profile"
+_MESHBOT_PROFILE_CLAIMS: tuple[str, ...] = (
+    "name", "preferred_username", "email", "given_name", "family_name", "picture",
+)
+# Where the user changes those details.
+_POCKET_ID_ACCOUNT_URL: str = _POCKET_ID_ISSUER + "/settings/account"
 # The limited view: the only addresses open to everyone else. Anything not
 # listed is refused, so a new page starts out hidden.
 _LIMITED_VIEW_PATHS: tuple[str, ...] = (
@@ -807,6 +814,8 @@ _LIMITED_VIEW_PATHS: tuple[str, ...] = (
     # Sign-ins. The verification-code page has its own passkey.
     _MESHBOT_LOGIN_PATH, _MESHBOT_CALLBACK_PATH, _MESHBOT_LOGOUT_PATH,
     "/admin/login", "/admin/logout", "/mfa", "/mfa/code", "/mfa/release",
+    # A signed-in user's own account details.
+    _MESHBOT_PROFILE_PATH,
 )
 _LIMITED_VIEW_PATH_PREFIXES: tuple[str, ...] = (
     "/survival/manual/", "/static/", "/images/",

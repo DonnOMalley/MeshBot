@@ -52,6 +52,16 @@ class MeshBotSignInTests(unittest.TestCase):
         self.assertIn('href="/oidc/logout"', header)
         self.assertNotIn("/oidc/login", header)
 
+    def test_profile_after_signing_in(self) -> None:
+        self._sign_in("/profile", groups=("selbtoria",))
+        html: str = self.client.get("/profile", base_url=MAIN).get_data(as_text=True)
+        self.assertIn("<strong>Name:</strong> Donn", html)
+        self.assertIn("<strong>Groups:</strong> selbtoria", html)
+
+    def test_profile_needs_a_sign_in(self) -> None:
+        reply = self.client.get("/profile", base_url=MAIN)
+        self.assertEqual(reply.headers["Location"], "/oidc/login?next=/profile")
+
     def test_sign_out(self) -> None:
         self._sign_in()
         reply = self.client.get("/oidc/logout", base_url=MAIN)

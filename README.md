@@ -333,6 +333,10 @@ Everything else is refused by the server, not just hidden from the menu: pages g
 
 **Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://www.omalleyland.com/oidc/callback` and logout callback URL `https://www.omalleyland.com/`, and set `MeshBotOidcClientId` and `MeshBotOidcClientSecret` in `meshbot.config`. The button shows once both are set. To limit who can sign in, choose the client's allowed user groups in Pocket ID. A sign-in lasts 12 hours, and changing either key signs everyone out.
 
+### Your profile
+
+Once signed in to MeshBot, your name at the top of every page (an icon on a phone) opens **/profile**: the name, username, email, picture and groups Pocket ID gave at your last sign-in, with a link to manage your account in Pocket ID.
+
 ### Drive sign-in
 
 The **Drive** (the Files page) is signed in to through **Pocket ID**, so you can open your files without the site admin login. It opens no Administration pages. While Pocket ID is set up, a signed-in site admin can use the Drive too.
@@ -551,6 +555,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.82 — 2026-12-29
+
+- **Your profile.** Your name at the top of the page now links to your account details from Pocket ID.
 
 ### v0.13.81 — 2026-12-29
 

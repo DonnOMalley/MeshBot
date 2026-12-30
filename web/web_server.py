@@ -140,6 +140,9 @@ from common.constants import (
     _FILE_ACCESS_SIGNED_OUT_REDIRECT,
     _PHOTOS_URL,
     _DRIVE_HOST,
+    _MESHBOT_PROFILE_CLAIMS,
+    _MESHBOT_PROFILE_PATH,
+    _POCKET_ID_ACCOUNT_URL,
     _DRIVE_VIEW_PATHS,
     _DRIVE_VIEW_PATH_PREFIXES,
     _DRIVE_HOST_HOME,
@@ -1293,6 +1296,11 @@ class WebServer:
                 "omalley_land": isinstance(groups, list) and _OMALLEY_LAND_GROUP in groups,
                 "selbtoria": isinstance(groups, list) and _SELBTORIA_GROUP in [str(g).casefold() for g in groups],
             }
+            if app.session_key == _MESHBOT_SESSION_KEY:
+                session[app.session_key]["profile"] = {
+                    **{key: str(claims[key]) for key in _MESHBOT_PROFILE_CLAIMS if claims.get(key)},
+                    "groups": sorted(str(g) for g in groups) if isinstance(groups, list) else [],
+                }
             result = redirect(str(pending.get("next", app.default_next)))
         return result
 
@@ -2259,6 +2267,25 @@ class WebServer:
         @self._app.route(_MESHBOT_CALLBACK_PATH)
         def meshbot_callback():
             return self._pocket_id_finish(self._meshbot_app)
+
+        @self._app.route(_MESHBOT_PROFILE_PATH)
+        def meshbot_profile() -> Response:
+            result: Response
+            profile: object = None
+            if self._has_pocket_id_session(self._meshbot_app):
+                profile = session[_MESHBOT_SESSION_KEY].get("profile")
+            if self._pocket_id(self._meshbot_app) is None:
+                result = redirect(_MESHBOT_HOME)
+            elif not isinstance(profile, dict):
+                # Signed out, or signed in before the details were kept: ask Pocket ID.
+                result = redirect(f"{_MESHBOT_LOGIN_PATH}?next={_MESHBOT_PROFILE_PATH}")
+            else:
+                html: str = render_template(
+                    "profile.html", bot_name=self._bot_name, bot_description=self._bot_description,
+                    profile=profile, account_url=_POCKET_ID_ACCOUNT_URL,
+                )
+                result = self._no_store(Response(html, mimetype="text/html"))
+            return result
 
         @self._app.route(_MESHBOT_LOGOUT_PATH)
         def meshbot_logout():

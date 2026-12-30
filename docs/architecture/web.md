@@ -41,6 +41,7 @@ is only on `/nodes`.
 | Content | `/joy`, `/history`, `/survival` | `/api/joy*`, `/api/history-*`, `/api/today-in-history` | Anyone |
 | Events | `/events` | `/api/events*`, `/events/<id>/...` | View and submit: anyone. Publish and edit: organizer passcode |
 | Mesh admin | `/mesh-admin/login`, Purge on `/nodes` | `/api/mesh-admin/*` | Mesh admin or site admin |
+| Profile | `/profile` | | MeshBot Pocket ID sign-in |
 | Drive | `/files`, `/drive/login`, `/drive/logout`, `/drive/oidc/*` | `/api/files*` | Pocket ID sign-in or site admin |
 | Administration | `/admin`, `/admin/login`, `/console`, `/storage` | `/api/console`, `/api/storage*`, `/api/pihole` | Site admin |
 | Claude | `/claude` | `/api/claude/*` | Site admin |
@@ -63,8 +64,8 @@ flowchart LR
 - Passwords come from `meshbot.config` and are read on each check, so changes apply at once.
 - State is a signed Flask session cookie. The signing key is made at startup: a restart signs
   everyone out, a hot reload does not.
-- The Drive has no password of its own. It uses Pocket ID (OpenID Connect with PKCE), which answers
-  only on the Drive's host name, so other host names send the browser there first. Every Pocket ID
+- The Drive has no password of its own. It uses Pocket ID (OpenID Connect with PKCE), on the Drive's
+  host name or on the main site; other host names send the browser to the main site first. Every Pocket ID
   account gets full use of the Drive. A sign-in lasts 12 hours.
 - With Pocket ID not set up, the Drive is closed to everyone, site admin included.
 - On the Drive's host name, pages outside the Drive redirect to `/files` and other requests are

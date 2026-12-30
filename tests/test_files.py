@@ -281,6 +281,19 @@ class DriveLoginTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/files/search?q=roster", base_url=base).status_code, 200)
         self.assertEqual(self.client.get("/nodes", base_url=base).status_code, 302)
 
+    def test_profile_shows_the_account_details(self) -> None:
+        _member_sign_in(self.server, self.client, self.config_path)
+        self.assertIn('href="/profile"', self.client.get("/").get_data(as_text=True))
+        # A sign-in from before the details were kept asks Pocket ID again.
+        self.assertEqual(self.client.get("/profile").headers["Location"], "/oidc/login?next=/profile")
+        with self.client.session_transaction() as stored:
+            stored["meshbot_sso"] = {
+                **stored["meshbot_sso"], "profile": {"email": "pat@example.com", "groups": ["omalleyland"]},
+            }
+        html: str = self.client.get("/profile").get_data(as_text=True)
+        self.assertIn("pat@example.com", html)
+        self.assertIn("omalleyland", html)
+
     def test_drive_host_shows_only_the_files(self) -> None:
         base: str = "https://drive.omalleyland.com"
         self._drive_sign_in(base)

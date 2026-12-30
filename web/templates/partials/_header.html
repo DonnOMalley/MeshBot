@@ -26,12 +26,15 @@
     <span class="bot-description">{{ bot_description }}</span>
   </div>
   <div class="header-right">
-    {% if active_page not in ['about', 'survival', 'dm', 'admin_login', 'mesh_admin_login', 'drive_login', 'meshbot_login'] %}
+    {% if active_page not in ['about', 'survival', 'dm', 'admin_login', 'mesh_admin_login', 'drive_login', 'meshbot_login', 'profile'] %}
     <span id="refresh-label">Auto-refresh: …</span>
     <button onclick="refreshAll()">&#8635; Refresh</button>
     {% endif %}
-    {% if meshbot_user_name %}
-    <span class="header-user" title="Signed in with Pocket ID">{{ meshbot_user_name }}</span>
+    {% if meshbot_signed_in %}
+    <a href="/profile" class="header-user" title="Your profile" aria-label="Your profile">
+      <span aria-hidden="true">&#128100;</span>
+      <span class="header-user-name">{{ meshbot_user_name or 'Profile' }}</span>
+    </a>
     {% endif %}
     {% if meshbot_signed_in %}
     <a href="/oidc/logout" class="header-signout" title="Sign out of MeshBot and Pocket ID">&#128682; Sign out</a>
