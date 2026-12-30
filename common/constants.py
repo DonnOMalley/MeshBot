@@ -850,6 +850,13 @@ _DRIVE_HOST_PATHS: tuple[str, ...] = (
 )
 _DRIVE_HOST_PATH_PREFIXES: tuple[str, ...] = ("/api/files/", "/static/", "/images/")
 # endregion Drive login
+
+# region Musings
+# The musings-agent writes to this top folder of the Drive. In the Drive only
+# site admins (and Drive sessions in the admin group) see it, and nobody can change it.
+_MUSINGS_SUBDIR: str = "musings"
+_MUSINGS_PROTECTED_MESSAGE: str = "The musings folder is read-only."
+# endregion Musings
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same
 # code at the same time on bots that share EncryptionKey, which is mixed into

@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from common.constants import _FILES_INDEX_CACHE_SECONDS, _FILES_SEARCH_MAX_RESULTS
+from common.constants import _FILES_INDEX_CACHE_SECONDS, _FILES_SEARCH_MAX_RESULTS, _MUSINGS_SUBDIR
 
 
 class FileBrowser:
@@ -149,11 +149,24 @@ class FileBrowser:
         with self._lock:
             self._index, self._index_time = [], 0.0
 
-    def listing(self, rel: str) -> dict | None:
+    def is_protected(self, rel: str) -> bool:
+        """True when *rel* is the musings folder or anything inside it.
+
+        Symlinks are resolved first, so a link into the folder counts too.
+
+        Args:
+            rel: Root-relative path.
+        """
+        path: str | None = self.resolve(rel)
+        top: str = "" if path is None else self._relative(path).split("/")[0]
+        return top.casefold() == _MUSINGS_SUBDIR.casefold()
+
+    def listing(self, rel: str, show_protected: bool = False) -> dict | None:
         """Contents of one folder.
 
         Args:
             rel: Root-relative folder path; "" is the root.
+            show_protected: Include the musings folder.
 
         Returns:
             ``{"path": <root-relative path>, "entries": [...]}``, or None when the
@@ -161,26 +174,30 @@ class FileBrowser:
         """
         folder: str | None = self.resolve(rel)
         result: dict | None = None
-        if folder is not None and os.path.isdir(folder):
+        if folder is not None and os.path.isdir(folder) and (show_protected or not self.is_protected(rel)):
             entries: list[dict] | None = self._scan(folder)
             if entries is not None:
+                if not show_protected:
+                    entries = [e for e in entries if not self.is_protected(str(e["path"]))]
                 result = {"path": self._relative(folder), "entries": entries}
         return result
 
-    def file_path(self, rel: str) -> str | None:
+    def file_path(self, rel: str, show_protected: bool = False) -> str | None:
         """Absolute path of a regular file inside the root, or None if there is no such file.
 
         Args:
             rel: Root-relative file path.
+            show_protected: Allow files in the musings folder.
         """
-        path: str | None = self.resolve(rel)
+        path: str | None = self.resolve(rel) if show_protected or not self.is_protected(rel) else None
         return path if path is not None and os.path.isfile(path) else None
 
-    def search(self, query: str) -> dict:
+    def search(self, query: str, show_protected: bool = False) -> dict:
         """Files and folders whose name contains *query* (ignoring case).
 
         Args:
             query: Text to look for in names.
+            show_protected: Include the musings folder.
 
         Returns:
             ``{"results": [...], "total": <all matches>, "truncated": bool}``, with
@@ -188,6 +205,8 @@ class FileBrowser:
         """
         needle: str = query.strip().casefold()
         matches: list[dict] = [e for e in self._snapshot() if needle in str(e["name"]).casefold()]
+        if not show_protected:
+            matches = [e for e in matches if not self.is_protected(str(e["path"]))]
         matches.sort(key=lambda e: (not e["dir"], str(e["path"]).casefold()))
         result: dict = {
             "results": matches[:_FILES_SEARCH_MAX_RESULTS],

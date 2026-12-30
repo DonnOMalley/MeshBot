@@ -182,7 +182,6 @@ from common.constants import (
     _POCKET_ID_SILENT_PROMPT,
     _POCKET_ID_NAME_CLAIMS,
     _POCKET_ID_PENDING_KEY,
-    _POCKET_ID_SCOPES,
     _POCKET_ID_SESSION_KEY,
     _POCKET_ID_SESSION_SECONDS,
     _CLAUDE_ALLOW_BYPASS_CONFIG_KEY,
@@ -719,7 +718,7 @@ class WebServer:
             session_key=_POCKET_ID_SESSION_KEY, pending_key=_POCKET_ID_PENDING_KEY,
             default_next=_FILE_ACCESS_DEFAULT_NEXT, off_path=_FILE_ACCESS_LOGIN_PATH,
             elsewhere_url=_FILE_ACCESS_LOGIN_PATH, title=_FILE_ACCESS_LOGIN_TITLE,
-            text=_FILE_ACCESS_LOGIN_TEXT, page_id=_FILE_ACCESS_LOGIN_PAGE_ID, scopes=_POCKET_ID_SCOPES,
+            text=_FILE_ACCESS_LOGIN_TEXT, page_id=_FILE_ACCESS_LOGIN_PAGE_ID, scopes=_MESHBOT_SCOPES,
             signed_out_url=_FILE_ACCESS_SIGNED_OUT_REDIRECT,
         )
         self._meshbot_app = PocketIdApp(
@@ -1332,6 +1331,13 @@ class WebServer:
         signs its users out of the Drive.
         """
         return self._drive_enabled() and (self._has_pocket_id_session(self._drive_app) or self._is_admin())
+
+    def _may_see_musings(self) -> bool:
+        """True for a site admin, and for a Drive sign-in by a member of the admin group."""
+        return self._is_admin() or (
+            self._has_pocket_id_session(self._drive_app)
+            and bool(session[self._drive_app.session_key].get("full_access"))
+        )
 
     def _file_access_auth_error(self) -> tuple[Response, int]:
         """The 403 returned when a Drive API request is not signed in (or the Drive is off)."""
@@ -2807,7 +2813,9 @@ class WebServer:
             elif not self._files.available:
                 result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:
-                listing: dict | None = self._files.listing(request.args.get(_FILES_QUERY_PATH, ""))
+                listing: dict | None = self._files.listing(
+                    request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings()
+                )
                 if listing is None:
                     result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
                 else:
@@ -2825,7 +2833,7 @@ class WebServer:
             elif len(query) < _FILES_SEARCH_MIN_CHARS:
                 result = self._no_store(jsonify({"error": _FILES_SEARCH_TOO_SHORT})), 400
             else:
-                result = self._no_store(jsonify(self._files.search(query)))
+                result = self._no_store(jsonify(self._files.search(query, self._may_see_musings())))
             return result
 
         @self._app.route("/api/files/download", methods=["GET"])
@@ -2836,7 +2844,9 @@ class WebServer:
             elif not self._files.available:
                 result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:
-                path: str | None = self._files.file_path(request.args.get(_FILES_QUERY_PATH, ""))
+                path: str | None = self._files.file_path(
+                    request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings()
+                )
                 if path is None:
                     result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
                 else:
