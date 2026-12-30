@@ -19,6 +19,7 @@ from web.file_browser import FileBrowser
 from web.web_server import WebServer
 
 DRIVE: str = "https://drive.omalleyland.com"
+MAIN: str = "https://www.omalleyland.com"
 ISSUER: str = "https://id.omalleyland.com"
 
 
@@ -95,7 +96,9 @@ class DrivePocketIdTests(unittest.TestCase):
         reply = self.client.get("/drive/login", base_url=DRIVE)
         self.assertEqual(reply.status_code, 302)
         self.assertTrue(reply.headers["Location"].startswith(f"{ISSUER}/authorize?"))
-        self.assertEqual(self.client.get("/drive/login").headers["Location"], f"{DRIVE}/files")
+        self.assertEqual(self.client.get("/drive/login").headers["Location"], f"{MAIN}/drive/login?next=/files")
+        start: str = self.client.get("/drive/login", base_url=MAIN).headers["Location"]
+        self.assertEqual(parse_qs(urlsplit(start).query)["redirect_uri"], [f"{MAIN}/drive/oidc/callback"])
 
     def test_signed_in_login_goes_to_the_files(self) -> None:
         self._finish()

@@ -740,12 +740,13 @@ _FILE_ACCESS_LOGIN_TEXT: str = "Sign in to use O'Malley Land: your files on the 
 _FILE_ACCESS_AUTH_REQUIRED: str = "Sign in to the Drive to see this."
 _FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set DriveOidcClientId and DriveOidcClientSecret in meshbot.config to turn it on."
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
-# Signing out of the Drive, or out of Pocket ID from it, ends up on this page on
-# the Drive's own host. It must be a logout callback URL on the Drive's client.
+# Signing out on the Drive's host name ends up on this page there (from the main
+# site it goes to the main site). It must be a logout callback URL on the Drive's client.
 _FILE_ACCESS_SIGNED_OUT_PATH: str = "/drive/signed-out"
 _FILE_ACCESS_SIGNED_OUT_REDIRECT: str = "https://drive.omalleyland.com" + _FILE_ACCESS_SIGNED_OUT_PATH
-# Pocket ID sign-in for the Drive, done on the Drive's own host name. It is on
-# while both keys are set in the config file, and lets in every Pocket ID user.
+# Pocket ID sign-in for the Drive, done on the Drive's own host name or on the
+# main site, whichever the visitor is using. It is on while both keys are set in
+# the config file, and lets in every Pocket ID user.
 _POCKET_ID_CLIENT_ID_CONFIG_KEY: str = "DriveOidcClientId"
 _POCKET_ID_CLIENT_SECRET_CONFIG_KEY: str = "DriveOidcClientSecret"
 _POCKET_ID_ISSUER: str = "https://id.omalleyland.com"
@@ -809,7 +810,7 @@ _LIMITED_VIEW_PATHS: tuple[str, ...] = (
 )
 _LIMITED_VIEW_PATH_PREFIXES: tuple[str, ...] = (
     "/survival/manual/", "/static/", "/images/",
-    # The Drive has its own sign-in, which only its own host name answers.
+    # The Drive has its own sign-in, which its pages and API check themselves.
     "/drive/",
 )
 # The Mesh and Events menus and everything under them are only for members of
@@ -826,6 +827,9 @@ _SELBTORIA_PATH_PREFIXES: tuple[str, ...] = (
     "/events/", "/tiles/", "/api/history/", "/api/trace/", "/api/events/",
     "/api/mesh-admin/",
 )
+# The Files page and its API, also open to a browser signed in to the Drive.
+_DRIVE_VIEW_PATHS: tuple[str, ...] = ("/files", "/api/files")
+_DRIVE_VIEW_PATH_PREFIXES: tuple[str, ...] = ("/api/files/",)
 _LIMITED_VIEW_REFUSED: str = "Sign in with an account that has access to see this."
 # endregion MeshBot sign-in
 # Visitors who arrive by this host name get the Drive and nothing else.

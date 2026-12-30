@@ -268,6 +268,19 @@ class DriveLoginTests(unittest.TestCase):
         self.assertIn("photos.omalleyland.com", html)
         self.assertEqual(self.client.get("/api/files").status_code, 403)
 
+    def test_main_site_member_keeps_the_menu(self) -> None:
+        base: str = "https://www.omalleyland.com"
+        with open(self.config_path, "a", encoding="utf-8") as f:
+            f.write("MeshBotOidcClientId = main-client\nMeshBotOidcClientSecret = m4in\n")
+        self._drive_sign_in(base)
+        # Signed in to the Drive only, so this visitor has the limited view of the main site.
+        res = self.client.get("/files", base_url=base)
+        self.assertEqual(res.status_code, 200)
+        self.assertIn('id="site-nav"', res.get_data(as_text=True))
+        self.assertEqual(self.client.get("/api/files?path=Archive", base_url=base).status_code, 200)
+        self.assertEqual(self.client.get("/api/files/search?q=roster", base_url=base).status_code, 200)
+        self.assertEqual(self.client.get("/nodes", base_url=base).status_code, 302)
+
     def test_drive_host_shows_only_the_files(self) -> None:
         base: str = "https://drive.omalleyland.com"
         self._drive_sign_in(base)
