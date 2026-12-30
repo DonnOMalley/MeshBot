@@ -552,6 +552,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.78 — 2026-12-29
+
+- **Mesh and Events are only for the `Selbtoria` group.** Both menus, their pages and web APIs, and the Dashboard and Joy panels that show their data are hidden and refused for everyone else, `meshbot_admin` members included. Add yourself to `Selbtoria` in Pocket ID, then sign out and back in.
+
 ### v0.13.77 — 2026-12-29
 
 - **OL Cloud is now O'Malley Land.** The menu, the Drive's header and its sign-in page use the new name.
