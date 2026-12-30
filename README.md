@@ -511,9 +511,13 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.85 — 2026-12-30
+
+- **Musings page**: shows work and personal musings, labelled, with a filter for either. Needs musings-agent 0.1.1.
+
 ### v0.13.84 — 2026-12-30
 
-- **Musings page** (Administration): search and browse the topics the musings-agent writes, by words, category and tag. Set `MusingsFolder` in `meshbot.config`.
+- **Musings page** (Administration): search and browse the topics the musings-agent writes, by work or personal, words, category and tag. Set `MusingsFolder` in `meshbot.config`.
 - In the Drive the `musings` folder is read-only, and only site admins and members of `meshbot_admin` see it. The Drive sign-in now asks Pocket ID for group membership.
 
 ### v0.13.83 — 2026-12-29
