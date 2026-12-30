@@ -512,6 +512,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.93 — 2026-12-30
+
+- **Profile page**: your picture and name at the top, details in a table beside a bulleted list of groups (stacked on a phone), and the Pocket ID account link in its own section.
+- **O'Malley Land menu**: the Pocket ID entry uses Pocket ID's own icon.
+
 ### v0.13.92 — 2026-12-30
 
 - **Musings page**: each musing has a priority badge (Urgent, High, Medium, Low or None), with a priority filter. Set priorities by voice with musings-agent 0.1.5.

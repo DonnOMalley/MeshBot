@@ -55,8 +55,10 @@ class MeshBotSignInTests(unittest.TestCase):
     def test_profile_after_signing_in(self) -> None:
         self._sign_in("/profile", groups=("selbtoria",))
         html: str = self.client.get("/profile", base_url=MAIN).get_data(as_text=True)
-        self.assertIn("<strong>Name:</strong> Donn", html)
-        self.assertIn("<strong>Groups:</strong> selbtoria", html)
+        self.assertIn('<h2 class="profile-name">Donn</h2>', html)
+        self.assertIn("<td>Donn</td>", html)
+        self.assertIn("<li>selbtoria</li>", html)
+        self.assertIn('class="profile-manage"', html)
 
     def test_profile_needs_a_sign_in(self) -> None:
         reply = self.client.get("/profile", base_url=MAIN)
@@ -178,6 +180,9 @@ class MeshBotSignInTests(unittest.TestCase):
         page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
         self.assertIn('href="/console"', page)
         self.assertIn(f'href="{ISSUER}" target="pocketIdAdmin"', page)
+        self.assertIn('src="/images/pocket-id%20icon.png"', page)
+        with self.client.get("/images/pocket-id%20icon.png", base_url=MAIN) as icon:
+            self.assertEqual(icon.mimetype, "image/png")
 
     def test_other_groups_do_not_open_administration(self) -> None:
         self._sign_in(groups=("meshbot",))
