@@ -383,7 +383,7 @@ The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude
 
 - **Sign-in:** site admin only (see [MeshBot sign-in](#meshbot-sign-in) and [Menus and admin sign-in](#menus-and-admin-sign-in)).
 - **All sessions summary** (top of the page): recorded cost, tokens in (new input plus cache writes), cache reads, tokens out, and the date range from the first session's start to the last activity. Totals cover every stored session, not just the filtered list, and include the tokens used by each session's subagents. Hover a token total for the exact count.
-- **List:** every session, most recent first, with its title, folder, last activity, number of turns, tokens used and subagents. Sessions that are open right now are marked **● open** or **● working**. Filter by title, folder or first prompt, and by date with **From**/**To** (filled in automatically with the first and last day in the history; a session shows when any of its activity falls in the range; **All dates** goes back to the full range). The list refreshes every 30 seconds.
+- **List:** every session, most recent first, with its title (the name given to the session, if it has one), folder, last activity, number of turns, tokens used and subagents. Sessions that are open right now are marked **● open** or **● working**. Filter by title, folder or first prompt, and by date with **From**/**To** (filled in automatically with the first and last day in the history; a session shows when any of its activity falls in the range; **All dates** goes back to the full range). The list refreshes every 30 seconds.
 - **Pinned sessions:** click the star beside a session to pin it. Pinned sessions sort to the top, and **All**, **Pinned only** and **Hide pinned** choose which ones are listed (your browser remembers the choice). Pins are kept on the server in `data/claude_pins.json`. Pinning does not stop Claude Code from deleting old transcripts.
 - **Delete session:** permanently erases the picked session from the computer: its conversation and subagent logs, file checkpoints, session folders, cached log lines and your prompts from it. Files Claude created or changed and memory notes it saved are kept, and Anthropic's own records are not affected. A running session cannot be deleted, and as a safety buffer neither can one that was active in the last 15 minutes.
 - **Conversation:** click a session to read your prompts, Claude's replies and a one-line summary of each tool call (hide them with **Show tool calls**). Tool *results* (command output, file contents) and Claude's thinking are never sent to the browser, since that is where secrets are most likely to appear. Very long sessions show their newest 1,500 entries.
@@ -511,6 +511,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.88 — 2026-12-30
+
+- **Claude page**: a session that was given a name shows it as its title, so the musings agent's sessions appear as "Musings".
 
 ### v0.13.87 — 2026-12-30
 

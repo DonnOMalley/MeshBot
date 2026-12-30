@@ -71,6 +71,15 @@ class ClaudeSessionReaderTests(unittest.TestCase):
         self.assertEqual(s["cost_usd"], 0.42)
         self.assertIsNone(s["live"])
 
+    def test_a_given_title_beats_the_generated_one(self) -> None:
+        _write_session(self.home)
+        path: str = os.path.join(self.home, "projects", "-home-me-proj", SID + ".jsonl")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "custom-title", "customTitle": "Musings"}) + "\n")
+            f.write(json.dumps({"type": "ai-title", "aiTitle": "Something else"}) + "\n")
+        [s] = self.reader.list_sessions()
+        self.assertEqual(s["title"], "Musings")
+
     def test_live_status_and_stale_pid(self) -> None:
         _write_session(self.home, pid=os.getpid())
         self.assertEqual(self.reader.list_sessions()[0]["live"], "busy")
