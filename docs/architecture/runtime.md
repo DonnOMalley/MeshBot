@@ -7,7 +7,7 @@
 | Main | `meshbot.py` | 0.1 s loop: disconnect check, node database upkeep, hot reload, weekly check-in |
 | Meshtastic reader | meshtastic library | Reads serial data and publishes pypubsub events that run monitor callbacks |
 | Web server and request threads | `WebServer.start()` | Threaded Werkzeug server |
-| Feed pollers | `ZenQuotesApi`, `TodayInHistoryApi` | Refresh cached content |
+| Feed pollers | `ZenQuotesApi`, `TodayInHistoryApi` | Refresh cached content. Jokes and affirmations are fetched when asked for |
 | Tile refresh | `TileCache` | Keeps cached map tiles current |
 | Reply timers | command handlers | Space out multi-part replies and range tests |
 | Claude cleanup | `ClaudeOrphanCleaner` | Daily removal of leftovers from sessions with no transcript |
@@ -26,7 +26,7 @@ sequenceDiagram
     participant R as Radio
     participant B as Monitors
     participant W as WebServer
-    M->>R: open SerialInterface
+    M->>R: open GuardedSerialInterface
     M->>R: NodeInitializer applies bot settings
     opt settings changed
         M->>R: reboot, then reconnect
@@ -44,8 +44,8 @@ when a bot channel was found does it also send a sign-off and, unless `NoNodeIni
 the radio's original settings.
 
 Two channels are in play. The **primary** channel is listen-only: its messages are logged and shown
-publicly. The **bot channel** (the `Channel` config key) is where commands are answered; reading or
-sending it from the web needs the chat password.
+on the web to those allowed into the Mesh pages. The **bot channel** (the `Channel` config key) is
+where commands are answered; reading or sending it from the web also needs the chat password.
 
 **Nothing is ever published on the primary channel.** `GuardedSerialInterface` refuses any broadcast
 on channel 0, whichever code asks, and the web refuses to send there. The bot channel is never the
@@ -76,7 +76,7 @@ sequenceDiagram
     participant U as Browser
     participant W as WebServer
     participant R as Radio
-    U->>W: POST /api/send (chat unlocked)
+    U->>W: POST /api/send (Mesh access, chat unlocked)
     W->>R: sendText on the bot channel, prefixed with the web user's short name
     U->>W: POST /api/dm (Bot Test page)
     W->>W: run the command against a capturing interface
@@ -98,12 +98,16 @@ stateDiagram-v2
     Running --> [*]: SIGINT
 ```
 
-The hot reload re-imports `web/` helpers and `common/constants.py` inside the live process. It
-exists so dashboard work does not interrupt the radio. Changes elsewhere need a full restart,
-which posts sign-off and welcome messages on the mesh.
+The hot reload re-imports `web/` and `common/constants.py` inside the live process. It exists so
+dashboard work does not interrupt the radio. Templates and static files are picked up without even
+that. Changes elsewhere, including `common/` and `commands/`, need a full restart, which posts
+sign-off and welcome messages on the mesh.
+
+A reload keeps the cookie signing key, so sign-ins survive it, along with web user names,
+verification-code sessions and running Claude requests. A restart drops all of them.
 
 ## Deployment
 
 `service/install_service.sh` installs a systemd **user** unit with `Restart=always` and
-`KillSignal=SIGINT`. A release is: merge to `main`, pull in the checkout, then `reload_web.sh`
-(web changes) or `systemctl --user restart meshbot` (anything else).
+`KillSignal=SIGINT`. See [Operations](../operations.md)
+for the release steps.

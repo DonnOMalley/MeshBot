@@ -43,7 +43,9 @@
               <p style="color: var(--muted); font-size: 12px; font-family: var(--mono)">{{ bot_description }}</p>
               {% endif %}
               <p>
-                <strong>New in v0.13.82:</strong>
+                <strong>New in v0.13.83:</strong>
+                documentation brought up to date.
+                v0.13.82:
                 your name at the top of the page opens your profile.
                 v0.13.81:
                 opening the Drive from the main site keeps the full header and menu.
@@ -421,12 +423,12 @@
                   <tr>
                     <td class="cmd-name"><a href="/" style="color: var(--accent); text-decoration: none">Dashboard</a></td>
                     <td class="cmd-syntax">/</td>
-                    <td class="cmd-desc">Happening-now event banner, Joy as the headline with upcoming events beside it, then Mesh Chat and Today in History.</td>
+                    <td class="cmd-desc">Happening-now event banner, Joy as the headline with upcoming events beside it, then Mesh Chat and Today in History. Without Mesh access the events are left out and survival tips replace the chat.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name"><a href="/mesh" style="color: var(--accent); text-decoration: none">Mesh</a></td>
                     <td class="cmd-syntax">/mesh</td>
-                    <td class="cmd-desc">Mesh dashboard: channel chat history, node counts, the bot&rsquo;s own node, and a mini-map. The Mesh menu also holds Nodes, Map and Chat.</td>
+                    <td class="cmd-desc">Mesh dashboard: channel chat history, node counts, the bot&rsquo;s own node, and a mini-map. The Mesh menu also holds Nodes, Map, Chat, Settings and Bot Test, all for the selbtoria and meshbot_admin groups.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name"><a href="/nodes" style="color: var(--accent); text-decoration: none">Nodes</a></td>
@@ -456,7 +458,7 @@
                   <tr>
                     <td class="cmd-name"><a href="/events" style="color: var(--accent); text-decoration: none">Events</a></td>
                     <td class="cmd-syntax">/events</td>
-                    <td class="cmd-desc">Community events calendar, visitor submissions and event photos.</td>
+                    <td class="cmd-desc">Community events calendar, submissions and event photos. For the selbtoria and meshbot_admin groups.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name"><a href="/survival" style="color: var(--accent); text-decoration: none">Survival</a></td>
@@ -471,22 +473,22 @@
                   <tr>
                     <td class="cmd-name"><a href="/admin" style="color: var(--accent); text-decoration: none">Admin</a></td>
                     <td class="cmd-syntax">/admin</td>
-                    <td class="cmd-desc">Overview of Claude, Storage and Pi-hole. In the Administration menu; needs the admin sign-in.</td>
+                    <td class="cmd-desc">Overview of Claude, Storage and Pi-hole. In the Administration menu, for site admins (meshbot_admin).</td>
                   </tr>
                   <tr>
                     <td class="cmd-name"><a href="/claude" style="color: var(--accent); text-decoration: none">Claude</a></td>
                     <td class="cmd-syntax">/claude</td>
-                    <td class="cmd-desc">Run Claude Code requests and manage its sessions. In the Administration menu; needs the admin sign-in.</td>
+                    <td class="cmd-desc">Run Claude Code requests and manage its sessions. In the Administration menu, for site admins (meshbot_admin).</td>
                   </tr>
                   <tr>
                     <td class="cmd-name"><a href="/storage" style="color: var(--accent); text-decoration: none">Storage</a></td>
                     <td class="cmd-syntax">/storage</td>
-                    <td class="cmd-desc">Sizes of the bot&rsquo;s folders and the external drives. In the Administration menu; needs the admin sign-in.</td>
+                    <td class="cmd-desc">Sizes of the bot&rsquo;s folders and the external drives. In the Administration menu, for site admins (meshbot_admin).</td>
                   </tr>
                   <tr>
                     <td class="cmd-name"><a href="/console" style="color: var(--accent); text-decoration: none">Console</a></td>
                     <td class="cmd-syntax">/console</td>
-                    <td class="cmd-desc">Live CRT-style console terminal mirroring all bot stdout&thinsp;/&thinsp;stderr output. In the Administration menu; needs the admin sign-in.</td>
+                    <td class="cmd-desc">Live CRT-style console terminal mirroring all bot stdout&thinsp;/&thinsp;stderr output. In the Administration menu, for site admins (meshbot_admin).</td>
                   </tr>
                   <tr>
                     <td class="cmd-name"><a href="/dm" style="color: var(--accent); text-decoration: none">Bot Test</a></td>
@@ -630,7 +632,7 @@
                     <td class="cmd-syntax">AdminUsername</td>
                     <td class="cmd-syntax"><em>config only</em></td>
                     <td class="cmd-syntax"><em>none</em></td>
-                    <td class="cmd-desc">Username for the admin sign-in that opens the Administration menu (Console, Claude and Storage pages).</td>
+                    <td class="cmd-desc">Username for the admin sign-in that opens the Administration menu. Ignored while the MeshBotOidc keys are set.</td>
                   </tr>
                   <tr>
                     <td class="cmd-name">ChatPassword</td>
@@ -710,6 +712,20 @@
                     <td class="cmd-syntax"><em>none</em></td>
                     <td class="cmd-desc">Password for the mesh admin login. Leave either blank to turn it off.</td>
                   </tr>
+              <tr>
+                <td class="cmd-name">MeshBotOidcClientId</td>
+                <td class="cmd-syntax">MeshBotOidcClientId</td>
+                <td class="cmd-syntax"><em>config only</em></td>
+                <td class="cmd-syntax"><em>none</em></td>
+                <td class="cmd-desc">With MeshBotOidcClientSecret, the Pocket ID client for the main site&rsquo;s Sign in button. While set, Pocket ID groups decide who sees what.</td>
+              </tr>
+              <tr>
+                <td class="cmd-name">MeshBotOidcClientSecret</td>
+                <td class="cmd-syntax">MeshBotOidcClientSecret</td>
+                <td class="cmd-syntax"><em>config only</em></td>
+                <td class="cmd-syntax"><em>none</em></td>
+                <td class="cmd-desc">Secret of that client.</td>
+              </tr>
                   <tr>
                     <td class="cmd-name">DriveOidcClientId</td>
                     <td class="cmd-syntax">DriveOidcClientId</td>

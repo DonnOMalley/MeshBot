@@ -82,17 +82,24 @@ MeshAdminUsername =
 MeshAdminPassword =
 
 ; Drive sign-in, for the O'Malley Land menu's Drive page (the personal cloud files on the
-; external drive), through Pocket ID on drive.omalleyland.com. Create a client in
+; external drive), through Pocket ID. Create a client in
 ; Pocket ID with callback URLs https://drive.omalleyland.com/drive/oidc/callback
-; and https://www.omalleyland.com/drive/oidc/callback, and put its ID and secret here. Everyone with a Pocket ID account gets full
-; use of the Drive. Opens no Administration pages; while set, a signed-in admin
+; and https://www.omalleyland.com/drive/oidc/callback, and logout callback URLs
+; https://www.omalleyland.com/ and https://drive.omalleyland.com/drive/signed-out,
+; and put its ID and secret here. Every account the client accepts gets full use
+; of the Drive, so limit its allowed groups in Pocket ID. Opens no
+; Administration pages; while set, a signed-in admin
 ; can use the Drive too. With either blank the Drive is closed to everyone (admin
 ; included): its pages redirect to https://www.omalleyland.com/.
 DriveOidcClientId =
 DriveOidcClientSecret =
 
-# Pocket ID client for signing in to the main site (separate from the Drive's).
-# Callback URL: https://www.omalleyland.com/oidc/callback
+; Pocket ID client for signing in to the main site (separate from the Drive's).
+; Callback URL: https://www.omalleyland.com/oidc/callback
+; Logout callback URL: https://www.omalleyland.com/
+; While set, visitors see only the Dashboard, Joy, History and Survival; the
+; group selbtoria adds Mesh and Events, meshbot_admin adds everything, and
+; omalleyland shows the O'Malley Land menu.
 MeshBotOidcClientId =
 MeshBotOidcClientSecret =
 

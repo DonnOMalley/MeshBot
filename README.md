@@ -23,6 +23,7 @@ A configurable Meshtastic channel bot with a multi-page web dashboard. Monitors 
 - Node table: CSV export button for downloading the current node list
 - Node favourite/star system persisted to disk
 - Web user identity: browser users receive a persistent fake Meshtastic node ID and can customise their display name
+- Pocket ID sign-in, with groups deciding who sees the mesh, events, administration and drive menus
 - Live bot console terminal in the web dashboard; all console output is also logged to `log/`
 - Extensible user-defined commands via `commands/user_commands.py`
 
@@ -61,6 +62,10 @@ NodeRetentionDays = 30
 EncryptionKey     =
 EventsPasscode    =
 ChatPassword      =
+MeshBotOidcClientId     =
+MeshBotOidcClientSecret =
+DriveOidcClientId       =
+DriveOidcClientSecret   =
 AdminUsername     =
 AdminPassword     =
 MeshAdminUsername =
@@ -71,6 +76,11 @@ WebUrl            = localhost
 WebPort           = 7331
 RangeTestRequests = 5
 RangeTestDelay    = 1
+ZenQuotesPollInterval = 60
+ClaudePath        =
+ClaudeAllowBypassPermissions = no
+PiholeEnabled     = no
+PiholePassword    =
 ```
 
 | Key                     | Description                                                                                            |
@@ -85,7 +95,7 @@ RangeTestDelay    = 1
 | `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text. Also the server secret for the verification code page, which is off without it. |
 | `ChatPassword`          | Password that opens the monitored channel's chat on the web. Separate from `EncryptionKey`, so it is safe to share. Blank keeps that chat locked. Applies without a restart. |
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
-| `AdminUsername`         | Username for the admin login that opens the **Administration** menu (Console, Claude and Storage pages). While Pocket ID is set up, a signed-in admin can also use the Drive. |
+| `AdminUsername`         | Username for the admin login that opens the **Administration** menu. Ignored while the `MeshBotOidc` keys are set: then only the Pocket ID group `meshbot_admin` is admin. |
 | `AdminPassword`         | Password for the admin login. Separate from `EventsPasscode`. Leaving either admin key blank turns Administration off. |
 | `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
 | `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
@@ -97,6 +107,11 @@ RangeTestDelay    = 1
 | `WebPort`               | Port the web dashboard listens on. Blank means the default. Default: `7331`.                           |
 | `RangeTestRequests`     | Number of messages sent by `!range`. Clamped 1–10. Default: `5`.                                       |
 | `RangeTestDelay`        | Delay in minutes between `!range` messages. Clamped 1–10. Default: `1`.                                |
+| `ZenQuotesPollInterval` | Minutes between quote polls. Default: `60`.                                                            |
+| `ClaudePath`            | Where the `claude` command is, if it is not on the bot's PATH.                                         |
+| `ClaudeAllowBypassPermissions` | `yes` offers **Allow everything** on the Claude page. Default: `no`.                            |
+| `PiholeEnabled`         | `yes` shows the Pi-hole menu item and admin dashboard panel. Default: `no`.                            |
+| `PiholePassword`        | Only needed when the Pi-hole API has a password.                                                       |
 
 > **Security note:** Prefer setting `EncryptionKey` in the config file rather than on the command line to avoid it appearing in shell history.
 
@@ -188,6 +203,15 @@ Direct connections are reported as `Direct connect! No relays 🎯`.
 
 Add your own commands in `commands/user_commands.py`. Register them via `get_commands()` and they will be passed to the channel monitor at startup.
 
+### Fun and reference commands
+
+| Command     | Reply                                                                          |
+| ----------- | ------------------------------------------------------------------------------ |
+| `!joke`     | A joke, from the cache when offline.                                           |
+| `!affirm`   | An affirmation, from the cache when offline.                                   |
+| `!tih`      | A random Today in History event, shortened to fit one message.                 |
+| `!tih_link` | Sent as a reply to a `!tih` message: that event's Wikipedia link.              |
+
 ### Event commands
 
 Mesh nodes can ask about the published events on the Events page. Replies are sent as DMs and always fit the mesh message size (counted in bytes, so emoji are safe). Times are shown in each event's own time zone.
@@ -214,6 +238,9 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 
 ### Pages
 
+With [MeshBot sign-in](#meshbot-sign-in) set up, not every visitor sees every page. Signed out, only
+the Dashboard, Joy, History and Survival are open.
+
 | Page      | Path        | Description                                                                                                                                |
 | --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Dashboard | `/`         | A full-width banner shows any event happening now (picture, click to open it). Joy leads the page: the affirmation in large type with the quote and joke beneath, and a Coming up rail of the next 3 events with pictures beside it (repeats included, each opening its details). On wide screens Joy is as tall as that rail, leaving the rest of the page to Mesh Chat (survival tips when signed out) and Today in History below. Section titles open their full pages. |
@@ -223,16 +250,18 @@ Use `--WebUrl` and `--WebPort` (or the config file equivalents) to change the ad
 | Chat      | `/chat`     | Full-page chat with per-channel tabs and message send form.                                                                                |
 | Joy       | `/joy`      | A "Happening now" banner for each event in progress (its picture shown large, with Share photos / Details buttons); all the affirmations, a fresh set of quotes and jokes (↻ for more), and every finished event, repeating ones included, with its shared photo album (the album link and photo thumbnails open the event straight into its photo viewer), plus a link to upcoming events. |
 | History   | `/history`  | Today in History calendar: opens on today's date; pick another day to see its historical events.                                           |
-| Events    | `/events`   | Community events calendar (calendar or agenda view); opens on today's events. Organizers add/edit events, visitors submit events for review, anyone can upload photos while an event is happening, and organizers can add them afterwards. |
+| Events    | `/events`   | Community events calendar (calendar or agenda view); opens on today's events. Organizers add/edit events, others submit events for review, anyone who can see an event can upload photos while it is happening, and organizers can add them afterwards. |
 | Survival  | `/survival` | Survival tips by topic (`survival/tips.json`), each linked to its source (a manual page or a web page). Manuals in `data/survival/` are served from there, so they work offline; a missing one links to its online copy. |
-| Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Admin only. |
-| Claude    | `/claude`   | Ask Claude Code to do something on this computer, and read or delete the Claude Code sessions stored here. Admin only. |
+| Admin     | `/admin`    | Admin dashboard: Claude, Storage and Pi-hole overview panels, each opening its own page (Pi-hole only with `PiholeEnabled = yes`). First in the Administration menu. Site admin only. |
+| Claude    | `/claude`   | Ask Claude Code to do something on this computer, see plan usage, and read, pin or delete the Claude Code sessions stored here. Site admin only. |
 | Storage   | `/storage`  | Sizes of the bot's `data/` and `log/` folders, or of an external drive: overview, folder tree or file-type groups, and details for each. Admin only. |
-| Files     | `/files`    | Your personal files in `1TB_1-copy/Files/` on the 500 GB external drive: browse, search, preview, download, upload files or whole folders, new folder, new Markdown file, rename and delete. Pocket ID sign-in or admin. |
+| Files     | `/files`    | Your personal files in `1TB_1-copy/Files/` on the 500 GB external drive: browse, search, preview, download, upload files or whole folders, new folder, new Markdown file, edit text files, rename and delete. Drive sign-in or site admin. |
 | Console   | `/console`  | Live bot console terminal; mirrors all stdout/stderr output. Admin only.                                                                   |
 | Bot Test  | `/dm`       | Interactive direct-message session with the bot; includes quick-command buttons and a live chat window.                                    |
 | Settings  | `/settings` | Read-only view of the connected device's LoRa, device, owner, and channel configuration.                                                   |
 | About     | `/about`    | General (bot info, release notes), Interaction (commands, dashboard guide, usage notes) and Configuration tabs.                            |
+| Profile   | `/profile`  | Your Pocket ID account details, when signed in.                                                                                            |
+| Verification code | `/mfa` | A six-digit code for a passkey you enter. Off without `EncryptionKey`.                                                           |
 
 ### Node table
 
@@ -282,7 +311,7 @@ Outgoing messages are prefixed with `[SHORT]` on the mesh (e.g. `[WUSR] Hello me
 
 ### Events
 
-The **Events** page (`/events`, next to History in the menu) lists community events on a month calendar or as an agenda; the chosen view is remembered per browser. Click a day to see its events and an event to see its details. Addresses open in maps, and websites, meeting links and links in the description are clickable; a phone number gets a call link and, if it accepts texts, a text link.
+The **Events** page (`/events`, next to History in the menu) lists community events on a month calendar or as an agenda. With MeshBot sign-in set up, it and everything on it are for the `selbtoria` and `meshbot_admin` groups; "visitors" below means people who can open the page but have not entered the organizer passcode. The chosen view is remembered per browser. Click a day to see its events and an event to see its details. Addresses open in maps, and websites, meeting links and links in the description are clickable; a phone number gets a call link and, if it accepts texts, a text link.
 
 - The event form has: name, description, start and end (tick **All-day event** to pick dates only; the event then runs from midnight at the start of the first day to midnight after the last day, shows as "All day", lands on the same dates in every time zone, and is exported to calendars as an all-day entry), in-person address or online link, website, a picture, and organizer contact (name, Signal handle, phone, and whether the phone accepts texts). Events without a picture use a default image.
 - While an event is happening (between its start and end), and afterwards for signed-in organizers, its details show **Take a photo** (opens the device camera) and **Upload photos** (pick files). Photos are resized in the browser to 1600 px with a 400 px thumbnail. Before resizing, the browser reads the original file's details (name, type, size, dimensions, modified time) and its EXIF tags (camera, lens, exposure, ISO, dates and so on) and saves them with the photo. **GPS location is never read or sent**, and the server drops any GPS tag it receives anyway.
@@ -302,8 +331,8 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 
 The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat, Settings, Bot Test), **Joy**, **History**, **Events**, **Survival**, **O'Malley Land** (Drive, Photos) and **Administration**, with an ⓘ link to **About** at its right end. On a phone they all sit in the ☰ menu.
 
-- While [MeshBot sign-in](#meshbot-sign-in) is set up, **Administration** is only for the Pocket ID group `meshbot_admin`, and the password rules below do not apply.
-- **Administration** (Dashboard, Console, Claude and Storage pages, plus links to Pocket ID, and to Verification code and Pi-Hole Admin when those are set up) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
+- While [MeshBot sign-in](#meshbot-sign-in) is set up, **Mesh**, **Events**, **Administration** and **About** show only to the groups listed there, **Administration** is for `meshbot_admin`, and the password rules below do not apply.
+- Without it, **Administration** (Dashboard, Console, Claude and Storage pages, plus links to Pocket ID, and to Verification code and Pi-Hole Admin when those are set up) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
 - Once you're signed in, Administration becomes a menu with Dashboard, Console, Claude, Storage and **Sign out**. You stay signed in until the browser closes or you sign out.
 - Five wrong tries from one address lock sign-in for 15 minutes. The login is read from the config file on every request, so changing it takes effect right away and signs every admin out. With either key blank, Administration is off.
 - The admin login is separate from `EventsPasscode`: signing in to one never opens the other.
@@ -341,10 +370,10 @@ Once signed in to MeshBot, your name at the top of every page (an icon on a phon
 
 The **Drive** (the Files page) is signed in to through **Pocket ID**, so you can open your files without the site admin login. It opens no Administration pages. While Pocket ID is set up, a signed-in site admin can use the Drive too.
 
-- There is no sign-in page: opening `/files` or `/drive/login` while signed out goes straight to Pocket ID and comes back to the Files page. On www.omalleyland.com you stay there, with the usual header and menu; other host names go to www.omalleyland.com first. A page with a **Sign in with Pocket ID** button appears only when a sign-in fails or Pocket ID can't be reached.
+- There is no sign-in page: the menu's **Drive** link (`/drive/login`) goes straight to Pocket ID and comes back to the Files page. So does opening `/files` on drive.omalleyland.com; on www.omalleyland.com a signed-out visit straight to `/files` goes to the Dashboard. On www.omalleyland.com you stay there, with the usual header and menu; other host names go to www.omalleyland.com first. A page with a **Sign in with Pocket ID** button appears only when a sign-in fails or Pocket ID can't be reached.
 - The **O'Malley Land** menu holds **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). It shows only to members of the Pocket ID group `omalleyland` who have signed in to MeshBot, admins included; without `MeshBotOidcClientId` and `MeshBotOidcClientSecret` it shows to no one. Drive and Photos each keep their own sign-in, and hiding the menu doesn't change who can use them. **Sign out** is the red button beside **Refresh** on the Files page: it ends the Drive session and, after a Pocket ID sign-in, signs out of Pocket ID too, then, on drive.omalleyland.com, shows a signed-out page (https://drive.omalleyland.com/drive/signed-out) where you can sign in again or close the tab; from www.omalleyland.com it returns to the main site. Add that address as a logout callback URL on the Drive's Pocket ID client.
 - **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **O'Malley Land** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
-- **Setup.** Create a client in Pocket ID (not a public client) with callback URLs `https://drive.omalleyland.com/drive/oidc/callback` and `https://www.omalleyland.com/drive/oidc/callback`, and logout callback URL `https://www.omalleyland.com/`, and set `DriveOidcClientId` and `DriveOidcClientSecret`. Everyone with a Pocket ID account gets in, with full use of the Drive, including upload, rename and delete, so only create accounts for people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once.
+- **Setup.** Create a client in Pocket ID (not a public client) with callback URLs `https://drive.omalleyland.com/drive/oidc/callback` and `https://www.omalleyland.com/drive/oidc/callback`, and logout callback URL `https://www.omalleyland.com/`, and set `DriveOidcClientId` and `DriveOidcClientSecret`. Every account the client accepts gets full use of the Drive, including upload, rename and delete, so limit the client's allowed user groups in Pocket ID to the people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once.
 - With either key blank the Drive is closed to everyone, admin included: the O'Malley Land menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 - The old `FileAccessUsername` and `FileAccessPassword` keys are no longer read.
 
@@ -352,13 +381,14 @@ The **Drive** (the Files page) is signed in to through **Pocket ID**, so you can
 
 The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude Code sessions stored on the computer running the bot, read from `~/.claude` of the user the bot runs as.
 
-- **Sign-in:** needs the admin login (see [Menus and admin sign-in](#menus-and-admin-sign-in)).
+- **Sign-in:** site admin only (see [MeshBot sign-in](#meshbot-sign-in) and [Menus and admin sign-in](#menus-and-admin-sign-in)).
 - **All sessions summary** (top of the page): recorded cost, tokens in (new input plus cache writes), cache reads, tokens out, and the date range from the first session's start to the last activity. Totals cover every stored session, not just the filtered list, and include the tokens used by each session's subagents. Hover a token total for the exact count.
 - **List:** every session, most recent first, with its title, folder, last activity, number of turns, tokens used and subagents. Sessions that are open right now are marked **● open** or **● working**. Filter by title, folder or first prompt, and by date with **From**/**To** (filled in automatically with the first and last day in the history; a session shows when any of its activity falls in the range; **All dates** goes back to the full range). The list refreshes every 30 seconds.
 - **Pinned sessions:** click the star beside a session to pin it. Pinned sessions sort to the top, and **All**, **Pinned only** and **Hide pinned** choose which ones are listed (your browser remembers the choice). Pins are kept on the server in `data/claude_pins.json`. Pinning does not stop Claude Code from deleting old transcripts.
 - **Delete session:** permanently erases the picked session from the computer: its conversation and subagent logs, file checkpoints, session folders, cached log lines and your prompts from it. Files Claude created or changed and memory notes it saved are kept, and Anthropic's own records are not affected. A running session cannot be deleted, and as a safety buffer neither can one that was active in the last 15 minutes.
 - **Conversation:** click a session to read your prompts, Claude's replies and a one-line summary of each tool call (hide them with **Show tool calls**). Tool *results* (command output, file contents) and Claude's thinking are never sent to the browser, since that is where secrets are most likely to appear. Very long sessions show their newest 1,500 entries.
-- **Ask Claude** (top of the page): type a request, pick the **Folder** Claude works in (recent session folders are suggested) and the **Permissions**, then **Send** (or Ctrl+Enter). The server runs `claude -p` as the bot's user and streams everything back: replies, tool calls with their input, tool results (collapsed), and a final summary with cost, time, turns, tokens and denied tools. **Stop** ends the request and the commands it started. Recent requests are listed as chips, and reloading the page reattaches to one still running.
+- **Plan usage:** how much of the Claude plan's session and weekly limits is used and when each resets, also on the admin dashboard.
+- **Ask Claude** (top of the page): type a request (it runs in `~/claude`) and pick the **Permissions**, then **Send** (or Ctrl+Enter). The server runs `claude -p` as the bot's user and streams everything back: replies, tool calls with their input, tool results (collapsed), and a final summary with cost, time, turns, tokens and denied tools. **Stop** ends the request and the commands it started. Recent requests are listed as chips, and reloading the page reattaches to one still running.
   - **Read only** (default) lets Claude read and search, and denies edits and shell commands. **Plan** only investigates and proposes. **Allow file edits** lets it edit files but not run commands. **Allow everything** (any command, no questions) appears only with `ClaudeAllowBypassPermissions = yes` in `meshbot.config`.
   - **Continue this session** (on a conversation) sends the next request into that session, in its folder. After a request finishes, the next one continues it until you click **New session**.
   - Two requests can run at once, each for up to an hour. Requests are logged to the console. If `claude` is not found, set `ClaudePath` in `meshbot.config`.
@@ -372,7 +402,7 @@ The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude
 
 The **Storage** page (`/storage`, in the **Administration** menu) shows how much space the bot's own folders use: `data/` (node database, chat history, map tile cache, events and their photos, caches) and `log/` (console logs). It can also show what is on each external drive.
 
-- **Sign-in:** needs the admin login (see [Menus and admin sign-in](#menus-and-admin-sign-in)).
+- **Sign-in:** site admin only (see [MeshBot sign-in](#meshbot-sign-in) and [Menus and admin sign-in](#menus-and-admin-sign-in)).
 - **Drives** (top of the page): pick the system disk (the default) or a connected external drive. The overview, folders, file types and details below show the one you picked. An external drive is scanned in the background, so its first view says *Scanning* until that finishes (a few minutes for a large drive). The result is kept for an hour, or until the web server restarts; **Refresh** scans the drive again.
 - **Overview** (below the drives): total size, file and folder counts, the largest folder, each top folder's size, free disk space, the most recent change, and a **By file type** bar. Click a file type under the bar to open it.
 - **Folders / File types** (left): switch between a folder tree (click ▸ to expand; each row has a bar showing its share of its parent) and file-type groups (Images, Videos, Audio, Documents, Archives, Data, Text & chat, Logs, Runtime, Other) with their extensions. The filter box narrows either list.
@@ -441,106 +471,31 @@ sudo firewall-cmd --reload
 ## Project Structure
 
 ```
-meshbot.py                      Entry point
-meshbot.config                  Runtime configuration (git-ignored)
-meshbot.config.example          Example configuration template
-docs/                           Architecture documentation and proposal
-requirements.txt                Python dependencies
-service/
-    meshbot.service             systemd user unit template (start at boot)
-    install_service.sh          Installs and enables the unit
-commands/
-    user_commands.py            User-defined bot commands
-common/
-    app_arguments.py            CLI argument parsing
-    chat_history.py             Chat history read/write
-    console_logger.py           Console output tee (log file + web buffer)
-    constants.py                All shared constants
-    encryption_helper.py        Encrypt/decrypt data files
-    meshtastic_helper.py        Meshtastic utility helpers
-    node_database.py            Node persistence
-    today_in_history_api.py     Today in History cache
-configuration/
-    node_configuration.py       Node config loading
-data/
-    nodes.json                  Persisted node database
-    favorites.json              Persisted favourite nodes
-    <channel_name>.txt          Chat history per channel
-    Events/
-        events.json             Events that have not ended yet
-        events_history.json     Events that have ended (moved here automatically;
-                                unapproved submissions are deleted instead)
-messaging/
-    bot_commands.py             Built-in command definitions
-    bot_broadcaster.py          Welcome/check-in/signoff messages
-    command_handler.py          Command dispatch logic
-    command_register.py         Command registration
-    monitors/
-        base_monitor.py         Abstract base monitor
-        channel_monitor.py      Channel message monitor
-        dm_monitor.py           Direct message monitor
-        node_monitor.py         Node announcement monitor
-        connection_monitor.py   Notices a lost radio connection
-tests/
-    test_events.py              Event store + Events API tests
-    test_event_commands.py      Mesh !event / !events / !eventinfo commands
-    test_claude.py              Claude sessions reader + /claude page tests
-    test_claude_runner.py       Ask Claude: stream parser, runs, /api/claude/runs
-    test_storage.py             Storage scanner + /storage page tests
-    test_files.py               File browser, file manager + /files page tests
-    test_drive_pocket_id.py     Pocket ID sign-in for the Drive
-    test_meshbot_sign_in.py     Pocket ID sign-in for the main site
-    test_linkify_js.py          Clickable chat links (linkify in app.js, needs Node)
-                                (run: .venv/bin/python -m unittest discover -s tests -t .)
-log/
-    console_<timestamp>.log     Console output log (one per session, git-ignored)
-web/
-    web_server.py               Flask web server
-    pocket_id.py                Pocket ID (OpenID Connect) sign-in client
-    pocket_id_app.py            One Pocket ID client and where its sign-in lives
-    event_store.py              Event storage (encrypted event JSON, plain images + EXIF)
-    claude_sessions.py          Read-only reader for Claude Code sessions (~/.claude)
-    claude_session_guard.py     Refuses to delete a session that may be running
-    claude_session_purger.py    Permanently deletes one session and its traces
-    claude_orphan_cleaner.py    Daily removal of leftovers from sessions with no transcript
-    claude_stream_parser.py     Turns `claude -p` stream-json into page events
-    claude_run.py               One Ask Claude request (process + its events)
-    claude_run_error.py         Error for a request that cannot start
-    claude_runner.py            Starts, limits, keeps and stops Ask Claude requests
-    storage_scanner.py          Read-only sizes of folders for the Storage page
-    drive_storage.py            Background scans of the external drives for the Storage page
-    file_browser.py             Read-only browser for Files/ on the external drive (Files page)
-    file_manager.py             Uploads, new folders, renames and deletes (to .files-trash) for the Files page
-    file_action_error.py        Error for a Files page change that can't be made
-    pihole_client.py            Reads the Pi-hole v6 API summary for the admin dashboard
-    static/
-        admin.js                Admin dashboard (/admin): Claude, Storage and Pi-hole panels
-        admin.css               Admin dashboard styles
-        app.js                  Shared JS module (nodes, channels, history)
-        chat.js                 Page init for /chat
-        claude.js               Claude page (/claude): sign-in, session list, conversation
-        claude_run.js           Claude page: Ask Claude form and streamed reply
-        claude.css              Claude page styles
-        console.js              Page init for /console (terminal polling)
-        events.js               Events page (calendar, agenda, form, photo uploads)
-        mesh.js                 Mesh dashboard (/mesh): node stats, bot node, mini-map
-        nodes.js                Page init for /nodes
-        storage.js              Storage page (/storage): overview, folder tree, file types, details
-        storage.css             Storage page styles
-        files.js                Files page (/files): browse, search, preview, download, upload files/folders, rename, delete
-        files.css               Files page styles
-        style.css               Dashboard styles
-    templates/
-        partials/
-            _header.html            Shared nav header partial (included by all pages)
-        about.html              About page
-        chat.html               Chat full-page view
-        console.html            Console terminal page
-        events.html             Events page
-        index.html              Dashboard page
-        mesh.html               Mesh dashboard page
-        nodes.html              Nodes full-page view
+meshbot.py              Entry point: connect, start everything, reconnect, reload
+meshbot.config.example  Example configuration (copy to meshbot.config, which is git-ignored)
+reload_web.sh           Reload the dashboard without restarting the radio
+commands/               Added mesh commands (jokes, affirmations, tips, history, events, range test)
+configuration/          Identity and channels read from the radio
+messaging/              Command dispatch, built-in commands, broadcasts and monitors/
+common/                 Storage, encryption, logging, outside feeds, the primary-channel guard, constants
+web/                    Flask server (web_server.py), feature back ends, templates/, static/, images/
+survival/               Survival tip data
+service/                systemd user unit and installer
+tests/                  Test suite
+docs/                   Developer documentation, operations and the target design
+data/                   Runtime data (git-ignored): node database, chat history, events, caches, pins
+log/                    Console logs (git-ignored)
 ```
+
+See [docs/](docs/README.md) for how the parts fit together.
+
+## Tests
+
+```bash
+.venv/bin/python -m unittest discover -s tests -t .
+```
+
+The JavaScript tests need Node.
 
 ---
 
@@ -555,6 +510,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.83 — 2026-12-29
+
+- Documentation brought up to date with Pocket ID sign-in, the access groups and the current menus: this README, the About page, the example config and the developer docs, which gain access control, operations and decision documents. The target design now shows what is done and what is left. No change to how MeshBot works.
 
 ### v0.13.82 — 2026-12-29
 

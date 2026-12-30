@@ -1,0 +1,68 @@
+# Operations
+
+How to run the installation as it is today. Installing the service and every config key are in the
+[project README](../README.md).
+
+## Releasing a change
+
+The service runs from the working checkout: whatever branch is checked out there is what a restart
+puts live.
+
+1. Run the tests: `.venv/bin/python -m unittest discover -s tests -t .`
+2. Merge the pull request, then `git pull` on `main` in the checkout.
+3. Apply it:
+
+| What changed | What to do | The mesh sees |
+|---|---|---|
+| Templates, static JS or CSS, documentation | Nothing; refresh the browser | Nothing |
+| `web/` Python, `common/constants.py` | `./reload_web.sh` | Nothing |
+| Anything else in Python, new dependencies, startup config keys | `systemctl --user restart meshbot` | Sign-off and welcome messages; everyone is signed out |
+
+Passwords, passcodes, Pocket ID clients and the Pi-hole and Claude keys are read from
+`meshbot.config` on each use, so they need neither.
+
+## Checking health
+
+| Question | Look at |
+|---|---|
+| Is it running? | `systemctl --user status meshbot` |
+| What happened? | `journalctl --user -u meshbot -f`, `log/console_*.log`, or the **Console** page |
+| Did a reload work? | The log says whether the new dashboard started or the old one was kept |
+
+## Pocket ID setup
+
+Two confidential clients. A missing or misspelled address makes sign-in or sign-out fail.
+
+| Client | Config keys | Callback URLs | Logout callback URLs |
+|---|---|---|---|
+| Main site | `MeshBotOidcClientId`, `MeshBotOidcClientSecret` | `https://www.omalleyland.com/oidc/callback` | `https://www.omalleyland.com/` |
+| Drive | `DriveOidcClientId`, `DriveOidcClientSecret` | `https://drive.omalleyland.com/drive/oidc/callback`, `https://www.omalleyland.com/drive/oidc/callback` | `https://www.omalleyland.com/`, `https://drive.omalleyland.com/drive/signed-out` |
+
+Create the groups `meshbot_admin`, `selbtoria` and `omalleyland` as needed; see
+[Access control](architecture/access-control.md). Allow on the Drive's client only the groups that
+should have every file.
+
+## Getting back in
+
+If Pocket ID is down or misconfigured:
+
+- **Administration:** set `AdminUsername` and `AdminPassword`, and blank either `MeshBotOidc` key.
+  The password login returns at once. **While the key is blank every page is open to the public**,
+  so put it back as soon as Pocket ID works.
+- **Drive:** there is no other way in. The files are still on the external drive.
+
+## Backups
+
+Nothing in this repository backs anything up. These are what a rebuild needs:
+
+| Keep | Why |
+|---|---|
+| `meshbot.config` | Settings and secrets |
+| `data/`, including `data/salt.bin` | State; the salt and `EncryptionKey` together open the encrypted files |
+| A separate copy of `EncryptionKey` | Without it the encrypted files are lost |
+| External drive: `1TB_1-copy/Files` and `1TB_1-copy/media` | Drive files and event pictures |
+| Pocket ID's data folder | Accounts, passkeys, groups and clients |
+
+To restore: check out the repository, create `.venv` and install `requirements.txt`, put back
+`meshbot.config` and `data/`, mount the drive with the same label, then run
+`./service/install_service.sh`.

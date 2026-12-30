@@ -8,15 +8,17 @@ There is no database server. State is JSON and text files.
 | Favourites | `data/favorites.json` | web | Yes |
 | Chat history | `data/<channel>.txt`, one per channel | monitors, web send | Yes |
 | Events | `data/Events/events.json`, `events_history.json` | web (bot commands only read) | Yes |
-| Event pictures, photos, EXIF | external drive 500GB_M2_1, under `media/` | web | No |
-| Drive files, trash, partial uploads | external drive 500GB_M2_1, under `1TB_1-copy/` | web | No |
+| Event pictures, photos, EXIF | external drive 500GB_M2_1, under `1TB_1-copy/media/events/` | web | No |
+| Drive files, trash, partial uploads | external drive 500GB_M2_1: `1TB_1-copy/Files`, `.files-trash`, `.files-uploads` | web | No |
 | Quote, joke, affirmation, history caches | `data/` | feed classes | No |
 | Map tiles | `data/tiles/` | tile cache | No |
 | Survival manuals | `data/survival/` | added by hand | No |
 | Today in History cache | `data/TodayInHistory/` | feed class | No |
-| Settings, passwords and the Pocket ID client secret | `meshbot.config` (not in Git) | edited by hand | No |
+| Settings, passwords and the Pocket ID client secrets | `meshbot.config` (not in Git) | edited by hand | No |
 | Sign-in state | signed cookie in the browser | web | Signed, not encrypted |
-| Accounts and passkeys | Pocket ID, outside this application | Pocket ID | Not managed by MeshBot |
+| Accounts, passkeys and groups | Pocket ID, outside this application | Pocket ID | Not managed by MeshBot |
+| Web chat names, attempt counters, verification-code sessions, Claude runs | Process memory | web | Gone on restart |
+| Process ID for hot reload | `data/meshbot.pid` | `meshbot.py` | No |
 | Console logs | `log/console_*.log` | console logger | No |
 | Encryption salt | `data/salt.bin` | encryption helper | Needed to read anything encrypted |
 | Pinned Claude sessions | `data/claude_pins.json` | Claude page | No |
@@ -36,9 +38,10 @@ needs `data/` plus a safely stored copy of the key.
 | zenquotes.io, today.zenquotes.io | Quotes, Today in History | Cached copy |
 | jokeapi.dev, affirmations.dev | Jokes, affirmations | Cached copy |
 | opentopomap.org | Map tiles | Cached tiles |
-| Pocket ID (self-hosted) | Drive sign-in | Nobody new can sign in; a site admin can still use the Drive |
+| Pocket ID (self-hosted) | Sign-in for the main site and the Drive | Nobody new can sign in; signed-in sessions last until they expire. See [Operations](../operations.md#getting-back-in) |
 | Pi-hole API (local network) | Admin summary | Panel shows an error |
-| api.anthropic.com, Claude Code CLI | Claude page | Unavailable |
+| Claude Code CLI | Claude page requests | Unavailable |
+| api.anthropic.com | Plan usage shown on the Claude page, read with Claude Code's own credentials | Usage not shown |
 | Cloudflare | Public access | Local network access still works |
 
 ## Python dependencies
