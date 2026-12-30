@@ -511,6 +511,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.83 — 2026-12-29
+
+- Documentation brought up to date with Pocket ID sign-in, the access groups and the current menus: this README, the About page, the example config and the developer docs, which gain access control, operations and decision documents. The target design now shows what is done and what is left. No change to how MeshBot works.
+
 ### v0.13.82 — 2026-12-29
 
 - **Your profile.** Your name at the top of the page now links to your account details from Pocket ID.
