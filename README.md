@@ -512,6 +512,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.94 — 2026-12-30
+
+- **Musings page**: each musing has a **Copy Claude Code prompt** button. The prompt holds the summary and your own words, tells Claude to ask its questions before writing code, and to follow the usual branch, test and release steps. `/api/musings` returns the same text as `prompt` on each topic.
+
 ### v0.13.93 — 2026-12-30
 
 - **Profile page**: your picture and name at the top, details in a table beside a bulleted list of groups (stacked on a phone), and the Pocket ID account link in its own section.
