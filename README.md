@@ -552,6 +552,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.80 — 2026-12-29
+
+- **Drive sign-out has its own page.** Signing out of the Drive now ends on a signed-out page at https://drive.omalleyland.com/drive/signed-out, with a button to sign in again, instead of going to the main site. Add that address as a logout callback URL on the Drive's Pocket ID client.
+
 ### v0.13.79 — 2026-12-29
 
 - **Sign out goes straight home.** Signing out of MeshBot or the Drive also signs out of Pocket ID without its sign-out screen, then returns to https://www.omalleyland.com/. Add that address as a logout callback URL on both Pocket ID clients.
