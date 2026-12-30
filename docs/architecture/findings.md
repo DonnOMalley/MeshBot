@@ -1,6 +1,6 @@
 # Findings from the review
 
-Found by reading the code at v0.13.56 and checked again at v0.13.67. The defects were not reproduced on the radio.
+Found by reading the code at v0.13.56 and checked again at v0.13.82. The defects were not reproduced on the radio.
 
 ## Coupling
 
@@ -10,11 +10,15 @@ Found by reading the code at v0.13.56 and checked again at v0.13.67. The defects
    can change files and run commands on the host.
 3. **The radio has many users.** Monitors, command handlers, broadcaster and web server each hold
    the serial interface directly. Nothing owns sending or limits airtime centrally.
-4. **`web_server.py` holds everything web.** About 2,900 lines: every route, every sign-in and much
-   of the logic. `constants.py` (about 1,100 lines) is imported by all layers.
+4. **`web_server.py` holds everything web.** About 3,200 lines: every route, every sign-in and much
+   of the logic. `constants.py` (about 1,200 lines) is imported by all layers. Both are growing.
 5. **Hot reload is compensating for the coupling.** The module-reload machinery is needed only
    because a web edit would otherwise restart the radio.
 6. **Command handlers know about the web.** They test for web packets and write replies into them.
+7. **Access rules are lists of paths** kept apart from the routes they protect. The public list
+   fails safe, but a new Mesh or Events route has to be added to its list by hand.
+8. **Host names and group names are constants in the code**, so another installation would have to
+   edit `common/constants.py`.
 
 ## Defects
 
@@ -28,6 +32,8 @@ Found by reading the code at v0.13.56 and checked again at v0.13.67. The defects
 ## Operations
 
 - No automated backup is part of this repository.
+- No continuous integration runs the tests, and dependency versions are not pinned.
+- The web server is Werkzeug's development server.
 - Nothing watches the service from outside the host; a hung radio link or a powered-off machine
   is noticed by a person.
 - Deployment is manual and runs from the development checkout.

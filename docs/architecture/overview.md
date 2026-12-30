@@ -9,12 +9,13 @@ does all of this:
 | Mesh tracking | Node database, chat history, traceroute, radio settings | Yes |
 | Mesh web pages | Mesh dashboard, nodes, map, chat | Yes (live data, send, trace) |
 | Community pages | Dashboard, Joy, History, Events with photos, Survival | No |
-| Personal cloud drive (O'Malley Land) | Browse, upload, rename and delete files on an external drive; Pocket ID sign-in; its own host name | No |
+| Sign-in and access | Pocket ID sign-in, groups, and a limited view for everyone else; profile page | No |
+| Personal cloud drive (O'Malley Land) | Browse, upload, edit, rename and delete files on an external drive; its own Pocket ID client and host name | No |
 | Host administration | Console, storage sizes, Pi-hole summary | Only the console shows radio output |
 | Claude Code remote | Run requests, read or delete sessions on the host, daily cleanup of leftovers | No |
 | Verification codes | Time-based codes from a passkey | No |
 
-Only the first three areas need the radio. All eight share one process, one port, one restart
+Only the first three areas need the radio. All nine share one process, one port, one restart
 and one set of permissions. That is the main architectural fact behind the
 [recommendation](../recommendation/target-architecture.md).
 
@@ -24,6 +25,7 @@ and one set of permissions. That is the main architectural fact behind the
 flowchart LR
     mesh["Meshtastic mesh<br/>(other nodes)"]
     visitor["Public visitors"]
+    members["Signed-in members<br/>(Pocket ID groups)"]
     owner["Owner and organizers"]
     subgraph home["Home"]
         radio["LoRa radio"]
@@ -40,12 +42,13 @@ flowchart LR
     mesh <-->|LoRa| radio
     radio <-->|USB serial| bot
     visitor --> cf
+    members --> cf
     owner --> cf
     cf --> bot
     bot --> pihole
     bot --> drives
     bot --> claude
-    bot --> idp
+    bot <-->|OpenID Connect| idp
     cf --> idp
     cf --> immich
     bot -. menu link .-> immich
@@ -71,12 +74,13 @@ flowchart TB
     caddy --> svc
     caddy --> immich
     caddy --> idp
-    svc -->|Drive sign-in| idp
+    svc -->|sign-in for the site and the Drive| idp
     pi["Raspberry Pi running Pi-hole"] --- svc
 ```
 
 The bot answers on more than one host name. `drive.omalleyland.com` reaches the same service, which
-serves only the Drive there.
+serves only the Drive there. The main site is `www.omalleyland.com`; Pocket ID is `id.omalleyland.com`
+and Immich `photos.omalleyland.com`. These names are constants in `common/constants.py`.
 
 The service runs straight from the working checkout, so the branch checked out there is what a
 restart puts live.
@@ -92,22 +96,24 @@ flowchart TB
         bc["BotBroadcaster"]
     end
     subgraph webpkg["web/"]
-        ws["WebServer<br/>(about 2,900 lines, all routes)"]
+        ws["WebServer<br/>(about 3,200 lines, all routes and access checks)"]
         ev["EventStore"]
         files["FileBrowser, FileManager"]
         cl["Claude runner, reader,<br/>guard, purger, usage"]
-        sso["PocketIdClient"]
+        sso["PocketIdClient, PocketIdApp"]
         other["TileCache, storage scanners,<br/>Pi-hole client, MFA"]
     end
     subgraph common["common/"]
         db["NodeDatabase"]
         hist["ChatHistory"]
         api["ApiService feeds"]
-        util["constants (about 1,100 lines),<br/>config, encryption, logging"]
+        guard["GuardedSerialInterface"]
+        util["constants (about 1,200 lines),<br/>config, encryption, logging"]
     end
     lib["meshtastic library<br/>SerialInterface + pypubsub"]
 
-    main --> mon & bc & ws
+    main --> mon & bc & ws & guard
+    guard --> lib
     mon --> reg
     mon <--> lib
     reg --> lib
@@ -133,6 +139,7 @@ flowchart TB
 | `service/` | systemd user unit and installer |
 | `survival/` | Survival tip data |
 | `tests/` | unittest suite, including a few JavaScript tests run with Node |
+| `docs/` | These documents |
 
 The front end is server-rendered templates with plain JavaScript that polls JSON routes. There is
 no build step and no front-end framework.
