@@ -56,6 +56,14 @@ class MusingsReaderTest(unittest.TestCase):
         found: dict = {t["slug"]: (t["id"], t["completed"]) for t in MusingsReader(self.folder).topics()}
         self.assertEqual({"done": (7, "2026-12-30T11:00:00-06:00"), "plain": (None, "")}, found)
 
+    def test_reads_the_priority(self) -> None:
+        topics: str = os.path.join(self.folder, "personal", "topics")
+        for name, line in (("high", "priority: high\n"), ("bogus", "priority: soon\n"), ("plain", "")):
+            with open(os.path.join(topics, f"{name}.md"), "w", encoding="utf-8") as file:
+                file.write(DOCUMENT.replace("---\n\n", f"{line}---\n\n", 1))
+        found: dict = {t["slug"]: t["priority"] for t in MusingsReader(self.folder).topics()}
+        self.assertEqual({"high": "high", "bogus": "none", "plain": "none"}, found)
+
     def test_reads_work_and_personal(self) -> None:
         for space in ("work", "personal"):
             topics: str = os.path.join(self.folder, space, "topics")
