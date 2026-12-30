@@ -67,7 +67,8 @@ ChatPassword     =
 
 ; Admin login for the Administration menu (Console, Claude and Storage pages).
 ; Ignored while the MeshBotOidc keys are set: then only the Pocket ID group
-; meshbot_admin opens Administration.
+; meshbot_admin opens Administration. The Mesh and Events menus are only for the
+; Pocket ID group subtoria.
 ; Clicking Administration in the menu asks for these. Use a different password
 ; from EventsPasscode. Leave either blank (or remove) to turn Administration
 ; off. Changes apply right away and sign every admin out.

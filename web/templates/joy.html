@@ -11,7 +11,7 @@
     {% set active_page = 'joy' %} {% include "partials/_header.html" %}
 
     <main class="joy-main">
-      {% if full_view %}
+      {% if mesh_events %}
       <!-- Shown while an event is happening (filled by joy.js) -->
       <div class="joy-live" id="joy-live" hidden></div>
       {% endif %}
@@ -50,7 +50,7 @@
           </ul>
         </section>
 
-        {% if full_view %}
+        {% if mesh_events %}
         <!-- Past events + their photo albums -->
         <section class="panel joy-panel joy-past" id="joy-past-events">
           <div class="panel-header">

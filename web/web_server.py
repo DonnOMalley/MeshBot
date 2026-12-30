@@ -142,11 +142,12 @@ from common.constants import (
     _LIMITED_VIEW_PATH_PREFIXES,
     _LIMITED_VIEW_PATHS,
     _LIMITED_VIEW_REFUSED,
-    _SIGNED_IN_VIEW_PATH_PREFIXES,
-    _SIGNED_IN_VIEW_PATHS,
     _MAIN_HOST,
     _MESHBOT_CALLBACK_PATH,
     _MESHBOT_FULL_ACCESS_GROUP,
+    _SUBTORIA_GROUP,
+    _SUBTORIA_PATHS,
+    _SUBTORIA_PATH_PREFIXES,
     _OMALLEY_LAND_GROUP,
     _MESHBOT_HOME,
     _MESHBOT_LOGIN_PAGE_ID,
@@ -1143,6 +1144,18 @@ class WebServer:
         """True when this browser session signed in to MeshBot as a member of the O'Malley Land group."""
         return self._has_pocket_id_session(self._meshbot_app) and bool(session[self._meshbot_app.session_key].get("omalley_land"))
 
+    def _has_mesh_events_access(self) -> bool:
+        """True when this browser session may use the Mesh and Events menus.
+
+        Only members of the subtoria group may, site admins included. While the
+        MeshBot client is not set up there is no sign-in to ask for, so
+        everyone may.
+        """
+        return not self._sso_enabled() or (
+            self._has_pocket_id_session(self._meshbot_app)
+            and bool(session[self._meshbot_app.session_key].get("subtoria"))
+        )
+
     def _has_full_view(self) -> bool:
         """True when this browser session may see every page of the main site.
 
@@ -1162,10 +1175,16 @@ class WebServer:
         """
         result: Response | tuple[Response, int] | None = None
         path: str = request.path
-        allowed: bool = path in _LIMITED_VIEW_PATHS or path.startswith(_LIMITED_VIEW_PATH_PREFIXES)
-        if not allowed and self._has_pocket_id_session(self._meshbot_app):
-            allowed = path in _SIGNED_IN_VIEW_PATHS or path.startswith(_SIGNED_IN_VIEW_PATH_PREFIXES)
-        if not allowed and not self._is_drive_host() and not self._has_full_view():
+        allowed: bool
+        if path in _SUBTORIA_PATHS or path.startswith(_SUBTORIA_PATH_PREFIXES):
+            allowed = self._has_mesh_events_access()
+        else:
+            allowed = (
+                path in _LIMITED_VIEW_PATHS
+                or path.startswith(_LIMITED_VIEW_PATH_PREFIXES)
+                or self._has_full_view()
+            )
+        if not allowed and not self._is_drive_host():
             if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
                 result = self._no_store(redirect(_MESHBOT_HOME))
             else:
@@ -1238,6 +1257,7 @@ class WebServer:
                 "name": next((str(claims[key]) for key in _POCKET_ID_NAME_CLAIMS if claims.get(key)), ""),
                 "full_access": isinstance(groups, list) and _MESHBOT_FULL_ACCESS_GROUP in groups,
                 "omalley_land": isinstance(groups, list) and _OMALLEY_LAND_GROUP in groups,
+                "subtoria": isinstance(groups, list) and _SUBTORIA_GROUP in groups,
             }
             result = redirect(str(pending.get("next", app.default_next)))
         return result
@@ -1472,6 +1492,7 @@ class WebServer:
         context: dict[str, object] = {
             "is_admin": self._is_admin(),
             "full_view": self._has_full_view(),
+            "mesh_events": self._has_mesh_events_access(),
             "is_omalley_land_member": self._is_omalley_land_member(),
             "is_mesh_admin": self._is_mesh_admin(),
             "mesh_admin_enabled": self._mesh_admin_login() is not None,
