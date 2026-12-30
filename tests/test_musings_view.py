@@ -87,6 +87,16 @@ class MusingsViewTest(unittest.TestCase):
         self.assertEqual(["work"], self._listed({"mu-search": "#8"}))
         self.assertEqual(["done"], self._listed({"mu-search": "#7"}))
 
+    def test_sorts_by_the_chosen_order(self) -> None:
+        for order, expected in (
+            ("newest", ["none", "low", "high new", "medium", "high old", "urgent"]),
+            ("oldest", ["urgent", "high old", "medium", "high new", "low", "none"]),
+            ("number", ["urgent", "high old", "medium", "high new", "low", "none"]),
+            ("title", ["high new", "high old", "low", "medium", "none", "urgent"]),
+        ):
+            with self.subTest(order=order):
+                self.assertEqual(expected, self._listed({"mu-sort": order}))
+
 
 if __name__ == "__main__":
     unittest.main()

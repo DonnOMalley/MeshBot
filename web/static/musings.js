@@ -8,6 +8,7 @@
   const tag = document.getElementById("mu-tag");
   const priority = document.getElementById("mu-priority");
   const state = document.getElementById("mu-status");
+  const sort = document.getElementById("mu-sort");
   const count = document.getElementById("mu-count");
   // Highest first.
   const priorities = ["urgent", "high", "medium", "low", "none"];
@@ -41,9 +42,14 @@
   }
 
   // Sorting is stable and the server sends newest first, so ties stay that way.
-  function byPriority(a, b) {
-    return priorities.indexOf(a.priority) - priorities.indexOf(b.priority);
-  }
+  const orders = {
+    priority: (a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority),
+    newest: () => 0,
+    oldest: (a, b) => a.updated.localeCompare(b.updated),
+    // A musing without a number goes last.
+    number: (a, b) => (a.id || Infinity) - (b.id || Infinity) || 0,
+    title: (a, b) => a.title.localeCompare(b.title),
+  };
 
   // The button that copies the musing's Claude Code prompt.
   function promptButton(topic) {
@@ -94,13 +100,13 @@
   }
 
   function show() {
-    const found = topics.filter(matches).sort(byPriority);
+    const found = topics.filter(matches).sort(orders[sort.value]);
     count.textContent = found.length + " of " + topics.length;
     list.replaceChildren(...found.map(card));
     if (!found.length) list.append(element("p", "cl-muted", topics.length ? "Nothing matches." : "No musings yet."));
   }
 
-  [search, space, state, priority, category, tag].forEach((control) => control.addEventListener("input", show));
+  [search, space, state, priority, category, tag, sort].forEach((control) => control.addEventListener("input", show));
 
   fetch("/api/musings", { cache: "no-store" })
     .then((response) => response.json())
