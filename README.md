@@ -554,7 +554,7 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ### v0.13.78 — 2026-12-29
 
-- **Mesh and Events are only for the `Selbtoria` group.** Both menus, their pages and web APIs, and the Dashboard and Joy panels that show their data are hidden and refused for everyone else, `meshbot_admin` members included. Add yourself to `Selbtoria` in Pocket ID, then sign out and back in.
+- **Mesh and Events are only for the `Selbtoria` group and `meshbot_admin`.** Both menus, their pages and web APIs, and the Dashboard and Joy panels that show their data are hidden and refused for everyone else. Other signed-in users no longer get mesh chat. Sign out and back in to pick up a new group.
 
 ### v0.13.77 — 2026-12-29
 
