@@ -170,7 +170,8 @@ from common.constants import (
     _POCKET_ID_FINGERPRINT_PURPOSE,
     _POCKET_ID_ISSUER,
     _POCKET_ID_LOGIN_PATH,
-    _POCKET_ID_LOGOUT_URL,
+    _POCKET_ID_SIGN_OUT_KEY,
+    _POCKET_ID_SILENT_PROMPT,
     _POCKET_ID_NAME_CLAIMS,
     _POCKET_ID_PENDING_KEY,
     _POCKET_ID_SCOPES,
@@ -1239,13 +1240,23 @@ class WebServer:
         state: str = request.args.get("state", "")
         code: str = request.args.get("code", "")
         claims: dict[str, object] | None = None
-        if (
-            settings is not None and isinstance(pending, dict) and code
+        signing_out: bool = isinstance(pending, dict) and _POCKET_ID_SIGN_OUT_KEY in pending
+        expected: bool = (
+            settings is not None and isinstance(pending, dict) and bool(code)
             and hmac.compare_digest(state.encode("utf-8"), str(pending.get("state", "")).encode("utf-8"))
-        ):
+        )
+        if expected and not signing_out:
             client: PocketIdClient = self._pocket_id_client(app, settings)
             claims = client.claims(code, str(pending["verifier"]), str(pending["nonce"]))
-        if settings is None or claims is None:
+        if signing_out:
+            # No code means Pocket ID is already signed out, so there's nothing to end.
+            url: str | None = None
+            if expected:
+                url = self._pocket_id_client(app, settings).sign_out_url(
+                    code, str(pending["verifier"]), str(pending["nonce"]), _FILE_ACCESS_SIGNED_OUT_REDIRECT
+                )
+            result = self._no_store(redirect(url or _FILE_ACCESS_SIGNED_OUT_REDIRECT))
+        elif settings is None or claims is None:
             result = self._pocket_id_sign_in_error(app, _POCKET_ID_ERR_FAILED, 401)
         else:
             groups: object = claims.get("groups")
@@ -1259,6 +1270,25 @@ class WebServer:
             }
             result = redirect(str(pending.get("next", app.default_next)))
         return result
+
+    def _pocket_id_sign_out(self, app: PocketIdApp) -> Response:
+        """Starts signing out of Pocket ID too, without showing any of its screens.
+
+        Asks Pocket ID silently for a code first; ``_pocket_id_finish`` then ends
+        the session, or goes home when there is none left to end.
+        """
+        settings: tuple[str, str] | None = self._pocket_id(app)
+        url: str | None = None
+        pending: dict[str, str] = {
+            "state": secrets.token_urlsafe(32),
+            "nonce": secrets.token_urlsafe(32),
+            "verifier": secrets.token_urlsafe(64),
+        }
+        if settings is not None:
+            url = self._pocket_id_client(app, settings).authorization_url(**pending, prompt=_POCKET_ID_SILENT_PROMPT)
+        if url is not None:
+            session[app.pending_key] = {**pending, _POCKET_ID_SIGN_OUT_KEY: True}
+        return self._no_store(redirect(url or _FILE_ACCESS_SIGNED_OUT_REDIRECT))
 
     def _has_file_access(self) -> bool:
         """True when this browser session may use the Drive (the Files page and its API).
@@ -2211,12 +2241,12 @@ class WebServer:
         @self._app.route(_MESHBOT_LOGOUT_PATH)
         def meshbot_logout():
             used_pocket_id: bool = session.pop(_MESHBOT_SESSION_KEY, None) is not None
-            return redirect(_POCKET_ID_LOGOUT_URL if used_pocket_id else _MESHBOT_HOME)
+            return self._pocket_id_sign_out(self._meshbot_app) if used_pocket_id else redirect(_MESHBOT_HOME)
 
         @self._app.route(_FILE_ACCESS_LOGOUT_PATH)
         def drive_logout():
             used_pocket_id: bool = session.pop(_POCKET_ID_SESSION_KEY, None) is not None
-            return redirect(_POCKET_ID_LOGOUT_URL if used_pocket_id else _FILE_ACCESS_SIGNED_OUT_REDIRECT)
+            return self._pocket_id_sign_out(self._drive_app) if used_pocket_id else redirect(_FILE_ACCESS_SIGNED_OUT_REDIRECT)
 
         @self._app.route("/api/mesh-admin/nodes/<string:node_id>/purge", methods=["POST"])
         def api_mesh_admin_purge(node_id: str):

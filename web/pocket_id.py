@@ -53,13 +53,14 @@ class PocketIdClient:
     # endregion Constructor
 
     # region Public Methods
-    def authorization_url(self, state: str, nonce: str, verifier: str) -> str | None:
+    def authorization_url(self, state: str, nonce: str, verifier: str, prompt: str = "") -> str | None:
         """The Pocket ID address to send the browser to.
 
         Args:
             state: Random value Pocket ID hands back, tying the answer to this browser.
             nonce: Random value that must appear in the ID token.
             verifier: The PKCE code verifier kept for the token request.
+            prompt: OpenID Connect ``prompt`` value; blank to leave it out.
 
         Returns:
             The address, or None when Pocket ID can't be reached.
@@ -78,6 +79,8 @@ class PocketIdClient:
                 "code_challenge": base64.urlsafe_b64encode(digest).decode("ascii").rstrip("="),
                 "code_challenge_method": "S256",
             }
+            if prompt:
+                query["prompt"] = prompt
             result = endpoint + "?" + urlencode(query)
         except (requests.RequestException, ValueError, KeyError) as error:
             logging.warning(_POCKET_ID_LOG_FAILED.format(error=error))
@@ -96,30 +99,62 @@ class PocketIdClient:
         """
         result: dict[str, object] | None = None
         try:
-            discovery: dict[str, object] = self._discovery()
-            reply: requests.Response = requests.post(
-                str(discovery["token_endpoint"]),
-                data={
-                    "grant_type": "authorization_code",
-                    "code": code,
-                    "redirect_uri": self._redirect_uri,
-                    "client_id": self._client_id,
-                    "client_secret": self._client_secret,
-                    "code_verifier": verifier,
-                },
-                timeout=_POCKET_ID_TIMEOUT_SECONDS,
-            )
-            reply.raise_for_status()
-            tokens: dict[str, object] = reply.json()
-            claims: dict[str, object] = self._payload(str(tokens["id_token"]))
-            self._check(claims, nonce)
-            result = claims
+            result = self._exchange(code, verifier, nonce)[1]
+        except (requests.RequestException, ValueError, KeyError, TypeError) as error:
+            logging.warning(_POCKET_ID_LOG_FAILED.format(error=error))
+        return result
+
+    def sign_out_url(self, code: str, verifier: str, nonce: str, return_url: str) -> str | None:
+        """The address that ends the browser's Pocket ID session and comes back.
+
+        Args:
+            code: The authorization code from a silent request's callback.
+            verifier: The PKCE code verifier used for that request.
+            nonce: The nonce sent with it.
+            return_url: Where Pocket ID sends the browser afterwards. It must be
+                one of the client's logout callback URLs.
+
+        Returns:
+            The address; None when the code can't be trusted or Pocket ID can't
+            be reached.
+        """
+        result: str | None = None
+        try:
+            token: str = self._exchange(code, verifier, nonce)[0]
+            endpoint: str = str(self._discovery()["end_session_endpoint"])
+            query: dict[str, str] = {
+                "id_token_hint": token,
+                "client_id": self._client_id,
+                "post_logout_redirect_uri": return_url,
+            }
+            result = endpoint + "?" + urlencode(query)
         except (requests.RequestException, ValueError, KeyError, TypeError) as error:
             logging.warning(_POCKET_ID_LOG_FAILED.format(error=error))
         return result
     # endregion Public Methods
 
     # region Protected Methods
+    def _exchange(self, code: str, verifier: str, nonce: str) -> tuple[str, dict[str, object]]:
+        """Trades *code* for a checked ID token and its claims; raises when it can't."""
+        reply: requests.Response = requests.post(
+            str(self._discovery()["token_endpoint"]),
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": self._redirect_uri,
+                "client_id": self._client_id,
+                "client_secret": self._client_secret,
+                "code_verifier": verifier,
+            },
+            timeout=_POCKET_ID_TIMEOUT_SECONDS,
+        )
+        reply.raise_for_status()
+        tokens: dict[str, object] = reply.json()
+        token: str = str(tokens["id_token"])
+        claims: dict[str, object] = self._payload(token)
+        self._check(claims, nonce)
+        return token, claims
+
     def _discovery(self) -> dict[str, object]:
         """Pocket ID's published endpoints."""
         reply: requests.Response = requests.get(
