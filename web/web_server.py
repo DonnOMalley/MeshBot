@@ -135,6 +135,7 @@ from common.constants import (
     _FILE_ACCESS_LOGIN_TEXT,
     _FILE_ACCESS_LOGIN_TITLE,
     _FILE_ACCESS_LOGOUT_PATH,
+    _FILE_ACCESS_SIGNED_OUT_PATH,
     _FILE_ACCESS_SIGNED_OUT_REDIRECT,
     _PHOTOS_URL,
     _DRIVE_HOST,
@@ -155,6 +156,7 @@ from common.constants import (
     _MESHBOT_LOGIN_TEXT,
     _MESHBOT_LOGIN_TITLE,
     _MESHBOT_LOGOUT_PATH,
+    _MESHBOT_SIGNED_OUT_REDIRECT,
     _MESHBOT_OIDC_CLIENT_ID_CONFIG_KEY,
     _MESHBOT_OIDC_CLIENT_SECRET_CONFIG_KEY,
     _MESHBOT_PENDING_KEY,
@@ -712,6 +714,7 @@ class WebServer:
             default_next=_FILE_ACCESS_DEFAULT_NEXT, off_path=_FILE_ACCESS_LOGIN_PATH,
             elsewhere_url=_FILE_ACCESS_LOGIN_PATH, title=_FILE_ACCESS_LOGIN_TITLE,
             text=_FILE_ACCESS_LOGIN_TEXT, page_id=_FILE_ACCESS_LOGIN_PAGE_ID, scopes=_POCKET_ID_SCOPES,
+            signed_out_url=_FILE_ACCESS_SIGNED_OUT_REDIRECT,
         )
         self._meshbot_app = PocketIdApp(
             client_id_key=_MESHBOT_OIDC_CLIENT_ID_CONFIG_KEY, client_secret_key=_MESHBOT_OIDC_CLIENT_SECRET_CONFIG_KEY,
@@ -720,6 +723,7 @@ class WebServer:
             default_next=_MESHBOT_HOME, off_path=_MESHBOT_HOME,
             elsewhere_url=f"https://{_MAIN_HOST}{_MESHBOT_LOGIN_PATH}", title=_MESHBOT_LOGIN_TITLE,
             text=_MESHBOT_LOGIN_TEXT, page_id=_MESHBOT_LOGIN_PAGE_ID, scopes=_MESHBOT_SCOPES,
+            signed_out_url=_MESHBOT_SIGNED_OUT_REDIRECT,
         )
         self._app.context_processor(self._template_context)
         self._register_routes()
@@ -1253,9 +1257,9 @@ class WebServer:
             url: str | None = None
             if expected:
                 url = self._pocket_id_client(app, settings).sign_out_url(
-                    code, str(pending["verifier"]), str(pending["nonce"]), _FILE_ACCESS_SIGNED_OUT_REDIRECT
+                    code, str(pending["verifier"]), str(pending["nonce"]), app.signed_out_url
                 )
-            result = self._no_store(redirect(url or _FILE_ACCESS_SIGNED_OUT_REDIRECT))
+            result = self._no_store(redirect(url or app.signed_out_url))
         elif settings is None or claims is None:
             result = self._pocket_id_sign_in_error(app, _POCKET_ID_ERR_FAILED, 401)
         else:
@@ -1275,7 +1279,7 @@ class WebServer:
         """Starts signing out of Pocket ID too, without showing any of its screens.
 
         Asks Pocket ID silently for a code first; ``_pocket_id_finish`` then ends
-        the session, or goes home when there is none left to end.
+        the session, or goes to the app's signed-out address when there is none left to end.
         """
         settings: tuple[str, str] | None = self._pocket_id(app)
         url: str | None = None
@@ -1288,7 +1292,7 @@ class WebServer:
             url = self._pocket_id_client(app, settings).authorization_url(**pending, prompt=_POCKET_ID_SILENT_PROMPT)
         if url is not None:
             session[app.pending_key] = {**pending, _POCKET_ID_SIGN_OUT_KEY: True}
-        return self._no_store(redirect(url or _FILE_ACCESS_SIGNED_OUT_REDIRECT))
+        return self._no_store(redirect(url or app.signed_out_url))
 
     def _has_file_access(self) -> bool:
         """True when this browser session may use the Drive (the Files page and its API).
@@ -2247,6 +2251,18 @@ class WebServer:
         def drive_logout():
             used_pocket_id: bool = session.pop(_POCKET_ID_SESSION_KEY, None) is not None
             return self._pocket_id_sign_out(self._drive_app) if used_pocket_id else redirect(_FILE_ACCESS_SIGNED_OUT_REDIRECT)
+
+        @self._app.route(_FILE_ACCESS_SIGNED_OUT_PATH)
+        def drive_signed_out():
+            result: Response
+            if self._has_file_access():
+                result = redirect(_FILE_ACCESS_DEFAULT_NEXT)
+            else:
+                html: str = render_template(
+                    "signed_out.html", title=_FILE_ACCESS_LOGIN_TITLE, sign_in_url=_FILE_ACCESS_LOGIN_PATH
+                )
+                result = self._no_store(Response(html, mimetype="text/html"))
+            return result
 
         @self._app.route("/api/mesh-admin/nodes/<string:node_id>/purge", methods=["POST"])
         def api_mesh_admin_purge(node_id: str):

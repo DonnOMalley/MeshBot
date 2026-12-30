@@ -740,8 +740,10 @@ _FILE_ACCESS_LOGIN_TEXT: str = "Sign in to use O'Malley Land: your files on the 
 _FILE_ACCESS_AUTH_REQUIRED: str = "Sign in to the Drive to see this."
 _FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set DriveOidcClientId and DriveOidcClientSecret in meshbot.config to turn it on."
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
-# Where signing out of the Drive, or out of Pocket ID, ends up.
-_FILE_ACCESS_SIGNED_OUT_REDIRECT: str = "https://www.omalleyland.com/"
+# Signing out of the Drive, or out of Pocket ID from it, ends up on this page on
+# the Drive's own host. It must be a logout callback URL on the Drive's client.
+_FILE_ACCESS_SIGNED_OUT_PATH: str = "/drive/signed-out"
+_FILE_ACCESS_SIGNED_OUT_REDIRECT: str = "https://drive.omalleyland.com" + _FILE_ACCESS_SIGNED_OUT_PATH
 # Pocket ID sign-in for the Drive, done on the Drive's own host name. It is on
 # while both keys are set in the config file, and lets in every Pocket ID user.
 _POCKET_ID_CLIENT_ID_CONFIG_KEY: str = "DriveOidcClientId"
@@ -784,6 +786,8 @@ _MESHBOT_LOGOUT_PATH: str = "/oidc/logout"
 _MESHBOT_SESSION_KEY: str = "meshbot_sso"
 _MESHBOT_PENDING_KEY: str = "meshbot_sso_pending"
 _MESHBOT_HOME: str = "/"
+# Where signing out of the main site ends up.
+_MESHBOT_SIGNED_OUT_REDIRECT: str = "https://www.omalleyland.com/"
 _MESHBOT_LOGIN_PAGE_ID: str = "meshbot_login"
 _MESHBOT_LOGIN_TITLE: str = "MeshBot"
 _MESHBOT_LOGIN_TEXT: str = "Sign in to MeshBot with Pocket ID."
@@ -829,7 +833,7 @@ _DRIVE_HOST: str = "drive.omalleyland.com"
 _DRIVE_HOST_HOME: str = "/files"
 _DRIVE_HOST_PATHS: tuple[str, ...] = (
     _DRIVE_HOST_HOME, _FILE_ACCESS_LOGIN_PATH, _FILE_ACCESS_LOGOUT_PATH, "/api/files",
-    _POCKET_ID_LOGIN_PATH, _POCKET_ID_CALLBACK_PATH,
+    _POCKET_ID_LOGIN_PATH, _POCKET_ID_CALLBACK_PATH, _FILE_ACCESS_SIGNED_OUT_PATH,
 )
 _DRIVE_HOST_PATH_PREFIXES: tuple[str, ...] = ("/api/files/", "/static/", "/images/")
 # endregion Drive login
