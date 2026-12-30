@@ -72,7 +72,7 @@
       element("div", "mu-meta", [topic.space, topic.category, topic.tags.map((t) => "#" + t).join(" "),
         "updated " + topic.updated.slice(0, 10)].filter(Boolean).join(" \u00b7 ")),
       element("p", "mu-abstract", topic.abstract),
-      promptButton(topic),
+      topic.prompt ? promptButton(topic) : element("p", "cl-muted", "Claude Code prompt not written yet."),
     );
     const details = element("details");
     details.open = Boolean(search.value);
