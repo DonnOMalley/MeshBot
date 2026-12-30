@@ -83,6 +83,8 @@ class MusingsReader:
             slug: str = item.name[: -len(self._SUFFIX)]
             topic = {
                 "slug": slug,
+                "id": int(meta["id"]) if meta.get("id", "").isdecimal() else None,
+                "completed": meta.get("completed", ""),
                 "title": meta.get("title", slug),
                 "category": meta.get("category", ""),
                 "tags": [t.strip() for t in meta.get("tags", "").split(",") if t.strip()],

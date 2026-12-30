@@ -6,6 +6,7 @@
   const space = document.getElementById("mu-space");
   const category = document.getElementById("mu-category");
   const tag = document.getElementById("mu-tag");
+  const state = document.getElementById("mu-status");
   const count = document.getElementById("mu-count");
   let topics = [];
 
@@ -23,18 +24,26 @@
   }
 
   function matches(topic) {
+    // "#5" finds that musing only, not every one that mentions a 5.
+    const wanted = /^#(\d+)$/.exec(search.value.trim());
     const text = [topic.title, topic.category, topic.tags.join(" "), topic.abstract,
       ...topic.entries.map((e) => e.words)].join("\n").toLowerCase();
     return (!space.value || topic.space === space.value)
       && (!category.value || topic.category === category.value)
       && (!tag.value || topic.tags.includes(tag.value))
-      && search.value.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+      && (!state.value || (topic.completed ? "done" : "open") === state.value)
+      && (wanted ? topic.id === Number(wanted[1])
+        : search.value.toLowerCase().split(/\s+/).every((word) => text.includes(word)));
   }
 
   function card(topic) {
-    const node = element("article", "panel mu-topic");
+    const node = element("article", topic.completed ? "panel mu-topic mu-done" : "panel mu-topic");
+    const title = element("h2", "");
+    if (topic.id) title.append(element("span", "mu-id", "#" + topic.id), " ");
+    title.append(topic.title);
+    if (topic.completed) title.append(" ", element("span", "mu-badge", "Done " + topic.completed.slice(0, 10)));
     node.append(
-      element("h2", "", topic.title),
+      title,
       element("div", "mu-meta", [topic.space, topic.category, topic.tags.map((t) => "#" + t).join(" "),
         "updated " + topic.updated.slice(0, 10)].filter(Boolean).join(" \u00b7 ")),
       element("p", "mu-abstract", topic.abstract),
@@ -58,7 +67,7 @@
     if (!found.length) list.append(element("p", "cl-muted", topics.length ? "Nothing matches." : "No musings yet."));
   }
 
-  [search, space, category, tag].forEach((control) => control.addEventListener("input", show));
+  [search, space, state, category, tag].forEach((control) => control.addEventListener("input", show));
 
   fetch("/api/musings", { cache: "no-store" })
     .then((response) => response.json())
