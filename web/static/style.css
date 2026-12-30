@@ -342,12 +342,24 @@ header h1 {
 .header-user {
   color: var(--muted);
   font-size: 12px;
+  text-decoration: none;
 }
 
+.header-user-name {
+  text-decoration: underline;
+}
+
+/* A phone has room for the icon only. */
 @media (max-width: 640px) {
-  .header-user {
+  .header-user-name {
     display: none;
   }
+}
+
+.profile-picture {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
 }
 
 /* Sign-out (MeshBot and the Drive): a red button beside Refresh, so it is easy to find */

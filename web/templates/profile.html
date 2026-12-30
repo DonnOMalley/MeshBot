@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ bot_name }} &mdash; Your profile</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+  </head>
+  <body class="about-page">
+    {% set active_page = 'profile' %} {% include "partials/_header.html" %}
+
+    <main>
+      <div class="about-content">
+        <section class="about-section">
+          <div class="about-section-header">Your profile</div>
+          <div class="about-section-body">
+            {% if profile.picture %}
+            <img src="{{ profile.picture }}" class="profile-picture" alt="Your profile picture" />
+            {% endif %}
+            {% for key, label in [('name', 'Name'), ('given_name', 'First name'), ('family_name', 'Last name'), ('preferred_username', 'Username'), ('email', 'Email')] %}
+            {% if profile[key] %}
+            <p><strong>{{ label }}:</strong> {{ profile[key] }}</p>
+            {% endif %}
+            {% endfor %}
+            <p><strong>Groups:</strong> {{ profile.groups|join(', ') or 'None' }}</p>
+            <p>These are from Pocket ID, as of your last sign-in. <a href="{{ account_url }}" target="_blank" rel="noopener">Manage your account in Pocket ID</a></p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
