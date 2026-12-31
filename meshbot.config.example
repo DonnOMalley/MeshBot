@@ -86,8 +86,8 @@ MeshAdminPassword =
 ; Pocket ID with callback URLs https://drive.omalleyland.com/drive/oidc/callback
 ; and https://www.omalleyland.com/drive/oidc/callback, and logout callback URLs
 ; https://www.omalleyland.com/ and https://drive.omalleyland.com/drive/signed-out,
-; and put its ID and secret here. Every account the client accepts gets full use
-; of the Drive, so limit its allowed groups in Pocket ID. Opens no
+; and put its ID and secret here. Accounts in the group
+; meshbot_admin see the whole Drive; others only their home folder. Limit its allowed groups in Pocket ID. Opens no
 ; Administration pages; while set, a signed-in admin
 ; can use the Drive too. With either blank the Drive is closed to everyone (admin
 ; included): its pages redirect to https://www.omalleyland.com/.
