@@ -42,7 +42,7 @@ const _FL_MD_STYLE = `
 // Phones get larger preview text. Decided by the screen, not the frame: the editor's
 // side-by-side preview is narrower than a phone breakpoint on a desktop.
 const _FL_PHONE_QUERY = "(max-width: 640px)";
-const _FL_MD_PHONE_STYLE = "body { font-size: 17.5px; }";
+const _FL_MD_PHONE_STYLE = "body { font-size: 21px; }";
 // Must match _FILES_UPLOAD_CHUNK_BYTES and _FILES_WRITE_HEADER on the server.
 const _FL_CHUNK_BYTES = 16 * 1024 * 1024;
 const _FL_WRITE_HEADER = "X-MeshBot-Files";

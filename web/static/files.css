@@ -705,13 +705,13 @@ button.fl-button.fl-button-primary {
    The Markdown preview's phone size is in files.js, because it is drawn in its own frame. */
 @media (max-width: 640px) {
   body.files-page {
-    font-size: 16.5px;
+    font-size: 20px;
   }
 
   /* File list: names, icons and sizes. style.css shrinks every table cell to 11px on a phone. */
   body.files-page .fl-table,
   body.files-page .fl-table td {
-    font-size: 14px;
+    font-size: 17px;
   }
 
   /* Long names wrap, so size and the row's buttons stay on screen. */
@@ -733,7 +733,7 @@ button.fl-button.fl-button-primary {
   body.files-page .fl-menu-item,
   body.files-page .names-ext,
   body.files-page .scan-name {
-    font-size: 16.5px;
+    font-size: 20px;
   }
 
   body.files-page .fl-sort,
@@ -742,7 +742,7 @@ button.fl-button.fl-button-primary {
   body.files-page .scan-page,
   body.files-page .names-from,
   body.files-page .names-error {
-    font-size: 14px;
+    font-size: 17px;
   }
 
   body.files-page .fl-uploads-head,
@@ -750,60 +750,60 @@ button.fl-button.fl-button-primary {
   body.files-page .fl-edit-status,
   body.files-page .fl-preview-body pre,
   body.files-page .fl-editor {
-    font-size: 15.5px;
+    font-size: 18.5px;
   }
 
   body.files-page .panel-header {
-    font-size: 13px;
+    font-size: 15.5px;
   }
 
   body.files-page .fl-preview-title,
   body.files-page .names-input {
-    font-size: 19px;
+    font-size: 23px;
   }
 
   body.files-page .ev-dialog-close {
-    font-size: 35px;
+    font-size: 42px;
   }
 
   /* Header */
   body.files-page header h1 {
-    font-size: 16.5px;
+    font-size: 20px;
   }
 
   body.files-page .header-logo {
-    height: 28px;
+    height: 34px;
   }
 
   body.files-page .bot-description,
   body.files-page .header-right button,
   body.files-page .header-right a.header-signin,
   body.files-page .header-right a.header-signout {
-    font-size: 13px;
+    font-size: 15.5px;
   }
 
   body.files-page #refresh-label,
   body.files-page .header-user {
-    font-size: 14px;
+    font-size: 17px;
   }
 
   body.files-page .header-right button.nav-toggle {
-    height: 40px;
-    font-size: 23.5px;
+    height: 48px;
+    font-size: 28px;
   }
 
   /* ☰ menu */
   body.files-page.nav-open .nav-link,
   body.files-page.nav-open .nav-dropdown-item {
-    font-size: 15.5px;
+    font-size: 18.5px;
   }
 
   body.files-page.nav-open .nav-dropdown-trigger {
-    font-size: 13px;
+    font-size: 15.5px;
   }
 
   body.files-page .nav-icon {
-    width: 19px;
-    height: 19px;
+    width: 23px;
+    height: 23px;
   }
 }
