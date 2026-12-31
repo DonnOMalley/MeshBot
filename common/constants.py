@@ -866,6 +866,27 @@ _MUSINGS_SPACES: tuple[str, ...] = ("work", "personal")
 _MUSINGS_PRIORITIES: tuple[str, ...] = ("urgent", "high", "medium", "low", "none")
 _MUSINGS_UNAVAILABLE: str = "The musings folder can't be read. Check MusingsFolder in meshbot.config and that the drive is plugged in."
 # endregion Musings
+
+# region Drive home folders
+# Each Drive user outside the admin group is kept to one folder under Files.
+# It starts out named after their Pocket ID username; the Drive admin can change it.
+_DRIVE_HOME_ERR_UNKNOWN_USER: str = "That user hasn't signed in to the Drive."
+_DRIVE_HOME_ERR_FOLDER: str = "Choose a folder that already exists inside the Drive."
+_DRIVE_HOME_ERR_RESERVED: str = "That folder can't be used as a home folder."
+_DRIVE_USERS_ERR_UNREADABLE: str = "The Drive user list can't be read: {path}"
+_DRIVE_USERS_TEMP_SUFFIX: str = ".tmp"
+# The user list, in the bot's data folder.
+_DRIVE_USERS_FILE: str = "drive_users.json"
+_DRIVE_USERNAME_CLAIM: str = "preferred_username"
+_DRIVE_HOME_ERR_NONE: str = "You don't have a home folder yet. Ask the Drive admin to set one."
+_DRIVE_USERS_LOG_FAILED: str = "[DRIVE] User or home folder problem: {error}"
+# The Drive admin page, under the O'Malley Land menu.
+_DRIVE_ADMIN_PATH: str = "/drive/admin"
+_DRIVE_ADMIN_HOME_PATH: str = "/drive/admin/home"
+_DRIVE_ADMIN_REFUSED: str = "Only the Drive admin can do that."
+_DRIVE_ADMIN_DATE_FORMAT: str = "%Y-%m-%d %H:%M"
+# endregion Drive home folders
+
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same
 # code at the same time on bots that share EncryptionKey, which is mixed into

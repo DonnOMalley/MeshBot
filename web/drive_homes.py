@@ -1,0 +1,128 @@
+"""Keeps each Drive user's file tools inside their home folder."""
+from __future__ import annotations
+
+import os
+import threading
+from http import HTTPStatus
+
+from common.constants import (
+    _DRIVE_HOME_ERR_FOLDER,
+    _DRIVE_HOME_ERR_RESERVED,
+    _MUSINGS_SUBDIR,
+)
+from web.drive_home_space import DriveHomeSpace
+from web.file_action_error import FileActionError
+from web.file_browser import FileBrowser
+from web.file_manager import FileManager
+from web.file_zipper import FileZipper
+
+
+class DriveHomes:
+    """Checks home folders and hands out the file tools scoped to each.
+
+    A home is a folder below Files: never Files itself, never the musings folder,
+    and never reached through a symlink. Deleted items and unfinished uploads are
+    kept apart per home, so one user can't touch another's.
+    """
+
+    # region Protected Variables
+    _files: FileBrowser
+    _trash_dir: str
+    _uploads_dir: str
+    _lock: threading.Lock
+    _spaces: dict[str, DriveHomeSpace]
+    # endregion Protected Variables
+
+    # region Constructor
+    def __init__(self, files: FileBrowser, trash_dir: str, uploads_dir: str) -> None:
+        """Initialises with no homes opened.
+
+        Args:
+            files: The browser for the whole of Files.
+            trash_dir: Where the Drive moves deleted items.
+            uploads_dir: Where the Drive keeps unfinished uploads.
+        """
+        self._files = files
+        self._trash_dir = trash_dir
+        self._uploads_dir = uploads_dir
+        self._lock = threading.Lock()
+        self._spaces = {}
+    # endregion Constructor
+
+    # region Public Functions
+    def clean(self, home: str) -> str:
+        """Checks that *home* may be a home folder and returns it tidied.
+
+        The folder does not have to exist.
+
+        Args:
+            home: Folder relative to Files.
+
+        Raises:
+            FileActionError: For Files itself, the musings folder, or a path that
+                leaves Files or goes through a symlink.
+        """
+        cleaned: str = home.strip().strip("/")
+        parts: list[str] = cleaned.split("/")
+        path: str | None = self._files.resolve(cleaned)
+        if (
+            any(part in ("", os.curdir, os.pardir) for part in parts)
+            or parts[0].casefold() == _MUSINGS_SUBDIR.casefold()
+            or path != os.path.join(self._files.root, *parts)
+        ):
+            raise FileActionError(_DRIVE_HOME_ERR_RESERVED, HTTPStatus.BAD_REQUEST)
+        return cleaned
+
+    def existing(self, home: str) -> str:
+        """Like ``clean``, for a folder the admin assigns, which must already exist.
+
+        Args:
+            home: Folder relative to Files.
+
+        Raises:
+            FileActionError: When it may not be a home folder or isn't there.
+        """
+        cleaned: str = self.clean(home)
+        if not os.path.isdir(os.path.join(self._files.root, cleaned)):
+            raise FileActionError(_DRIVE_HOME_ERR_FOLDER, HTTPStatus.BAD_REQUEST)
+        return cleaned
+
+    def create(self, home: str) -> None:
+        """Makes a new user's home folder if it isn't there.
+
+        Nothing is made while the drive is unplugged.
+
+        Args:
+            home: Folder relative to Files.
+
+        Raises:
+            FileActionError: When it may not be a home folder.
+        """
+        cleaned: str = self.clean(home)
+        if self._files.available:
+            os.makedirs(os.path.join(self._files.root, cleaned), exist_ok=True)
+
+    def space(self, home: str) -> DriveHomeSpace:
+        """The file tools for one home folder.
+
+        They are kept, so uploads in progress and the search index carry over
+        between requests. A missing folder gives tools that report unavailable.
+
+        Args:
+            home: Folder relative to Files.
+
+        Raises:
+            FileActionError: When it may not be a home folder.
+        """
+        cleaned: str = self.clean(home)
+        with self._lock:
+            space: DriveHomeSpace | None = self._spaces.get(cleaned)
+            if space is None:
+                browser: FileBrowser = FileBrowser(os.path.join(self._files.root, cleaned))
+                manager: FileManager = FileManager(
+                    browser, os.path.join(self._trash_dir, cleaned), os.path.join(self._uploads_dir, cleaned)
+                )
+                space = DriveHomeSpace(browser, manager, FileZipper(browser))
+                self._spaces[cleaned] = space
+        return space
+    # endregion Public Functions

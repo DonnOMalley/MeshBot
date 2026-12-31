@@ -308,6 +308,14 @@ from common.constants import (
     _FILES_UPLOADS_SUBDIR,
     _FILES_WRITE_HEADER,
     _FILES_WRITE_HEADER_VALUE,
+    _DRIVE_ADMIN_DATE_FORMAT,
+    _DRIVE_ADMIN_HOME_PATH,
+    _DRIVE_ADMIN_PATH,
+    _DRIVE_ADMIN_REFUSED,
+    _DRIVE_HOME_ERR_NONE,
+    _DRIVE_USERNAME_CLAIM,
+    _DRIVE_USERS_FILE,
+    _DRIVE_USERS_LOG_FAILED,
 )
 from common.encryption_helper import EncryptionHelper
 from common.meshtastic_helper import MeshtasticHelper
@@ -333,6 +341,9 @@ import web.musings_reader as _musings_reader_module
 import web.file_action_error as _file_action_error_module
 import web.file_manager as _file_manager_module
 import web.file_zipper as _file_zipper_module
+import web.drive_user_store as _drive_user_store_module
+import web.drive_home_space as _drive_home_space_module
+import web.drive_homes as _drive_homes_module
 import web.mfa_code as _mfa_code_module
 import web.mfa_sessions as _mfa_sessions_module
 import web.pihole_client as _pihole_client_module
@@ -359,6 +370,9 @@ importlib.reload(_musings_reader_module)
 importlib.reload(_file_action_error_module)
 importlib.reload(_file_manager_module)
 importlib.reload(_file_zipper_module)
+importlib.reload(_drive_user_store_module)
+importlib.reload(_drive_home_space_module)
+importlib.reload(_drive_homes_module)
 importlib.reload(_mfa_code_module)
 importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
@@ -380,6 +394,9 @@ from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on
 from web.file_action_error import FileActionError  # noqa: E402  (after the reload on purpose)
 from web.file_manager import FileManager  # noqa: E402  (after the reload on purpose)
 from web.file_zipper import FileZipper  # noqa: E402  (after the reload on purpose)
+from web.drive_user_store import DriveUserStore  # noqa: E402  (after the reload on purpose)
+from web.drive_home_space import DriveHomeSpace  # noqa: E402  (after the reload on purpose)
+from web.drive_homes import DriveHomes  # noqa: E402  (after the reload on purpose)
 from web.mfa_code import MfaCode  # noqa: E402  (after the reload on purpose)
 from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on purpose)
 from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
@@ -676,6 +693,10 @@ class WebServer:
         files_drive: str = drive_mount_path(_FILES_DRIVE_LABEL)
         self._files = FileBrowser(os.path.join(files_drive, _FILES_ROOT_SUBDIR))
         self._file_manager = FileManager(
+            self._files, os.path.join(files_drive, _FILES_TRASH_SUBDIR), os.path.join(files_drive, _FILES_UPLOADS_SUBDIR)
+        )
+        self._drive_users = DriveUserStore(os.path.join(data_dir, _DRIVE_USERS_FILE))
+        self._drive_homes = DriveHomes(
             self._files, os.path.join(files_drive, _FILES_TRASH_SUBDIR), os.path.join(files_drive, _FILES_UPLOADS_SUBDIR)
         )
         self._pihole = PiholeClient()
@@ -1297,6 +1318,7 @@ class WebServer:
             result = self._pocket_id_sign_in_error(app, _POCKET_ID_ERR_FAILED, 401)
         else:
             groups: object = claims.get("groups")
+            result = redirect(str(pending.get("next", app.default_next)))
             session[app.session_key] = {
                 "client": self._pocket_id_fingerprint(settings),
                 "expires": time.time() + _POCKET_ID_SESSION_SECONDS,
@@ -1310,8 +1332,31 @@ class WebServer:
                     **{key: str(claims[key]) for key in _MESHBOT_PROFILE_CLAIMS if claims.get(key)},
                     "groups": sorted(str(g) for g in groups) if isinstance(groups, list) else [],
                 }
-            result = redirect(str(pending.get("next", app.default_next)))
+            elif app.session_key == _POCKET_ID_SESSION_KEY:
+                stored: dict = session[app.session_key]
+                stored["subject"] = self._remember_drive_user(claims, stored["name"], stored["full_access"])
+                if not stored["subject"]:
+                    # Without a record there is no home folder; an error page avoids a sign-in loop.
+                    session.pop(app.session_key)
+                    result = self._pocket_id_sign_in_error(app, _POCKET_ID_ERR_FAILED, 401)
         return result
+
+    def _remember_drive_user(self, claims: dict[str, object], name: str, full_access: bool) -> str:
+        """Records a Drive sign-in and makes a new user's home folder.
+
+        Returns:
+            The user's Pocket ID subject, or "" when the sign-in couldn't be recorded.
+        """
+        subject: str = str(claims.get("sub") or "")
+        user: dict | None = None
+        if subject:
+            try:
+                user = self._drive_users.record_sign_in(subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name)
+                if not full_access:
+                    self._drive_homes.create(str(user["home"]))
+            except (FileActionError, OSError) as exc:
+                logging.warning(_DRIVE_USERS_LOG_FAILED.format(error=exc))
+        return subject if user is not None else ""
 
     def _pocket_id_sign_out(self, app: PocketIdApp) -> Response:
         """Starts signing out of Pocket ID too, without showing any of its screens.
@@ -1338,9 +1383,38 @@ class WebServer:
         Without Pocket ID set up nobody may, not even a site admin. Otherwise a
         signed-in site admin may, or a session that signed in through Pocket ID.
         The client is read from the config file on every check, so changing it
-        signs its users out of the Drive.
+        signs its users out of the Drive. A sign-in from before home folders has
+        no subject, so it has to sign in again unless it is an admin's.
         """
-        return self._drive_enabled() and (self._has_pocket_id_session(self._drive_app) or self._is_admin())
+        signed_in: bool = False
+        if self._has_pocket_id_session(self._drive_app):
+            stored: dict = session[self._drive_app.session_key]
+            signed_in = bool(stored.get("full_access") or stored.get("subject"))
+        return self._drive_enabled() and (signed_in or self._is_admin())
+
+    def _open_drive(self) -> tuple[DriveHomeSpace | None, tuple[Response, int] | None]:
+        """The file tools a signed-in browser may use: all of Files for the Drive admin, else its home.
+
+        Returns:
+            The tools and None, or None and the reply that refuses the request.
+        """
+        space: DriveHomeSpace | None = None
+        refusal: tuple[Response, int] | None = None
+        if self._may_see_musings():
+            space = DriveHomeSpace(self._files, self._file_manager, FileZipper(self._files))
+        else:
+            try:
+                user: dict | None = self._drive_users.user(str(session[self._drive_app.session_key]["subject"]))
+                if user is not None:
+                    self._drive_homes.create(str(user["home"]))
+                    space = self._drive_homes.space(str(user["home"]))
+            except (FileActionError, OSError) as exc:
+                logging.warning(_DRIVE_USERS_LOG_FAILED.format(error=exc))
+        if space is None:
+            refusal = self._no_store(jsonify({"error": _DRIVE_HOME_ERR_NONE})), 403
+        elif not space.browser.available:
+            space, refusal = None, (self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503)
+        return space, refusal
 
     def _may_see_musings(self) -> bool:
         """True for a site admin, and for a Drive sign-in by a member of the admin group."""
@@ -1905,17 +1979,17 @@ class WebServer:
             response.headers["Content-Security-Policy"] = _FILES_SANDBOX_CSP
         return response
 
-    def _folder_zip_response(self, folder: str, show_protected: bool) -> Response:
+    def _folder_zip_response(self, zipper: FileZipper, folder: str, show_protected: bool) -> Response:
         """Sends one folder from the Files page as a ZIP, built while it downloads.
 
         Args:
+            zipper: The zipper for the files this browser may see.
             folder: Root-relative path of the folder, already checked to exist.
             show_protected: Include the musings folder.
 
         Returns:
             The download response; no proxy may keep a copy.
         """
-        zipper: FileZipper = FileZipper(self._files)
         response: Response = Response(zipper.stream(folder, show_protected), mimetype=_FILES_ZIP_MIME)
         name: str = quote(zipper.folder_name(folder), safe="", errors="replace")
         response.headers["Content-Disposition"] = _FILES_ZIP_DISPOSITION.format(name=name)
@@ -1923,55 +1997,60 @@ class WebServer:
         response.headers["X-Content-Type-Options"] = _FILES_NOSNIFF
         return response
 
-    def _files_change_refusal(self) -> Response | tuple[Response, int] | None:
-        """Why a change on the Files page must be refused, or None when it may go ahead.
+    def _open_drive_for_change(self) -> tuple[DriveHomeSpace | None, tuple[Response, int] | None]:
+        """Like ``_open_drive``, for a change on the Files page.
 
         A change needs the Drive (or site admin) sign-in, the page's own ``X-MeshBot-Files`` header
         (another site can't send it without the browser asking this server first, so
         forged cross-site changes are stopped), and the drive to be plugged in.
         """
-        refusal: Response | tuple[Response, int] | None = None
+        space: DriveHomeSpace | None = None
+        refusal: tuple[Response, int] | None = None
         if not self._has_file_access():
             refusal = self._file_access_auth_error()
         elif request.headers.get(_FILES_WRITE_HEADER) != _FILES_WRITE_HEADER_VALUE:
             refusal = self._no_store(jsonify({"error": _FILES_ERR_WRITE_HEADER})), 403
-        elif not self._files.available:
-            refusal = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
-        return refusal
+        else:
+            space, refusal = self._open_drive()
+        return space, refusal
 
-    def _files_change(self, action: Callable[[dict], dict]) -> Response | tuple[Response, int]:
+    def _files_change(self, action: Callable[[FileManager, dict], dict]) -> Response | tuple[Response, int]:
         """Runs one JSON change from the Files page (new folder, rename, delete) after the checks.
 
         Args:
-            action: Gets the request's JSON body and returns the reply; raises
-                ``FileActionError`` to refuse.
+            action: Gets the file manager and the request's JSON body and returns
+                the reply; raises ``FileActionError`` to refuse.
 
         Returns:
             The JSON reply, or the error with its status.
         """
-        result: Response | tuple[Response, int] | None = self._files_change_refusal()
-        if result is None:
+        space: DriveHomeSpace | None
+        result: Response | tuple[Response, int] | None
+        space, result = self._open_drive_for_change()
+        if space is not None:
             body: object = request.get_json(force=True, silent=True)
             if not isinstance(body, dict):
                 result = self._no_store(jsonify({"error": _FILES_ERR_BAD_REQUEST})), 400
             else:
                 try:
-                    result = self._no_store(jsonify(action(body)))
+                    result = self._no_store(jsonify(action(space.manager, body)))
                 except FileActionError as exc:
                     result = self._no_store(jsonify({"error": str(exc)})), exc.status
         return result
 
     def _files_upload_chunk(self) -> Response | tuple[Response, int]:
         """Stores one chunk of an upload from the Files page (query string says where it goes)."""
-        result: Response | tuple[Response, int] | None = self._files_change_refusal()
+        space: DriveHomeSpace | None
+        result: Response | tuple[Response, int] | None
+        space, result = self._open_drive_for_change()
         upload_id: str = request.args.get(_FILES_QUERY_ID, "")
-        if result is None:
+        if space is not None:
             try:
                 offset: int = int(request.args.get(_FILES_QUERY_OFFSET, ""))
                 size: int = int(request.args.get(_FILES_QUERY_SIZE, ""))
                 if request.content_length is None:
                     raise FileActionError(_FILES_ERR_BAD_UPLOAD, HTTPStatus.LENGTH_REQUIRED)
-                reply: dict = self._file_manager.receive_chunk(
+                reply: dict = space.manager.receive_chunk(
                     request.args.get(_FILES_QUERY_PATH, ""), request.args.get(_FILES_QUERY_NAME, ""),
                     upload_id, offset, size, request.stream, request.content_length,
                 )
@@ -1981,7 +2060,7 @@ class WebServer:
             except FileActionError as exc:
                 error: dict = {"error": str(exc)}
                 if str(exc) == _FILES_ERR_UPLOAD_OFFSET:
-                    error["received"] = self._file_manager.received(upload_id)
+                    error["received"] = space.manager.received(upload_id)
                 result = self._no_store(jsonify(error)), exc.status
         return result
 
@@ -2855,13 +2934,14 @@ class WebServer:
 
         @self._app.route("/api/files", methods=["GET"])
         def api_files() -> Response | tuple[Response, int]:
-            result: Response | tuple[Response, int]
+            space: DriveHomeSpace | None = None
+            result: Response | tuple[Response, int] | None = None
             if not self._has_file_access():
                 result = self._file_access_auth_error()
-            elif not self._files.available:
-                result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:
-                listing: dict | None = self._files.listing(
+                space, result = self._open_drive()
+            if space is not None:
+                listing: dict | None = space.browser.listing(
                     request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings()
                 )
                 if listing is None:
@@ -2872,27 +2952,30 @@ class WebServer:
 
         @self._app.route("/api/files/search", methods=["GET"])
         def api_files_search() -> Response | tuple[Response, int]:
-            result: Response | tuple[Response, int]
+            space: DriveHomeSpace | None = None
+            result: Response | tuple[Response, int] | None = None
             query: str = request.args.get(_FILES_QUERY_SEARCH, "").strip()
             if not self._has_file_access():
                 result = self._file_access_auth_error()
-            elif not self._files.available:
-                result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
-            elif len(query) < _FILES_SEARCH_MIN_CHARS:
-                result = self._no_store(jsonify({"error": _FILES_SEARCH_TOO_SHORT})), 400
             else:
-                result = self._no_store(jsonify(self._files.search(query, self._may_see_musings())))
+                space, result = self._open_drive()
+            if space is not None:
+                if len(query) < _FILES_SEARCH_MIN_CHARS:
+                    result = self._no_store(jsonify({"error": _FILES_SEARCH_TOO_SHORT})), 400
+                else:
+                    result = self._no_store(jsonify(space.browser.search(query, self._may_see_musings())))
             return result
 
         @self._app.route("/api/files/download", methods=["GET"])
         def api_files_download() -> Response | tuple[Response, int]:
-            result: Response | tuple[Response, int]
+            space: DriveHomeSpace | None = None
+            result: Response | tuple[Response, int] | None = None
             if not self._has_file_access():
                 result = self._file_access_auth_error()
-            elif not self._files.available:
-                result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:
-                path: str | None = self._files.file_path(
+                space, result = self._open_drive()
+            if space is not None:
+                path: str | None = space.browser.file_path(
                     request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings()
                 )
                 if path is None:
@@ -2903,51 +2986,95 @@ class WebServer:
 
         @self._app.route("/api/files/zip", methods=["GET"])
         def api_files_zip() -> Response | tuple[Response, int]:
-            result: Response | tuple[Response, int]
+            space: DriveHomeSpace | None = None
+            result: Response | tuple[Response, int] | None = None
             if not self._has_file_access():
                 result = self._file_access_auth_error()
-            elif not self._files.available:
-                result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:
+                space, result = self._open_drive()
+            if space is not None:
                 show_protected: bool = self._may_see_musings()
-                listing: dict | None = self._files.listing(request.args.get(_FILES_QUERY_PATH, ""), show_protected)
+                listing: dict | None = space.browser.listing(request.args.get(_FILES_QUERY_PATH, ""), show_protected)
                 if listing is None:
                     result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
                 else:
-                    result = self._folder_zip_response(str(listing["path"]), show_protected)
+                    result = self._folder_zip_response(space.zipper, str(listing["path"]), show_protected)
             return result
 
         @self._app.route("/api/files/folder", methods=["POST"])
         def api_files_folder() -> Response | tuple[Response, int]:
-            return self._files_change(lambda body: {
-                "path": self._file_manager.create_folder(str(body.get("path", "")), str(body.get("name", "")))
+            return self._files_change(lambda manager, body: {
+                "path": manager.create_folder(str(body.get("path", "")), str(body.get("name", "")))
             })
 
         @self._app.route("/api/files/markdown", methods=["POST"])
         def api_files_markdown() -> Response | tuple[Response, int]:
-            return self._files_change(lambda body: {
-                "path": self._file_manager.create_markdown(str(body.get("path", "")), str(body.get("name", "")))
+            return self._files_change(lambda manager, body: {
+                "path": manager.create_markdown(str(body.get("path", "")), str(body.get("name", "")))
             })
 
         @self._app.route("/api/files/rename", methods=["POST"])
         def api_files_rename() -> Response | tuple[Response, int]:
-            return self._files_change(lambda body: {
-                "path": self._file_manager.rename(str(body.get("path", "")), str(body.get("name", "")))
+            return self._files_change(lambda manager, body: {
+                "path": manager.rename(str(body.get("path", "")), str(body.get("name", "")))
             })
 
         @self._app.route("/api/files/save", methods=["POST"])
         def api_files_save() -> Response | tuple[Response, int]:
-            return self._files_change(lambda body: {
-                "size": self._file_manager.save_text(str(body.get("path", "")), str(body.get("text", "")))
+            return self._files_change(lambda manager, body: {
+                "size": manager.save_text(str(body.get("path", "")), str(body.get("text", "")))
             })
 
         @self._app.route("/api/files/delete", methods=["POST"])
         def api_files_delete() -> Response | tuple[Response, int]:
-            return self._files_change(lambda body: {"trash": self._file_manager.delete(str(body.get("path", "")))})
+            return self._files_change(lambda manager, body: {"trash": manager.delete(str(body.get("path", "")))})
 
         @self._app.route("/api/files/upload", methods=["POST"])
         def api_files_upload() -> Response | tuple[Response, int]:
             return self._files_upload_chunk()
+
+        @self._app.route(_DRIVE_ADMIN_PATH)
+        def drive_admin_page() -> Response:
+            result: Response
+            if not self._may_see_musings():
+                result = self._no_store(redirect(_MESHBOT_HOME))
+            else:
+                users: list[dict] = []
+                error: str = ""
+                try:
+                    users = [
+                        {**user, "when": time.strftime(_DRIVE_ADMIN_DATE_FORMAT, time.localtime(user["last_sign_in"]))}
+                        for user in self._drive_users.users()
+                    ]
+                except FileActionError as exc:
+                    error = str(exc)
+                html: str = render_template(
+                    "drive_admin.html", bot_name=self._bot_name, bot_description=self._bot_description,
+                    users=users, error=error,
+                )
+                result = self._no_store(Response(html, mimetype="text/html"))
+            return result
+
+        @self._app.route(_DRIVE_ADMIN_HOME_PATH, methods=["POST"])
+        def drive_admin_home() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
+            body: object = request.get_json(force=True, silent=True)
+            if not self._may_see_musings():
+                result = self._no_store(jsonify({"error": _DRIVE_ADMIN_REFUSED})), 403
+            elif request.headers.get(_FILES_WRITE_HEADER) != _FILES_WRITE_HEADER_VALUE:
+                result = self._no_store(jsonify({"error": _FILES_ERR_WRITE_HEADER})), 403
+            elif not isinstance(body, dict):
+                result = self._no_store(jsonify({"error": _FILES_ERR_BAD_REQUEST})), 400
+            elif not self._files.available:
+                result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
+            else:
+                try:
+                    home: str = self._drive_homes.existing(str(body.get("home", "")))
+                    self._drive_users.set_home(str(body.get("subject", "")), home)
+                    result = self._no_store(jsonify({"home": home}))
+                except FileActionError as exc:
+                    result = self._no_store(jsonify({"error": str(exc)})), exc.status
+            return result
 
         @self._app.route("/api/events/auth", methods=["GET"])
         def api_events_auth_status():
