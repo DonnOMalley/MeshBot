@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.103 — 2026-12-30
+
+- The Musings page's copy button, dropdowns, search box and prompt box have rounded corners, padding and the site's colours.
+
 ### v0.13.102 — 2026-12-30
 
 - **O'MalleyLand** is written as one word everywhere: the menu, the Drive header and sign-in page, and the docs.
