@@ -149,10 +149,13 @@ class AdminDashboardPageTests(unittest.TestCase):
         html: str = self.client.get("/admin").get_data(as_text=True)
         for needle in ('src="/static/admin.js"', 'href="/claude"', 'href="/storage"', 'target="piholeAdmin"'):
             self.assertIn(needle, html)
-        # Dashboard is the first item in the Administration menu.
-        menu: str = html[html.index("Administration"):]
-        menu = menu[menu.index('role="menu"'):]
-        self.assertLess(menu.index('href="/admin"'), menu.index('href="/console"'))
+        # The Administration menu's items, in order.
+        menu: str = html[html.index("Administration <span"):]
+        menu = menu[menu.index('role="menu"'):menu.index("</div>")]
+        self.assertEqual(
+            re.findall(r'href="([^"]*)"', menu),
+            ["/admin", "/claude", "/storage", "http://pi.hole/admin", "/mfa", "/console", "/admin/logout"],
+        )
         # The menu's Pi-hole link and the panel are both made from PIHOLE_API_URL.
         with patch.object(web_server_module, "PIHOLE_API_URL", "http://other.example/api/"):
             html = self.client.get("/admin").get_data(as_text=True)
