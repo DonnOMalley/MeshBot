@@ -6,11 +6,11 @@ from common.constants import (
     _WIDGET_EMPTY,
     _WIDGET_EXPANDED_CHARS,
     _WIDGET_LINES,
-    _WIDGET_MAX_BYTES,
 )
+from web.widget_text import WidgetText
 
 
-class ReminderWidget:
+class ReminderWidget(WidgetText):
     """Lays out the open reminders, since a widget can only show ready-made text."""
 
     # region Public Functions
@@ -34,15 +34,8 @@ class ReminderWidget:
     def _lines(self, texts: list[str], width: int) -> str:
         """*texts* as lines of at most *width* characters, saying how many are left out."""
         shown: int = len(texts) if len(texts) <= _WIDGET_LINES else _WIDGET_LINES - 1
-        lines: list[str] = [self._line(text, width) for text in texts[:shown]]
+        lines: list[str] = [self._line(f"- {text}", width) for text in texts[:shown]]
         if shown < len(texts):
             lines.append(f"+{len(texts) - shown} more")
-        result: str = "\n".join(lines) or _WIDGET_EMPTY
-        # The glasses refuse a longer text, and a cut may not split a character.
-        return result.encode("utf-8")[:_WIDGET_MAX_BYTES].decode("utf-8", errors="ignore")
-
-    def _line(self, text: str, width: int) -> str:
-        """One reminder, cut short so it stays on its line."""
-        line: str = f"- {text}"
-        return line if len(line) <= width else line[: width - 3].rstrip() + "..."
+        return self._fitted(lines or [_WIDGET_EMPTY])
     # endregion Protected Functions
