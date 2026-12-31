@@ -70,6 +70,12 @@ def test_unknown_user_cannot_be_assigned(tmp_path: Path) -> None:
         DriveUserStore(str(tmp_path / "users.json")).set_home("nobody", "ann")
 
 
+@pytest.mark.parametrize("username", ["", "..", "a/b", "trailing."])
+def test_unusable_username_gets_no_home(tmp_path: Path, username: str) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    assert store.record_sign_in("s1", username, "Ann")["home"] == ""
+
+
 def test_damaged_user_file_is_not_overwritten(tmp_path: Path) -> None:
     path: Path = tmp_path / "users.json"
     path.write_text("{broken")

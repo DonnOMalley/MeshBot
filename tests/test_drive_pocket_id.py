@@ -164,6 +164,27 @@ class DrivePocketIdTests(unittest.TestCase):
             stored["pocket_id"] = {k: v for k, v in stored["pocket_id"].items() if k != "subject"}
         self.assertEqual(self._listing_status(), 403)
 
+    def test_upload_goes_into_the_home_folder(self) -> None:
+        self._finish()
+        reply = self.client.post(
+            f"/api/files/upload?path=&name=a.txt&id={'0' * 32}&offset=0&size=2", base_url=DRIVE,
+            data=b"hi", headers={"X-MeshBot-Files": "1"},
+        )
+        self.assertEqual(reply.status_code, 200)
+        self.assertTrue(os.path.isfile(os.path.join(self.dir, "donn", "a.txt")))
+
+    def test_user_without_a_usable_home_is_refused(self) -> None:
+        self._finish(preferred_username="musings")
+        reply = self.client.get("/api/files", base_url=DRIVE)
+        self.assertEqual(reply.status_code, 403)
+        self.assertIn("home folder", reply.get_json()["error"])
+
+    def test_damaged_user_list_fails_the_sign_in(self) -> None:
+        with open(self.server._drive_users._path, "w", encoding="utf-8") as f:
+            f.write("{broken")
+        self.assertEqual(self._finish().status_code, 401)
+        self.assertEqual(self._listing_status(), 403)
+
     def test_login_goes_straight_to_pocket_id(self) -> None:
         reply = self.client.get("/drive/login", base_url=DRIVE)
         self.assertEqual(reply.status_code, 302)
