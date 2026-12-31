@@ -9,6 +9,7 @@ from flask import Blueprint, Flask, Response, jsonify, request
 
 from common.constants import (
     _APP_API_AUTH_SCHEME,
+    _APP_API_BAD_AUDIO,
     _APP_API_BAD_BODY,
     _APP_API_CORS_HEADERS,
     _APP_API_NOT_DONE,
@@ -16,9 +17,12 @@ from common.constants import (
     _APP_API_PREFIX,
     _APP_API_UNAUTHORIZED,
     _REMINDER_MAX_LEN,
+    _SPEECH_MAX_BYTES,
 )
 from web.reminder_store import ReminderStore
 from web.reminder_store_error import ReminderStoreError
+from web.transcribe_error import TranscribeError
+from web.transcriber import Transcriber
 
 
 class AppApi:
@@ -27,18 +31,21 @@ class AppApi:
     # region Protected Variables
     _token: Callable[[], str | None]
     _reminders: ReminderStore
+    _transcriber: Transcriber
     # endregion Protected Variables
 
     # region Constructor
-    def __init__(self, token: Callable[[], str | None], reminders: ReminderStore) -> None:
+    def __init__(self, token: Callable[[], str | None], reminders: ReminderStore, transcriber: Transcriber) -> None:
         """Initialises the API.
 
         Args:
             token: Gives the current token, or None while the API is turned off.
             reminders: Where reminders are kept.
+            transcriber: Turns recorded speech into text.
         """
         self._token = token
         self._reminders = reminders
+        self._transcriber = transcriber
     # endregion Constructor
 
     # region Public Functions
@@ -51,13 +58,15 @@ class AppApi:
         api: Blueprint = Blueprint("app_api", __name__, url_prefix=_APP_API_PREFIX.rstrip("/"))
         api.before_request(self._require_token)
         api.after_request(self._allow_apps)
-        api.register_error_handler(ReminderStoreError, self._unreadable)
+        api.register_error_handler(ReminderStoreError, self._unavailable)
+        api.register_error_handler(TranscribeError, self._unavailable)
         api.add_url_rule("/reminders", "list", self._list, methods=["GET"])
         api.add_url_rule("/reminders", "create", self._create, methods=["POST"])
         api.add_url_rule("/reminders/purge", "purge", self._purge, methods=["POST"])
         api.add_url_rule("/reminders/<reminder_id>", "read", self._read, methods=["GET"])
         api.add_url_rule("/reminders/<reminder_id>", "change", self._change, methods=["PATCH"])
         api.add_url_rule("/reminders/<reminder_id>", "delete", self._delete, methods=["DELETE"])
+        api.add_url_rule("/transcribe", "transcribe", self._transcribe, methods=["POST"])
         app.register_blueprint(api)
     # endregion Public Functions
 
@@ -77,8 +86,8 @@ class AppApi:
         response.headers.update(_APP_API_CORS_HEADERS)
         return response
 
-    def _unreadable(self, error: ReminderStoreError) -> tuple[Response, int]:
-        """The reply while the reminders file cannot be read."""
+    def _unavailable(self, error: Exception) -> tuple[Response, int]:
+        """The reply while the reminders file or speech-to-text cannot be used."""
         return self._error(str(error), HTTPStatus.SERVICE_UNAVAILABLE)
 
     def _error(self, message: str, status: HTTPStatus) -> tuple[Response, int]:
@@ -94,6 +103,17 @@ class AppApi:
         """*value* as reminder text, or None when it cannot be one."""
         text: str = value.strip() if isinstance(value, str) else ""
         return text if 0 < len(text) <= _REMINDER_MAX_LEN else None
+
+    def _transcribe(self) -> Response | tuple[Response, int]:
+        """The words in the recording sent as the body."""
+        length: int = request.content_length or 0
+        audio: bytes = request.get_data() if 0 < length <= _SPEECH_MAX_BYTES else b""
+        result: Response | tuple[Response, int]
+        if not audio or len(audio) % 2:
+            result = self._error(_APP_API_BAD_AUDIO, HTTPStatus.BAD_REQUEST)
+        else:
+            result = jsonify({"text": self._transcriber.text(audio)})
+        return result
 
     def _list(self) -> Response:
         """Every reminder."""

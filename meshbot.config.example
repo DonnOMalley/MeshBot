@@ -134,3 +134,7 @@ MusingsFolder    =
 ; Token for the /api/v1/ API used by the O'MalleyLand Reminders app and agents.
 ; Use a long random value. Blank closes the API. Applies without a restart.
 AppApiToken      =
+
+; Python with faster-whisper installed (see speech/requirements.txt), used to
+; turn speech sent to the API into text on this computer. Blank turns it off.
+SpeechPython     =

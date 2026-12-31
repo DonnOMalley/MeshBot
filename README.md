@@ -94,6 +94,7 @@ PiholePassword    =
 | `NodeRetentionDays`     | Days of inactivity before a node is removed from the local database. Default: `30`.                    |
 | `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text. Also the server secret for the verification code page, which is off without it. |
 | `AppApiToken`           | Token for the `/api/v1/` reminders API used by the O'MalleyLand apps and agents, sent as `Authorization: Bearer <token>`. Blank closes the API. Applies without a restart. |
+| `SpeechPython`          | Path to a Python with `speech/requirements.txt` installed, used by `/api/v1/transcribe`. Keep it in its own virtual environment. Blank turns speech-to-text off. |
 | `ChatPassword`          | Password that opens the monitored channel's chat on the web. Separate from `EncryptionKey`, so it is safe to share. Blank keeps that chat locked. Applies without a restart. |
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
 | `AdminUsername`         | Username for the admin login that opens the **Administration** menu. Ignored while the `MeshBotOidc` keys are set: then only the Pocket ID group `meshbot_admin` is admin. |
@@ -515,6 +516,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.106 — 2026-12-31
+
+- The O'MalleyLand API can turn speech into text (`POST /api/v1/transcribe`), on this computer with no outside service. Set `SpeechPython` in `meshbot.config`.
 
 ### v0.13.105 — 2026-12-31
 
