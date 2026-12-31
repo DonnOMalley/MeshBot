@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.100 — 2026-12-30
+
+- **Drive on phones**: larger text and icons, and long file names wrap instead of pushing the size and row buttons off the screen. Desktop is unchanged.
+
 ### v0.13.99 — 2026-12-30
 
 - **Administration menu** reordered: Dashboard, Claude, Storage, Pi-Hole Admin, Verification code, Console, Sign out.
