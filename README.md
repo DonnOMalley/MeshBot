@@ -514,6 +514,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.98 — 2026-12-30
+
+- **Drive home folders**: only members of `meshbot_admin` see the whole Drive now. Everyone else sees only their own folder, named after their Pocket ID username, and has to sign in again.
+- **Drive admin** (O'Malley Land menu): lists who has signed in to the Drive and changes their home folders.
+
 ### v0.13.97 — 2026-12-30
 
 - **Musings page**: the priority sort now lists the oldest musing first within each priority, by the date it was created, instead of the newest update.
