@@ -863,7 +863,7 @@ _MUSINGS_FOLDER_CONFIG_KEY: str = "MusingsFolder"
 _MUSINGS_TOPICS_SUBDIR: str = "topics"
 # The Claude Code prompt the musings-agent writes for each topic, under the same file name.
 _MUSINGS_PROMPTS_SUBDIR: str = "prompts"
-_MUSINGS_SPACES: tuple[str, ...] = ("work", "personal")
+_MUSINGS_SPACES: tuple[str, ...] = ("work", "personal", "robotics")
 # Highest first. The last is shown for a musing that has no priority.
 _MUSINGS_PRIORITIES: tuple[str, ...] = ("urgent", "high", "medium", "low", "none")
 _MUSINGS_UNAVAILABLE: str = "The musings folder can't be read. Check MusingsFolder in meshbot.config and that the drive is plugged in."

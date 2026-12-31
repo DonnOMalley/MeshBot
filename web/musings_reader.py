@@ -12,7 +12,7 @@ from common.constants import (
 
 
 class MusingsReader:
-    """Parses the Markdown documents in ``work/topics`` and ``personal/topics``.
+    """Parses the Markdown documents in ``work``, ``personal`` and ``robotics``.
 
     The format is written by the musings-agent's ``store.py``: a front matter
     block, an ``## Abstract`` section and an ``## Entries`` section holding one
