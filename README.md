@@ -93,8 +93,9 @@ PiholePassword    =
 | `NoNodeInit`            | When `true`, skips node configuration on startup and shutdown. Default: `false`.                       |
 | `NodeRetentionDays`     | Days of inactivity before a node is removed from the local database. Default: `30`.                    |
 | `EncryptionKey`         | Passphrase to encrypt the node database and chat history. Leave blank for plain text. Also the server secret for the verification code page, which is off without it. |
-| `AppApiToken`           | Token for the `/api/v1/` reminders API used by the O'MalleyLand apps and agents, sent as `Authorization: Bearer <token>`. Blank closes the API. Applies without a restart. |
+| `AppApiToken`           | Token for the `/api/v1/` API used by the O'MalleyLand apps and agents, sent as `Authorization: Bearer <token>`. Blank closes the API. Applies without a restart. |
 | `SpeechPython`          | Path to a Python with `speech/requirements.txt` installed, used by `/api/v1/transcribe`. Keep it in its own virtual environment. Blank turns speech-to-text off. |
+| `MusingsAgentTokenFile` | Path to the musings-agent's token file, usually `~/.config/musings-agent/token`. It lets `/api/v1/musings` add to and change musings. Blank leaves them read-only there. Reading uses `MusingsFolder`. |
 | `ChatPassword`          | Password that opens the monitored channel's chat on the web. Separate from `EncryptionKey`, so it is safe to share. Blank keeps that chat locked. Applies without a restart. |
 | `EventsPasscode`        | Passcode organizers enter on the Events page to publish, edit, approve or delete events. Blank turns editing and public submissions off. |
 | `AdminUsername`         | Username for the admin login that opens the **Administration** menu. Ignored while the `MeshBotOidc` keys are set: then only the Pocket ID group `meshbot_admin` is admin. |
@@ -516,6 +517,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.107 — 2026-12-31
+
+- The O'MalleyLand API can list and read musings, add new ones and more context, and change a title, priority or completed state (`/api/v1/musings`). Completed musings are listed only on request. Set `MusingsAgentTokenFile` in `meshbot.config` to allow changes.
 
 ### v0.13.106 — 2026-12-31
 

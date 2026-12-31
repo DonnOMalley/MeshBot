@@ -867,6 +867,17 @@ _MUSINGS_SPACES: tuple[str, ...] = ("work", "personal", "robotics")
 # Highest first. The last is shown for a musing that has no priority.
 _MUSINGS_PRIORITIES: tuple[str, ...] = ("urgent", "high", "medium", "low", "none")
 _MUSINGS_UNAVAILABLE: str = "The musings folder can't be read. Check MusingsFolder in meshbot.config and that the drive is plugged in."
+# The app API reads musings itself and sends every change to the musings-agent on this computer.
+_MUSINGS_AGENT_URL: str = "http://127.0.0.1:8791"
+# The file holding the agent's token. Blank makes musings read-only in the API.
+_MUSINGS_AGENT_TOKEN_FILE_CONFIG_KEY: str = "MusingsAgentTokenFile"
+_MUSINGS_AGENT_TIMEOUT_SECONDS: int = 30
+_MUSINGS_AGENT_FIELDS: tuple[str, ...] = ("space", "text", "title", "priority", "completed")
+# The agent's answers that are passed back to the caller; anything else is a failure.
+_MUSINGS_AGENT_REPLIES: tuple[int, ...] = (200, 202, 400, 404, 503)
+_MUSINGS_AGENT_OFF: str = "Changing musings isn't set up on the server."
+_MUSINGS_AGENT_FAILED: str = "The musings agent can't be reached."
+_MUSINGS_API_NOT_FOUND: str = "No musing has that id."
 # endregion Musings
 
 # region App API

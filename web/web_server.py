@@ -278,6 +278,8 @@ from common.constants import (
     _FILES_CACHE_CONTROL,
     _MUSINGS_FOLDER_CONFIG_KEY,
     _MUSINGS_UNAVAILABLE,
+    _MUSINGS_AGENT_TOKEN_FILE_CONFIG_KEY,
+    _MUSINGS_AGENT_URL,
     _APP_API_TOKEN_CONFIG_KEY,
     _SPEECH_PYTHON_CONFIG_KEY,
     _REMINDERS_SUBDIR,
@@ -345,6 +347,9 @@ import web.reminder_store_error as _reminder_store_error_module
 import web.reminder_store as _reminder_store_module
 import web.transcribe_error as _transcribe_error_module
 import web.transcriber as _transcriber_module
+import web.musings_agent_error as _musings_agent_error_module
+import web.musings_agent_client as _musings_agent_client_module
+import web.musings_api as _musings_api_module
 import web.app_api as _app_api_module
 import web.file_action_error as _file_action_error_module
 import web.file_manager as _file_manager_module
@@ -379,6 +384,9 @@ importlib.reload(_reminder_store_error_module)
 importlib.reload(_reminder_store_module)
 importlib.reload(_transcribe_error_module)
 importlib.reload(_transcriber_module)
+importlib.reload(_musings_agent_error_module)
+importlib.reload(_musings_agent_client_module)
+importlib.reload(_musings_api_module)
 importlib.reload(_app_api_module)
 importlib.reload(_file_action_error_module)
 importlib.reload(_file_manager_module)
@@ -405,6 +413,8 @@ from web.drive_storage import DriveStorage  # noqa: E402
 from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
 from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
 from web.reminder_store import ReminderStore  # noqa: E402  (after the reload on purpose)
+from web.musings_agent_client import MusingsAgentClient  # noqa: E402  (after the reload on purpose)
+from web.musings_api import MusingsApi  # noqa: E402  (after the reload on purpose)
 from web.app_api import AppApi  # noqa: E402  (after the reload on purpose)
 from web.transcriber import Transcriber  # noqa: E402  (after the reload on purpose)
 from web.file_action_error import FileActionError  # noqa: E402  (after the reload on purpose)
@@ -691,6 +701,12 @@ class WebServer:
             lambda: self._config_passcode(_APP_API_TOKEN_CONFIG_KEY),
             ReminderStore(os.path.join(data_dir, _REMINDERS_SUBDIR), self._fernet_key),
             Transcriber(lambda: self._config_passcode(_SPEECH_PYTHON_CONFIG_KEY)),
+            MusingsApi(
+                lambda: self._config_passcode(_MUSINGS_FOLDER_CONFIG_KEY),
+                MusingsAgentClient(
+                    _MUSINGS_AGENT_URL, lambda: self._config_passcode(_MUSINGS_AGENT_TOKEN_FILE_CONFIG_KEY)
+                ),
+            ),
         )
         self._events_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
         self._login_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
