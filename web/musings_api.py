@@ -115,6 +115,6 @@ class MusingsApi:
         return self._forward("POST", f"/local/musings/{number}/context")
 
     def _change(self, number: int) -> tuple[Response, int]:
-        """Changes ``title``, ``priority`` or ``completed``."""
+        """Changes ``title``, ``priority``, ``completed`` or ``started``."""
         return self._forward("PATCH", f"/local/musings/{number}")
     # endregion Protected Functions

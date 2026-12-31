@@ -13,7 +13,7 @@ _SCRIPT: Path = _ROOT / "web" / "static" / "musings.js"
 _TEMPLATE: Path = _ROOT / "web" / "templates" / "musings.html"
 # Just enough of a browser for the script: it prints the titles it lists, in order.
 _HARNESS: str = """
-const [script, defaults, changes, topics] = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const [script, defaults, changes, topics, report] = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const nodes = {};
 function node() {
   return { value: "", children: [], listeners: {}, className: "", textContent: "",
@@ -31,9 +31,10 @@ setImmediate(() => {
     nodes[id].value = value;
     nodes[id].listeners.input();
   }
-  const titles = nodes["mu-topics"].children.filter((c) => c.children.length)
-    .map((c) => c.children[0].children.find((x) => typeof x === "string" && x !== " "));
-  console.log(JSON.stringify(titles));
+  const headings = nodes["mu-topics"].children.filter((c) => c.children.length).map((c) => c.children[0].children);
+  const titles = headings.map((h) => h.find((x) => typeof x === "string" && x !== " "));
+  const badged = titles.filter((_, i) => headings[i].some((x) => x.textContent === "In progress"));
+  console.log(JSON.stringify(report === "badged" ? badged : titles));
 });
 """
 
@@ -54,7 +55,7 @@ def _topic(
 _TOPICS: list[dict] = [
     _topic(9, "robot", "urgent", space="robotics"),
     _topic(8, "work", "urgent", space="work"),
-    _topic(7, "done", "urgent", completed="2026-12-30"),
+    _topic(7, "done", "urgent", completed="2026-12-30", started="2026-12-29"),
     _topic(6, "none", "none"),
     _topic(5, "low", "low"),
     _topic(4, "high new", "high"),
@@ -68,7 +69,7 @@ _TOPICS: list[dict] = [
 class MusingsViewTest(unittest.TestCase):
     """What the page lists, and in what order."""
 
-    def _listed(self, changes: dict[str, str]) -> list[str]:
+    def _listed(self, changes: dict[str, str], report: str = "titles") -> list[str]:
         """The titles shown after *changes* to the controls, starting from the template's defaults."""
         defaults: dict[str, str] = {}
         html: str = _TEMPLATE.read_text(encoding="utf-8")
@@ -76,7 +77,7 @@ class MusingsViewTest(unittest.TestCase):
             chosen: re.Match | None = re.search(r'value="([^"]*)" selected', body)
             defaults[name] = chosen.group(1) if chosen else ""
         done: subprocess.CompletedProcess = subprocess.run(
-            ["node", "-e", _HARNESS], input=json.dumps([str(_SCRIPT), defaults, changes, _TOPICS]),
+            ["node", "-e", _HARNESS], input=json.dumps([str(_SCRIPT), defaults, changes, _TOPICS, report]),
             capture_output=True, text=True, check=True, timeout=30,
         )
         return json.loads(done.stdout)
@@ -90,6 +91,9 @@ class MusingsViewTest(unittest.TestCase):
 
     def test_lists_just_what_is_in_progress(self) -> None:
         self.assertEqual(["medium"], self._listed({"mu-status": "progress"}))
+
+    def test_badges_only_what_is_in_progress(self) -> None:
+        self.assertEqual(["medium"], self._listed({"mu-status": ""}, "badged"))
 
     def test_a_number_search_ignores_the_dropdowns(self) -> None:
         self.assertEqual(["work"], self._listed({"mu-search": "#8"}))
