@@ -41,9 +41,11 @@
       && search.value.toLowerCase().split(/\s+/).every((word) => text.includes(word));
   }
 
-  // Sorting is stable and the server sends newest first, so ties stay that way.
+  // Sorting is stable and the server sends newest update first, so other ties stay that way.
   const orders = {
-    priority: (a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority),
+    // Within a priority, the longest waiting comes first.
+    priority: (a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority)
+      || a.created.localeCompare(b.created),
     newest: () => 0,
     oldest: (a, b) => a.updated.localeCompare(b.updated),
     // A musing without a number goes last.
