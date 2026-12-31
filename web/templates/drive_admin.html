@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>{{ bot_name }} &mdash; Drive admin</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/claude.css" />
+    <link rel="stylesheet" href="/static/musings.css" />
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+  </head>
+  <body class="tih-page claude-page musings-page">
+    {% set active_page = 'drive_admin' %} {% include "partials/_header.html" %}
+
+    <main class="mu-main">
+      <section class="panel">
+        <div class="panel-header"><span class="panel-header-text">&#128273; Drive admin</span></div>
+        <p class="cl-muted">People who have signed in to the Drive. A home folder is a folder inside the Drive, and it must already exist.</p>
+        {% if error %}
+        <p role="alert">{{ error }}</p>
+        {% elif not users %}
+        <p class="cl-muted">No one has signed in yet.</p>
+        {% endif %}
+        {% for user in users %}
+        <form class="mu-tools da-user" data-subject="{{ user.subject }}">
+          <span><strong>{{ user.name or user.username }}</strong> ({{ user.username }}), last signed in {{ user.when }}</span>
+          <input type="text" name="home" value="{{ user.home }}" aria-label="Home folder for {{ user.username }}" />
+          <button type="submit">Save</button>
+          <span class="cl-muted" role="status"></span>
+        </form>
+        {% endfor %}
+      </section>
+    </main>
+
+    <script src="/static/drive_admin.js"></script>
+  </body>
+</html>
