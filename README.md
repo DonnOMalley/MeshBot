@@ -26,6 +26,7 @@ A configurable Meshtastic channel bot with a multi-page web dashboard. Monitors 
 - Pocket ID sign-in, with groups deciding who sees the mesh, events, administration and drive menus
 - Live bot console terminal in the web dashboard; all console output is also logged to `log/`
 - Extensible user-defined commands via `commands/user_commands.py`
+- A token-protected [app API](#app-api) for the O'MalleyLand glasses apps: reminders, musings and speech-to-text
 
 ---
 
@@ -475,6 +476,28 @@ sudo firewall-cmd --reload
 
 ---
 
+### App API
+
+`/api/v1/` serves the [O'MalleyLand glasses apps](https://github.com/DonnOMalley/omalleyland-glasses).
+It has no web page. Every call needs `Authorization: Bearer <AppApiToken>`, and a blank
+`AppApiToken` closes it. A dashboard widget cannot send a header, so the two widget calls take
+`{"token": ...}` in the body instead.
+
+| Call | Does |
+|---|---|
+| `GET`, `POST /api/v1/reminders` | List; add from `text` |
+| `GET`, `PATCH`, `DELETE /api/v1/reminders/<id>` | Read; change `text` or `done`; delete one that is done |
+| `POST /api/v1/reminders/purge` | Delete all that are done |
+| `GET`, `POST /api/v1/musings` | List (completed ones only with `?completed=true`); new one from `space` and `text` |
+| `GET`, `PATCH /api/v1/musings/<id>` | Read; change `title`, `priority` or `completed` |
+| `POST /api/v1/musings/<id>/context` | Add `text` to it |
+| `POST /api/v1/widget/reminders`, `/api/v1/widget/musings` | Text for the dashboard widgets |
+| `POST /api/v1/transcribe` | Audio in (16 kHz mono 16-bit, up to two minutes), text out |
+
+Musings are read from `MusingsFolder`; changes go to the musings-agent on the same computer
+(`MusingsAgentTokenFile`). Speech-to-text needs `SpeechPython`. Reminders are kept in
+`data/Reminders/`, encrypted with `EncryptionKey`.
+
 ## Project Structure
 
 ```
@@ -487,6 +510,7 @@ messaging/              Command dispatch, built-in commands, broadcasts and moni
 common/                 Storage, encryption, logging, outside feeds, the primary-channel guard, constants
 web/                    Flask server (web_server.py), feature back ends, templates/, static/, images/
 survival/               Survival tip data
+speech/                 Speech-to-text for the app API, run in its own Python environment
 service/                systemd user unit and installer
 tests/                  Test suite
 docs/                   Developer documentation, operations and the target design

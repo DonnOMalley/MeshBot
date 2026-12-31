@@ -14,8 +14,9 @@ does all of this:
 | Host administration | Console, storage sizes, Pi-hole summary | Only the console shows radio output |
 | Claude Code remote | Run requests, read or delete sessions on the host, daily cleanup of leftovers | No |
 | Verification codes | Time-based codes from a passkey | No |
+| App API | Reminders, musings and speech-to-text for the O'MalleyLand glasses apps | No |
 
-Only the first three areas need the radio. All nine share one process, one port, one restart
+Only the first three areas need the radio. All ten share one process, one port, one restart
 and one set of permissions. That is the main architectural fact behind the
 [recommendation](../recommendation/target-architecture.md).
 
@@ -25,6 +26,7 @@ and one set of permissions. That is the main architectural fact behind the
 flowchart LR
     mesh["Meshtastic mesh<br/>(other nodes)"]
     visitor["Public visitors"]
+    glasses["Glasses apps<br/>(O'MalleyLand)"]
     members["Signed-in members<br/>(Pocket ID groups)"]
     owner["Owner and organizers"]
     subgraph home["Home"]
@@ -35,6 +37,7 @@ flowchart LR
         claude["Claude Code CLI<br/>and ~/.claude"]
         idp["Pocket ID<br/>(sign-in service)"]
         immich["Immich<br/>photo library"]
+        agent["musings-agent"]
     end
     cf["Cloudflare"]
     apis["Quote, joke, affirmation,<br/>history and map-tile services"]
@@ -44,10 +47,12 @@ flowchart LR
     visitor --> cf
     members --> cf
     owner --> cf
+    glasses --> cf
     cf --> bot
     bot --> pihole
     bot --> drives
     bot --> claude
+    bot --> agent
     bot <-->|OpenID Connect| idp
     cf --> idp
     cf --> immich
@@ -101,6 +106,7 @@ flowchart TB
         files["FileBrowser, FileManager"]
         cl["Claude runner, reader,<br/>guard, purger, usage"]
         sso["PocketIdClient, PocketIdApp"]
+        app["AppApi, MusingsApi,<br/>ReminderStore, Transcriber"]
         other["TileCache, storage scanners,<br/>Pi-hole client, MFA"]
     end
     subgraph common["common/"]
@@ -120,7 +126,7 @@ flowchart TB
     bc --> lib
     ws --> lib
     ws --> reg
-    ws --> ev & files & cl & sso & other
+    ws --> ev & files & cl & sso & other & app
     mon --> db & hist
     reg --> ev & api & hist
     ws --> db & hist
@@ -138,6 +144,7 @@ flowchart TB
 | `web/` | Flask server, page templates, static JS and CSS, feature back ends |
 | `service/` | systemd user unit and installer |
 | `survival/` | Survival tip data |
+| `speech/` | Speech-to-text, run as a separate program |
 | `tests/` | unittest suite, including a few JavaScript tests run with Node |
 | `docs/` | These documents |
 
