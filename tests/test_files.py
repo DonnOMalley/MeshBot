@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -154,6 +155,17 @@ class FilesPageTests(unittest.TestCase):
             self.assertNotIn("Roster", res.get_data(as_text=True))
             self.assertNotIn("PNG", res.get_data(as_text=True))
         self.assertNotIn('href="/files"', self.client.get("/").get_data(as_text=True))
+
+    def test_phone_sizes_are_served_for_the_files_page_only(self) -> None:
+        css: str = self.client.get("/static/files.css").get_data(as_text=True)
+        phone: str = css[css.index("Phones: larger text and icons"):]
+        self.assertIn("@media (max-width: 640px)", phone)
+        # Every selector is scoped, so headers and menus on other pages keep their sizes.
+        selectors: list[str] = re.findall(r"^  ([^ /].*?)(?: \{|,)$", phone, flags=re.MULTILINE)
+        self.assertTrue(selectors)
+        for selector in selectors:
+            self.assertTrue(selector.startswith("body.files-page"), selector)
+        self.assertIn("_FL_MD_PHONE_STYLE", self.client.get("/static/files.js").get_data(as_text=True))
 
     def test_browse_and_search(self) -> None:
         self._sign_in()

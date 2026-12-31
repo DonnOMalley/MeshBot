@@ -415,6 +415,7 @@ The **Storage** page (`/storage`, in the **Administration** menu) shows how much
 
 The **Files** page (`/files`, **Drive** in the **O'Malley Land** menu) is a personal cloud drive for the `Files/` folder on the 500 GB external drive (`<drive mount>/1TB_1-copy/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
 
+- **Phones:** on screens 640px wide or less the page, its header, menu and dialogs use larger text and icons, and long file names wrap so the size and row buttons stay on screen.
 - **Sign-in:** needs the Pocket ID sign-in or the admin login (see [Drive sign-in](#drive-sign-in)). Every listing, search and download checks it.
 - **Browse:** click a folder to open it; the path above the list takes you back up, and the browser's Back button works too (the folder is in the address, so a folder can be bookmarked). Sort by name, size or date by clicking a column heading. Folders always come first.
 - **Search:** the search box finds files and folders by name across the whole drive folder (case doesn't matter, up to 200 results). The name list is cached for 2 minutes, so a file added outside MeshBot may take that long to show up.
