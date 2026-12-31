@@ -489,7 +489,7 @@ It has no web page. Every call needs `Authorization: Bearer <AppApiToken>`, and 
 | `GET`, `PATCH`, `DELETE /api/v1/reminders/<id>` | Read; change `text` or `done`; delete one that is done |
 | `POST /api/v1/reminders/purge` | Delete all that are done |
 | `GET`, `POST /api/v1/musings` | List (completed ones only with `?completed=true`); new one from `space` and `text` |
-| `GET`, `PATCH /api/v1/musings/<id>` | Read; change `title`, `priority` or `completed` |
+| `GET`, `PATCH /api/v1/musings/<id>` | Read; change `title`, `priority`, `completed` or `started` |
 | `POST /api/v1/musings/<id>/context` | Add `text` to it |
 | `POST /api/v1/widget/reminders`, `/api/v1/widget/musings` | Text for the dashboard widgets |
 | `POST /api/v1/transcribe` | Audio in (16 kHz mono 16-bit, up to two minutes), text out |
@@ -541,6 +541,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.111 — 2026-12-31
+
+- **Musings page**: a musing being worked on shows an **In progress** badge, and the status filter can list just those. **Open** still includes them. Needs musings-agent 0.1.9.
+- The O'MalleyLand API reads and changes `started`, and the Musings widget marks those musings `[WIP]`.
 
 ### v0.13.110 — 2026-12-31
 
