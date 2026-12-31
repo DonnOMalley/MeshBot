@@ -898,6 +898,14 @@ _APP_API_BAD_BODY: str = "Send a JSON object with a non-empty \"text\" or a true
 _APP_API_NOT_FOUND: str = "No reminder has that id."
 _APP_API_NOT_DONE: str = "Only a reminder marked done can be deleted."
 _APP_API_BAD_AUDIO: str = "Send up to two minutes of 16 kHz mono 16-bit audio."
+# The dashboard widget can't send a header, so this one route takes the token in its body.
+_APP_API_WIDGET_ENDPOINT: str = "app_api.widget_reminders"
+_WIDGET_LINES: int = 8
+_WIDGET_CARD_CHARS: int = 30
+_WIDGET_EXPANDED_CHARS: int = 52
+# The most the glasses accept in one block of text.
+_WIDGET_MAX_BYTES: int = 512
+_WIDGET_EMPTY: str = "Nothing to do."
 # endregion App API
 
 # region Speech to text
