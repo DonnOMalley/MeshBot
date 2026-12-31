@@ -31,4 +31,5 @@
 .mu-priority-medium { border-color: #d29922; color: #d29922; }
 .mu-priority-low { border-color: var(--accent); color: var(--accent); }
 .mu-priority-none { border-color: var(--muted); color: var(--muted); }
+.mu-started { border-color: #3fb950; background: #3fb950; color: #0d1117; font-weight: 600; }
 .mu-done .mu-abstract { color: var(--muted); }

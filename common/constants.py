@@ -872,7 +872,7 @@ _MUSINGS_AGENT_URL: str = "http://127.0.0.1:8791"
 # The file holding the agent's token. Blank makes musings read-only in the API.
 _MUSINGS_AGENT_TOKEN_FILE_CONFIG_KEY: str = "MusingsAgentTokenFile"
 _MUSINGS_AGENT_TIMEOUT_SECONDS: int = 30
-_MUSINGS_AGENT_FIELDS: tuple[str, ...] = ("space", "text", "title", "priority", "completed")
+_MUSINGS_AGENT_FIELDS: tuple[str, ...] = ("space", "text", "title", "priority", "completed", "started")
 # The agent's answers that are passed back to the caller; anything else is a failure.
 _MUSINGS_AGENT_REPLIES: tuple[int, ...] = (200, 202, 400, 404, 503)
 _MUSINGS_AGENT_OFF: str = "Changing musings isn't set up on the server."
@@ -910,6 +910,8 @@ _WIDGET_EMPTY: str = "Nothing to do."
 _MUSING_WIDGET_SYMBOLS: dict[str, str] = {"personal": "\u25cf", "work": "\u25a0", "robotics": "\u25b2"}
 # The last line of its text, saying which symbol is which side.
 _MUSING_WIDGET_LEGEND: str = "\u25cfPersonal \u25a0Work \u25b2Robotics"
+# Put before a musing that is being worked on.
+_MUSING_WIDGET_STARTED: str = "[WIP] "
 # Musings shown; the key to the symbols takes one more line.
 _MUSING_WIDGET_LINES: int = 7
 _MUSING_WIDGET_EMPTY: str = "No open musings."

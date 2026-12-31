@@ -5,6 +5,7 @@ from common.constants import (
     _MUSING_WIDGET_EMPTY,
     _MUSING_WIDGET_LEGEND,
     _MUSING_WIDGET_LINES,
+    _MUSING_WIDGET_STARTED,
     _MUSING_WIDGET_SYMBOLS,
     _MUSINGS_PRIORITIES,
     _WIDGET_CARD_CHARS,
@@ -53,9 +54,10 @@ class MusingWidget(WidgetText):
         return self._fitted([*(lines or [_MUSING_WIDGET_EMPTY]), _MUSING_WIDGET_LEGEND])
 
     def _described(self, topic: dict) -> str:
-        """A musing's side symbol, priority initial and title."""
+        """A musing's side symbol, in-progress mark, priority initial and title."""
         priority: str = topic["priority"]
         mark: str = "" if priority == _MUSINGS_PRIORITIES[-1] else f"[{priority[0].upper()}] "
         title: str = " ".join(topic["title"].split())
-        return f"{_MUSING_WIDGET_SYMBOLS[topic['space']]} {mark}{title}"
+        started: str = _MUSING_WIDGET_STARTED if topic["started"] else ""
+        return f"{_MUSING_WIDGET_SYMBOLS[topic['space']]} {started}{mark}{title}"
     # endregion Protected Functions

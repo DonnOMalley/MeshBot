@@ -27,6 +27,10 @@
     [...new Set(values.filter(Boolean))].sort().forEach((v) => select.add(new Option(v, v)));
   }
 
+  function inProgress(topic) {
+    return Boolean(topic.started) && !topic.completed;
+  }
+
   function matches(topic) {
     // "#5" finds that musing only, whatever the dropdowns are set to.
     const wanted = /^#(\d+)$/.exec(search.value.trim());
@@ -37,9 +41,17 @@
       && (!category.value || topic.category === category.value)
       && (!tag.value || topic.tags.includes(tag.value))
       && (!priority.value || topic.priority === priority.value)
-      && (!state.value || (topic.completed ? "done" : "open") === state.value)
+      // "Open" is everything not done, in progress included.
+      && (!state.value || states[state.value](topic))
       && search.value.toLowerCase().split(/\s+/).every((word) => text.includes(word));
   }
+
+  // The status filter's choices.
+  const states = {
+    open: (topic) => !topic.completed,
+    progress: inProgress,
+    done: (topic) => Boolean(topic.completed),
+  };
 
   // Sorting is stable and the server sends newest update first, so other ties stay that way.
   const orders = {
@@ -81,6 +93,7 @@
     if (topic.id) title.append(element("span", "mu-id", "#" + topic.id), " ");
     title.append(topic.title, " ", element("span", "mu-badge mu-priority-" + topic.priority,
       topic.priority[0].toUpperCase() + topic.priority.slice(1)));
+    if (inProgress(topic)) title.append(" ", element("span", "mu-badge mu-started", "In progress"));
     if (topic.completed) title.append(" ", element("span", "mu-badge", "Done " + topic.completed.slice(0, 10)));
     node.append(
       title,
