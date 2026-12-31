@@ -138,3 +138,7 @@ AppApiToken      =
 ; Python with faster-whisper installed (see speech/requirements.txt), used to
 ; turn speech sent to the API into text on this computer. Blank turns it off.
 SpeechPython     =
+
+; The musings-agent's token file, so the API can add to and change musings.
+; Usually ~/.config/musings-agent/token. Blank leaves musings read-only there.
+MusingsAgentTokenFile =

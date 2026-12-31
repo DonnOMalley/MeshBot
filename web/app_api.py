@@ -19,6 +19,7 @@ from common.constants import (
     _REMINDER_MAX_LEN,
     _SPEECH_MAX_BYTES,
 )
+from web.musings_api import MusingsApi
 from web.reminder_store import ReminderStore
 from web.reminder_store_error import ReminderStoreError
 from web.transcribe_error import TranscribeError
@@ -32,20 +33,24 @@ class AppApi:
     _token: Callable[[], str | None]
     _reminders: ReminderStore
     _transcriber: Transcriber
+    _musings: MusingsApi
     # endregion Protected Variables
 
     # region Constructor
-    def __init__(self, token: Callable[[], str | None], reminders: ReminderStore, transcriber: Transcriber) -> None:
+    def __init__(self, token: Callable[[], str | None], reminders: ReminderStore, transcriber: Transcriber,
+                 musings: MusingsApi) -> None:
         """Initialises the API.
 
         Args:
             token: Gives the current token, or None while the API is turned off.
             reminders: Where reminders are kept.
             transcriber: Turns recorded speech into text.
+            musings: The musings routes.
         """
         self._token = token
         self._reminders = reminders
         self._transcriber = transcriber
+        self._musings = musings
     # endregion Constructor
 
     # region Public Functions
@@ -67,6 +72,7 @@ class AppApi:
         api.add_url_rule("/reminders/<reminder_id>", "change", self._change, methods=["PATCH"])
         api.add_url_rule("/reminders/<reminder_id>", "delete", self._delete, methods=["DELETE"])
         api.add_url_rule("/transcribe", "transcribe", self._transcribe, methods=["POST"])
+        self._musings.add_routes(api)
         app.register_blueprint(api)
     # endregion Public Functions
 
