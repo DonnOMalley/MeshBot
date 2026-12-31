@@ -87,7 +87,7 @@ class MeshBotSignInTests(unittest.TestCase):
             self.assertEqual(self.client.get(path, base_url=MAIN).status_code, 403, path)
         self.assertEqual(self.client.post("/api/dm", base_url=MAIN, json={}).status_code, 403)
         page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
-        for hidden in ('href="/events"', 'href="/mesh"', 'href="/chat"', 'href="/about"', "Administration", "O'Malley Land <span", 'id="dash-events"', 'id="dash-now-banner"'):
+        for hidden in ('href="/events"', 'href="/mesh"', 'href="/chat"', 'href="/about"', "Administration", "O'MalleyLand <span", 'id="dash-events"', 'id="dash-now-banner"'):
             self.assertNotIn(hidden, page)
         for shown in ('href="/joy"', 'href="/history"', 'href="/survival"', 'id="dash-joy"', 'id="dash-history"'):
             self.assertIn(shown, page)
@@ -111,7 +111,7 @@ class MeshBotSignInTests(unittest.TestCase):
         page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
         for shown in ('href="/events"', 'href="/mesh"', 'id="dash-events"', 'id="dash-chat"'):
             self.assertIn(shown, page)
-        self.assertNotIn("O'Malley Land <span", page)
+        self.assertNotIn("O'MalleyLand <span", page)
 
     def test_selbtoria_group_opens_mesh_and_events(self) -> None:
         self._sign_in(groups=("Selbtoria",))
@@ -147,7 +147,7 @@ class MeshBotSignInTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/history/Test", base_url=MAIN).status_code, 403)
 
     def test_omalley_land_menu_is_only_for_its_group(self) -> None:
-        menu: str = "O'Malley Land <span"
+        menu: str = "O'MalleyLand <span"
         for groups, shown in (
             (("omalleyland",), True), (("meshbot", "omalleyland"), True), (("meshbot_admin", "omalleyland"), True),
             (("meshbot",), False), (("meshbot_admin",), False), ((), False),
@@ -162,7 +162,7 @@ class MeshBotSignInTests(unittest.TestCase):
         for groups, shown in ((("meshbot_admin", "omalleyland"), True), (("omalleyland",), False)):
             self._sign_in(groups=groups)
             page: str = self.client.get("/", base_url=MAIN).get_data(as_text=True)
-            menu: str = page.split("O'Malley Land <span", 1)[1]
+            menu: str = page.split("O'MalleyLand <span", 1)[1]
             drive_menu, _, rest = menu.partition("Administration <span")
             for link in links:
                 self.assertEqual(link in drive_menu, shown, (groups, link))
@@ -171,7 +171,7 @@ class MeshBotSignInTests(unittest.TestCase):
     def test_signing_out_hides_the_omalley_land_menu(self) -> None:
         self._sign_in(groups=("omalleyland",))
         self.client.get("/oidc/logout", base_url=MAIN)
-        self.assertNotIn("O'Malley Land <span", self.client.get("/", base_url=MAIN).get_data(as_text=True))
+        self.assertNotIn("O'MalleyLand <span", self.client.get("/", base_url=MAIN).get_data(as_text=True))
 
     def test_admin_group_opens_administration(self) -> None:
         self._sign_in(groups=("meshbot_admin", "omalleyland"))

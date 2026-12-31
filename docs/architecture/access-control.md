@@ -20,7 +20,7 @@ Accounts, passkeys and group membership live in Pocket ID. MeshBot stores no use
 |---|---|
 | `meshbot_admin` | Site admin: every page, including Administration and Claude |
 | `selbtoria` (any capitals) | The Mesh and Events pages and APIs |
-| `omalleyland` | Shows the O'Malley Land menu. It is a menu setting only: it grants and removes no access |
+| `omalleyland` | Shows the O'MalleyLand menu. It is a menu setting only: it grants and removes no access |
 
 Groups are read when the user signs in and kept in the session cookie, so a change takes effect at
 the next sign-in, or when the 12 hours run out.

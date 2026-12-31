@@ -81,7 +81,7 @@ AdminPassword    =
 MeshAdminUsername =
 MeshAdminPassword =
 
-; Drive sign-in, for the O'Malley Land menu's Drive page (the personal cloud files on the
+; Drive sign-in, for the O'MalleyLand menu's Drive page (the personal cloud files on the
 ; external drive), through Pocket ID. Create a client in
 ; Pocket ID with callback URLs https://drive.omalleyland.com/drive/oidc/callback
 ; and https://www.omalleyland.com/drive/oidc/callback, and logout callback URLs
@@ -99,7 +99,7 @@ DriveOidcClientSecret =
 ; Logout callback URL: https://www.omalleyland.com/
 ; While set, visitors see only the Dashboard, Joy, History and Survival; the
 ; group selbtoria adds Mesh and Events, meshbot_admin adds everything, and
-; omalleyland shows the O'Malley Land menu.
+; omalleyland shows the O'MalleyLand menu.
 MeshBotOidcClientId =
 MeshBotOidcClientSecret =
 

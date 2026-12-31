@@ -1182,7 +1182,7 @@ class WebServer:
         return name
 
     def _is_omalley_land_member(self) -> bool:
-        """True when this browser session signed in to MeshBot as a member of the O'Malley Land group."""
+        """True when this browser session signed in to MeshBot as a member of the O'MalleyLand group."""
         return self._has_pocket_id_session(self._meshbot_app) and bool(session[self._meshbot_app.session_key].get("omalley_land"))
 
     def _has_mesh_events_access(self) -> bool:

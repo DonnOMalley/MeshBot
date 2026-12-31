@@ -12,6 +12,11 @@ Follow `.github/copilot-instructions.md`. Copilot reviews every PR against it: t
 locals, explicit return types, named constants instead of inline literals, a single
 return statement, Google-style docstrings, regions, and one class per file.
 
+## The name is O'MalleyLand
+
+Always write it as one word, `O'MalleyLand`, with no space: in the pages, messages,
+docs, comments and release notes. `tests/test_omalleyland_name.py` checks this.
+
 ## Every change gets a version
 
 Each change merged into `main` gets its own version bump, even small ones:

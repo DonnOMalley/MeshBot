@@ -11,7 +11,7 @@ flowchart LR
     nav["Menu bar"] --> dash["Dashboard"]
     nav --> mesh["Mesh"]
     nav --> pages["Joy, History,<br/>Events, Survival"]
-    nav --> cloud["O'Malley Land"]
+    nav --> cloud["O'MalleyLand"]
     nav --> admin["Administration"]
     nav --> about["About (icon)"]
     mesh --> m["Dashboard, Nodes, Map, Chat,<br/>Settings, Bot Test,<br/>mesh admin sign-in or out"]
@@ -24,7 +24,7 @@ flowchart LR
 - A signed-in user's name in the header opens **/profile**.
 - **Verification code** needs `EncryptionKey`, and **Pi-Hole Admin** needs Pi-hole enabled.
 - On a phone-width screen the menu opens from a button in the header.
-- On `drive.omalleyland.com` there is no menu: only an **O'Malley Land** header over the Files page.
+- On `drive.omalleyland.com` there is no menu: only an **O'MalleyLand** header over the Files page.
 
 The home page (`/`) leads with Joy and upcoming events, above mesh chat and Today in History.
 Without access to the Mesh and Events pages, the events are left out and survival tips take the
