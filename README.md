@@ -518,6 +518,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.108 — 2026-12-31
+
+- Text for the O'MalleyLand To-Do dashboard widget: the open reminders (`POST /api/v1/widget/reminders`, token in the body).
+
 ### v0.13.107 — 2026-12-31
 
 - The O'MalleyLand API can list and read musings, add new ones and more context, and change a title, priority or completed state (`/api/v1/musings`). Completed musings are listed only on request. Set `MusingsAgentTokenFile` in `meshbot.config` to allow changes.
