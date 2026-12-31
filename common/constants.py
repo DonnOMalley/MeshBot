@@ -898,14 +898,21 @@ _APP_API_BAD_BODY: str = "Send a JSON object with a non-empty \"text\" or a true
 _APP_API_NOT_FOUND: str = "No reminder has that id."
 _APP_API_NOT_DONE: str = "Only a reminder marked done can be deleted."
 _APP_API_BAD_AUDIO: str = "Send up to two minutes of 16 kHz mono 16-bit audio."
-# The dashboard widget can't send a header, so this one route takes the token in its body.
-_APP_API_WIDGET_ENDPOINT: str = "app_api.widget_reminders"
+# A dashboard widget can't send a header, so its routes take the token in the body.
+_APP_API_WIDGET_ENDPOINTS: tuple[str, ...] = ("app_api.widget_reminders", "app_api.widget_musings")
 _WIDGET_LINES: int = 8
 _WIDGET_CARD_CHARS: int = 30
 _WIDGET_EXPANDED_CHARS: int = 52
 # The most the glasses accept in one block of text.
 _WIDGET_MAX_BYTES: int = 512
 _WIDGET_EMPTY: str = "Nothing to do."
+# The musings widget shows every side together, marked with symbols the glasses can draw.
+_MUSING_WIDGET_SYMBOLS: dict[str, str] = {"personal": "\u25cf", "work": "\u25a0", "robotics": "\u25b2"}
+# The last line of its text, saying which symbol is which side.
+_MUSING_WIDGET_LEGEND: str = "\u25cfPersonal \u25a0Work \u25b2Robotics"
+# Musings shown; the key to the symbols takes one more line.
+_MUSING_WIDGET_LINES: int = 7
+_MUSING_WIDGET_EMPTY: str = "No open musings."
 # endregion App API
 
 # region Speech to text

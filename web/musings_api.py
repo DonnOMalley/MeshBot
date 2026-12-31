@@ -11,6 +11,7 @@ from common.constants import (
     _MUSINGS_API_NOT_FOUND,
     _MUSINGS_UNAVAILABLE,
 )
+from web.musing_widget import MusingWidget
 from web.musings_agent_client import MusingsAgentClient
 from web.musings_agent_error import MusingsAgentError
 from web.musings_reader import MusingsReader
@@ -49,6 +50,7 @@ class MusingsApi:
         api.add_url_rule("/musings/<int:number>", "musing_read", self._read, methods=["GET"])
         api.add_url_rule("/musings/<int:number>", "musing_change", self._change, methods=["PATCH"])
         api.add_url_rule("/musings/<int:number>/context", "musing_context", self._context, methods=["POST"])
+        api.add_url_rule("/widget/musings", "widget_musings", self._widget, methods=["POST"])
     # endregion Public Functions
 
     # region Protected Functions
@@ -60,6 +62,16 @@ class MusingsApi:
         """Every musing, or None when the folder can't be read."""
         folder: str | None = self._folder()
         return None if not folder else MusingsReader(folder).topics()
+
+    def _widget(self) -> Response | tuple[Response, int]:
+        """The dashboard widget's text."""
+        topics: list[dict] | None = self._topics()
+        result: Response | tuple[Response, int]
+        if topics is None:
+            result = jsonify({"error": _MUSINGS_UNAVAILABLE}), HTTPStatus.SERVICE_UNAVAILABLE
+        else:
+            result = jsonify(MusingWidget().view(topics))
+        return result
 
     def _list(self) -> Response | tuple[Response, int]:
         """Open musings; ``?completed=true`` includes the completed ones."""
