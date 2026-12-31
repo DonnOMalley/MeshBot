@@ -47,7 +47,15 @@ mini-map. The full node table is only on `/nodes`.
 | Drive | `/files` | `/api/files*`, `/drive/login`, `/drive/logout`, `/drive/oidc/*`, `/drive/signed-out` | Drive sign-in or site admin |
 | Administration | `/admin`, `/console`, `/storage` | `/api/console`, `/api/storage*`, `/api/pihole` | Site admin |
 | Claude | `/claude` | `/api/claude/*` | Site admin |
+| Musings | `/musings` | `/api/musings` | Site admin |
+| App API | None | `/api/v1/*` | Its own bearer token (`AppApiToken`) |
 | Verification code | `/mfa` | `/mfa/code`, `/mfa/release` | A passkey; off without `EncryptionKey` |
+
+## App API
+
+`/api/v1/` is a Flask blueprint (`web/app_api.py`, with the musing routes in
+`web/musings_api.py`) for the O'MalleyLand glasses apps. Its routes are listed in the
+[README](../../README.md#app-api). The two dashboard widget routes take the token in the body.
 
 ## Front end
 

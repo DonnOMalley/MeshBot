@@ -2,7 +2,7 @@
 
 For people working on the repository. The web dashboard does not serve or link to this folder.
 
-## The application as it is today (v0.13.83)
+## The application as it is today (v0.13.83, app API added in v0.13.110)
 
 | Document | What is in it |
 |---|---|

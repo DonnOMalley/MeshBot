@@ -10,6 +10,7 @@
 | Mesh admin | `MeshAdminUsername` / `MeshAdminPassword` | Purging a node | Browser session |
 | Organizer | `EventsPasscode` | Publishing and editing events | Browser session |
 | Chat password | `ChatPassword` | The bot channel's chat (also `!last` by direct message) | Browser session |
+| App API token | `AppApiToken`, sent with each call | `/api/v1/` only; blank closes it | One request |
 | Passkey | Any passkey, mixed with `EncryptionKey` | A six-digit code on `/mfa` | While the page is in use |
 
 Accounts, passkeys and group membership live in Pocket ID. MeshBot stores no user accounts.
@@ -55,6 +56,9 @@ flowchart TD
 - **The Drive is closed, not open, when its client is not set**, to admins too.
 - On `www`, a visit to `/files` without a Drive sign-in goes to the Dashboard. The menu links to
   `/drive/login`, which starts the sign-in.
+
+The app API (`/api/v1/`) is open to every visitor as far as these two checks go, and then checks its
+own bearer token on each request. It uses no cookie and no sign-in.
 
 ## Protections
 

@@ -8,6 +8,8 @@ There is no database server. State is JSON and text files.
 | Favourites | `data/favorites.json` | web | Yes |
 | Chat history | `data/<channel>.txt`, one per channel | monitors, web send | Yes |
 | Events | `data/Events/events.json`, `events_history.json` | web (bot commands only read) | Yes |
+| Reminders | `data/Reminders/reminders.json` | app API | Yes |
+| Musings and their prompts | the Drive's `musings` folder (`MusingsFolder`) | musings-agent only; MeshBot reads | No |
 | Event pictures, photos, EXIF | external drive 500GB_M2_1, under `1TB_1-copy/media/events/` | web | No |
 | Drive files, trash, partial uploads | external drive 500GB_M2_1: `1TB_1-copy/Files`, `.files-trash`, `.files-uploads` | web | No |
 | Quote, joke, affirmation, history caches | `data/` | feed classes | No |
@@ -42,9 +44,12 @@ needs `data/` plus a safely stored copy of the key.
 | Pi-hole API (local network) | Admin summary | Panel shows an error |
 | Claude Code CLI | Claude page requests | Unavailable |
 | api.anthropic.com | Plan usage shown on the Claude page, read with Claude Code's own credentials | Usage not shown |
+| musings-agent (same computer) | Every change the app API makes to a musing | Musings stay readable, changes are refused |
+| faster-whisper (same computer, `speech/`) | Speech-to-text for the app API; the model is downloaded once | Works offline once downloaded |
 | Cloudflare | Public access | Local network access still works |
 
 ## Python dependencies
 
 `meshtastic` (which brings pypubsub and protobuf), `flask`, `cryptography`, `requests`.
-Versions are not pinned in `requirements.txt`.
+Versions are not pinned in `requirements.txt`. Speech-to-text has its own list, `speech/requirements.txt`,
+for a separate virtual environment.
