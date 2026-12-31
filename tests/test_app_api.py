@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import os
 import tempfile
+import sys
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from cryptography.fernet import Fernet
 from meshtastic import channel_pb2
 
 from web.reminder_store import ReminderStore
 from web.reminder_store_error import ReminderStoreError
+from web.transcribe_error import TranscribeError
+from web.transcriber import Transcriber
 from web.web_server import WebServer
 
 TOKEN: str = "test-token"
@@ -111,6 +114,27 @@ class AppApiTest(unittest.TestCase):
         self.client.patch(f"/api/v1/reminders/{done}", json={"done": True}, headers=AUTH)
         self.assertEqual({"deleted": 1}, self.client.post("/api/v1/reminders/purge", headers=AUTH).get_json())
         self.assertEqual(["open"], self._texts())
+
+    def test_transcribe_needs_setting_up_and_real_audio(self) -> None:
+        url: str = "/api/v1/transcribe"
+        for audio in (b"", b"odd", bytes(3_840_002)):
+            self.assertEqual(400, self.client.post(url, data=audio, headers=AUTH).status_code)
+        self.assertEqual(503, self.client.post(url, data=bytes(2), headers=AUTH).status_code)
+        self.assertEqual(401, self.client.post(url, data=bytes(2)).status_code)
+
+
+class TranscriberTest(unittest.TestCase):
+    """Running the speech program."""
+
+    def test_returns_its_words(self) -> None:
+        done = MagicMock(stdout=b'{"text": "buy milk"}')
+        with patch("web.transcriber.subprocess.run", return_value=done) as run:
+            self.assertEqual("buy milk", Transcriber(lambda: sys.executable).text(bytes(2)))
+        self.assertEqual(bytes(2), run.call_args.kwargs["input"])
+
+    def test_reports_a_program_that_fails(self) -> None:
+        with self.assertRaises(TranscribeError):
+            Transcriber(lambda: "/no/such/python").text(bytes(2))
 
 
 if __name__ == "__main__":

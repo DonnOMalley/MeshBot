@@ -886,7 +886,19 @@ _APP_API_UNAUTHORIZED: str = "A valid API token is needed."
 _APP_API_BAD_BODY: str = "Send a JSON object with a non-empty \"text\" or a true or false \"done\"."
 _APP_API_NOT_FOUND: str = "No reminder has that id."
 _APP_API_NOT_DONE: str = "Only a reminder marked done can be deleted."
+_APP_API_BAD_AUDIO: str = "Send up to two minutes of 16 kHz mono 16-bit audio."
 # endregion App API
+
+# region Speech to text
+# The Python that has faster-whisper installed. Blank turns speech-to-text off.
+_SPEECH_PYTHON_CONFIG_KEY: str = "SpeechPython"
+_SPEECH_SCRIPT: str = "speech/transcribe.py"
+_SPEECH_TIMEOUT_SECONDS: int = 120
+_SPEECH_BYTES_PER_SECOND: int = 32_000
+_SPEECH_MAX_BYTES: int = 120 * _SPEECH_BYTES_PER_SECOND
+_SPEECH_OFF: str = "Speech-to-text isn't set up on the server."
+_SPEECH_FAILED: str = "The server couldn't turn that into text."
+# endregion Speech to text
 
 # region Reminders
 _REMINDERS_SUBDIR: str = "Reminders"
