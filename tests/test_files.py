@@ -104,7 +104,7 @@ class FileBrowserTests(unittest.TestCase):
 
 
 def _member_sign_in(server: WebServer, client: FlaskClient, config_path: str, full_access: bool = False) -> None:
-    """Adds the finished MeshBot sign-in of an O'Malley Land member (the flow is tested in test_meshbot_sign_in)."""
+    """Adds the finished MeshBot sign-in of an O'MalleyLand member (the flow is tested in test_meshbot_sign_in)."""
     with open(config_path, "a", encoding="utf-8") as f:
         f.write("MeshBotOidcClientId = meshbot-client\nMeshBotOidcClientSecret = other\n")
     fingerprint: str = server._pocket_id_fingerprint(("meshbot-client", "other"))
@@ -356,7 +356,7 @@ class DriveLoginTests(unittest.TestCase):
         base: str = "https://drive.omalleyland.com"
         self._drive_sign_in(base)
         files: str = self.client.get("/files", base_url=base).get_data(as_text=True)
-        self.assertIn("O'Malley Land", files)
+        self.assertIn("O'MalleyLand", files)
         self.assertIn("Part of ", files)
         self.assertNotIn('id="site-nav"', files)
         self.assertNotIn("photos.omalleyland.com", files)
@@ -404,8 +404,8 @@ class DriveLoginTests(unittest.TestCase):
         self.assertNotIn('href="/drive/logout"', html, "an admin signs out from Administration")
         _member_sign_in(self.server, self.client, self.config_path, full_access=True)
         html = self.client.get("/files").get_data(as_text=True)
-        # O'Malley Land is a dropdown holding Drive and Photos; Photos opens in a new tab.
-        self.assertRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*O\'Malley Land')
+        # O'MalleyLand is a dropdown holding Drive and Photos; Photos opens in a new tab.
+        self.assertRegex(html, r'nav-dropdown-trigger[^>]*>[^<]*O\'MalleyLand')
         self.assertRegex(html, r'<a href="/files" class="nav-dropdown-item[^"]*" role="menuitem">[^<]*Drive</a>')
         self.assertRegex(html, r'<a href="https://photos\.omalleyland\.com" [^>]*target="_blank" rel="noopener">[^<]*Photos</a>')
 

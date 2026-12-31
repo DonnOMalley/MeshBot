@@ -15,7 +15,7 @@ A configurable Meshtastic channel bot with a multi-page web dashboard. Monitors 
 - Welcome message includes the web dashboard URL
 - Optional bot description displayed in the web header
 - Traceroute command with SNR readings and elapsed time in the response
-- Multi-page web dashboard (Flask): mesh, chat and map pages, community pages (Joy, History, Events, Survival), the O'Malley Land file drive, and administration pages
+- Multi-page web dashboard (Flask): mesh, chat and map pages, community pages (Joy, History, Events, Survival), the O'MalleyLand file drive, and administration pages
 - Node table: live hop count shown alongside last-seen time
 - Node table: GPS position column with Google Maps link
 - Node table: web-initiated traceroute with live spinner and always-visible left-anchored result popup
@@ -100,7 +100,7 @@ PiholePassword    =
 | `MeshAdminUsername`     | Username for the mesh admin login (managing the mesh, e.g. purging a node on the Nodes page). Opens no Administration pages. |
 | `MeshAdminPassword`     | Password for the mesh admin login. Leaving either mesh admin key blank turns mesh admin off (a site admin can still purge). |
 | `MeshBotOidcClientId` / `MeshBotOidcClientSecret` | Pocket ID client for the main site's **Sign in** button. With either blank there is no button. |
-| `DriveOidcClientId` / `DriveOidcClientSecret` | Pocket ID client for signing in to the Drive (the **O'Malley Land** menu), the only Drive sign-in. With either blank the Drive is closed to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
+| `DriveOidcClientId` / `DriveOidcClientSecret` | Pocket ID client for signing in to the Drive (the **O'MalleyLand** menu), the only Drive sign-in. With either blank the Drive is closed to everyone, admin included: `/files` and `/drive/login` send visitors to https://www.omalleyland.com/. |
 | `Verbose`               | When `true`, prints received messages, dispatched commands, and sent notifications.                    |
 | `HideSecondaryChannels` | When `true`, secondary channels are hidden from the web dashboard (chat, dashboard, settings pages).   |
 | `WebUrl`                | Hostname shown in the console and shared on the mesh. A full URL (`https://www.example.com/mesh`) is shared as given with no port. Does not change the bind address. Default: `localhost`. |
@@ -329,7 +329,7 @@ The **Events** page (`/events`, next to History in the menu) lists community eve
 
 ### Menus and admin sign-in
 
-The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat, Settings, Bot Test), **Joy**, **History**, **Events**, **Survival**, **O'Malley Land** (Drive, Photos, and for site admins Musings, Drive admin and Pocket ID) and **Administration**, with an ⓘ link to **About** at its right end. On a phone they all sit in the ☰ menu.
+The menu bar has **Dashboard**, **Mesh** (Dashboard, Nodes, Map, Chat, Settings, Bot Test), **Joy**, **History**, **Events**, **Survival**, **O'MalleyLand** (Drive, Photos, and for site admins Musings, Drive admin and Pocket ID) and **Administration**, with an ⓘ link to **About** at its right end. On a phone they all sit in the ☰ menu.
 
 - While [MeshBot sign-in](#meshbot-sign-in) is set up, **Mesh**, **Events**, **Administration** and **About** show only to the groups listed there, **Administration** is for `meshbot_admin`, and the password rules below do not apply.
 - Without it, **Administration** (Dashboard, Claude, Storage and Console pages, plus Pi-Hole Admin and Verification code when those are set up) needs the admin login set as `AdminUsername` and `AdminPassword` in `meshbot.config`. When you're not signed in, clicking Administration opens a sign-in page (`/admin/login`), and opening `/console`, `/claude` or `/storage` directly goes there too. Signing in from the Administration menu opens the admin dashboard (`/admin`); signing in after opening an admin page directly takes you back to that page.
@@ -354,7 +354,7 @@ The **Sign in** button at the top of every page on the main site signs you in th
 | --- | ------------- |
 | Signed out, or signed in without the groups below | The **Dashboard** (Joy, Today in history, survival tips), **Joy**, **History** and **Survival**. |
 | Members of the Pocket ID group `Selbtoria` | Also the **Mesh** menu, the **Events** menu and everything under them: mesh chat, nodes, the map, settings, Bot Test, events and their photos, on the Dashboard and Joy too. |
-| Members of the Pocket ID group `meshbot_admin` | Every page, including **Mesh**, **Events** and **Administration**. The **O'Malley Land** menu still needs the `omalleyland` group. |
+| Members of the Pocket ID group `meshbot_admin` | Every page, including **Mesh**, **Events** and **Administration**. The **O'MalleyLand** menu still needs the `omalleyland` group. |
 
 Everything else is refused by the server, not just hidden from the menu: pages go to the Dashboard and API calls get a 403. That includes shared event links and calendar files, and scripts that use the web API. The Administration menu is hidden too. A mesh admin sign-in alone doesn't reach the Nodes page. Radio commands such as `!events` are not affected. With either client key blank, every page is open to everyone, as before.
 
@@ -371,12 +371,12 @@ Once signed in to MeshBot, your name at the top of every page (an icon on a phon
 The **Drive** (the Files page) is signed in to through **Pocket ID**, so you can open your files without the site admin login. It opens no Administration pages. While Pocket ID is set up, a signed-in site admin can use the Drive too.
 
 - There is no sign-in page: the menu's **Drive** link (`/drive/login`) goes straight to Pocket ID and comes back to the Files page. So does opening `/files` on drive.omalleyland.com; on www.omalleyland.com a signed-out visit straight to `/files` goes to the Dashboard. On www.omalleyland.com you stay there, with the usual header and menu; other host names go to www.omalleyland.com first. A page with a **Sign in with Pocket ID** button appears only when a sign-in fails or Pocket ID can't be reached.
-- The **O'Malley Land** menu holds **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Site admins also get **Musings**, **Drive admin** and **Pocket ID** there. It shows only to members of the Pocket ID group `omalleyland` who have signed in to MeshBot, admins included; without `MeshBotOidcClientId` and `MeshBotOidcClientSecret` it shows to no one. Drive and Photos each keep their own sign-in, and hiding the menu doesn't change who can use them. **Sign out** is the red button beside **Refresh** on the Files page: it ends the Drive session and, after a Pocket ID sign-in, signs out of Pocket ID too, then, on drive.omalleyland.com, shows a signed-out page (https://drive.omalleyland.com/drive/signed-out) where you can sign in again or close the tab; from www.omalleyland.com it returns to the main site. Add that address as a logout callback URL on the Drive's Pocket ID client.
-- **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **O'Malley Land** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
+- The **O'MalleyLand** menu holds **Drive** (the Files page) and **Photos** (photos.omalleyland.com, in a new tab). Site admins also get **Musings**, **Drive admin** and **Pocket ID** there. It shows only to members of the Pocket ID group `omalleyland` who have signed in to MeshBot, admins included; without `MeshBotOidcClientId` and `MeshBotOidcClientSecret` it shows to no one. Drive and Photos each keep their own sign-in, and hiding the menu doesn't change who can use them. **Sign out** is the red button beside **Refresh** on the Files page: it ends the Drive session and, after a Pocket ID sign-in, signs out of Pocket ID too, then, on drive.omalleyland.com, shows a signed-out page (https://drive.omalleyland.com/drive/signed-out) where you can sign in again or close the tab; from www.omalleyland.com it returns to the main site. Add that address as a logout callback URL on the Drive's Pocket ID client.
+- **drive.omalleyland.com is files only.** Arriving by that host name (the reverse proxy passes it on) shows a small **O'MalleyLand** header with no menu, and serves only the Files page, its API and the Drive sign-in: other pages redirect to `/files` and other requests are refused. The host name is `_DRIVE_HOST` in `common/constants.py`, and it has its own sign-in cookie.
 - **Home folders.** Members of `meshbot_admin` see the whole Drive. Everyone else starts in, and can only see, their home folder and what's inside it. It is a folder named after their Pocket ID username, made at their first sign-in. If a folder of that name already exists, it becomes their home. The list of users is kept in `data/drive_users.json`. Anyone signed in before v0.13.98 has to sign in again.
-- **Drive admin.** Members of `meshbot_admin` get **Drive admin** (`/drive/admin`) in the **O'Malley Land** menu. It lists everyone who has signed in to the Drive and lets the admin change each home folder to any existing folder inside the Drive, other than the Drive itself or the musings folder.
+- **Drive admin.** Members of `meshbot_admin` get **Drive admin** (`/drive/admin`) in the **O'MalleyLand** menu. It lists everyone who has signed in to the Drive and lets the admin change each home folder to any existing folder inside the Drive, other than the Drive itself or the musings folder.
 - **Setup.** Create a client in Pocket ID (not a public client) with callback URLs `https://drive.omalleyland.com/drive/oidc/callback` and `https://www.omalleyland.com/drive/oidc/callback`, and logout callback URL `https://www.omalleyland.com/`, and set `DriveOidcClientId` and `DriveOidcClientSecret`. Every account the client accepts can use the Drive, including upload, rename and delete in its home folder, so limit the client's allowed user groups in Pocket ID to the people who should have that. A sign-in lasts 12 hours, so disabling someone's account takes effect when theirs ends; changing either key signs everyone out at once.
-- With either key blank the Drive is closed to everyone, admin included: the O'Malley Land menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
+- With either key blank the Drive is closed to everyone, admin included: the O'MalleyLand menu is hidden, `/files` and `/drive/login` redirect to https://www.omalleyland.com/, and the Files API refuses every request.
 - The old `FileAccessUsername` and `FileAccessPassword` keys are no longer read.
 
 ### Claude Sessions
@@ -413,7 +413,7 @@ The **Storage** page (`/storage`, in the **Administration** menu) shows how much
 
 ### Files
 
-The **Files** page (`/files`, **Drive** in the **O'Malley Land** menu) is a personal cloud drive for the `Files/` folder on the 500 GB external drive (`<drive mount>/1TB_1-copy/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
+The **Files** page (`/files`, **Drive** in the **O'MalleyLand** menu) is a personal cloud drive for the `Files/` folder on the 500 GB external drive (`<drive mount>/1TB_1-copy/Files`, drive label `_FILES_DRIVE_LABEL` in `common/constants.py`).
 
 - **Phones:** on screens 640px wide or less the page, its header, menu and dialogs use larger text and icons, and long file names wrap so the size and row buttons stay on screen.
 - **Sign-in:** needs the Pocket ID sign-in or the admin login (see [Drive sign-in](#drive-sign-in)). Every listing, search and download checks it.
@@ -530,7 +530,7 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ### v0.13.98 — 2026-12-30
 
 - **Drive home folders**: only members of `meshbot_admin` see the whole Drive now. Everyone else sees only their own folder, named after their Pocket ID username, and has to sign in again.
-- **Drive admin** (O'Malley Land menu): lists who has signed in to the Drive and changes their home folders.
+- **Drive admin** (O'MalleyLand menu): lists who has signed in to the Drive and changes their home folders.
 
 ### v0.13.97 — 2026-12-30
 
@@ -551,7 +551,7 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ### v0.13.93 — 2026-12-30
 
 - **Profile page**: your picture and name at the top, details in a table beside a bulleted list of groups (stacked on a phone), and the Pocket ID account link in its own section.
-- **O'Malley Land menu**: the Pocket ID entry uses Pocket ID's own icon.
+- **O'MalleyLand menu**: the Pocket ID entry uses Pocket ID's own icon.
 
 ### v0.13.92 — 2026-12-30
 
@@ -563,11 +563,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ### v0.13.90 — 2026-12-30
 
-- **Pi-Hole Admin** is back in the Administration menu. Musings and Pocket ID stay in the O'Malley Land menu.
+- **Pi-Hole Admin** is back in the Administration menu. Musings and Pocket ID stay in the O'MalleyLand menu.
 
 ### v0.13.89 — 2026-12-30
 
-- **Musings, Pi-Hole Admin and Pocket ID** moved from the Administration menu to the **O'Malley Land** menu. Only site admins see them there, and like the rest of that menu they need the `omalleyland` group.
+- **Musings, Pi-Hole Admin and Pocket ID** moved from the Administration menu to the **O'MalleyLand** menu. Only site admins see them there, and like the rest of that menu they need the `omalleyland` group.
 
 ### v0.13.88 — 2026-12-30
 
@@ -616,8 +616,8 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ### v0.13.77 — 2026-12-29
 
-- **OL Cloud is now O'Malley Land.** The menu, the Drive's header and its sign-in page use the new name.
-- **Only for the O'Malley Land group.** The menu shows only to members of the Pocket ID group `omalleyland` who are signed in to MeshBot, whether or not they are admins. Sign out and back in once to see it. Who can use the Drive and Photos is unchanged.
+- **OL Cloud is now O'MalleyLand.** The menu, the Drive's header and its sign-in page use the new name.
+- **Only for the O'MalleyLand group.** The menu shows only to members of the Pocket ID group `omalleyland` who are signed in to MeshBot, whether or not they are admins. Sign out and back in once to see it. Who can use the Drive and Photos is unchanged.
 
 ### v0.13.76 — 2026-12-29
 

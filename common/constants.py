@@ -735,8 +735,8 @@ _FILE_ACCESS_LOGIN_PATH: str = "/drive/login"
 _FILE_ACCESS_LOGOUT_PATH: str = "/drive/logout"
 _FILE_ACCESS_DEFAULT_NEXT: str = "/files"
 _FILE_ACCESS_LOGIN_PAGE_ID: str = "drive_login"
-_FILE_ACCESS_LOGIN_TITLE: str = "O'Malley Land"
-_FILE_ACCESS_LOGIN_TEXT: str = "Sign in to use O'Malley Land: your files on the Drive, and Photos."
+_FILE_ACCESS_LOGIN_TITLE: str = "O'MalleyLand"
+_FILE_ACCESS_LOGIN_TEXT: str = "Sign in to use O'MalleyLand: your files on the Drive, and Photos."
 _FILE_ACCESS_AUTH_REQUIRED: str = "Sign in to the Drive to see this."
 _FILE_ACCESS_AUTH_DISABLED: str = "The Drive is turned off. Set DriveOidcClientId and DriveOidcClientSecret in meshbot.config to turn it on."
 _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
@@ -770,7 +770,7 @@ _POCKET_ID_FINGERPRINT_PURPOSE: str = "meshbot-pocket-id:"
 _POCKET_ID_ERR_UNREACHABLE: str = "Pocket ID can't be reached right now. Try again shortly."
 _POCKET_ID_ERR_FAILED: str = "That sign-in didn't work. Please try again."
 _POCKET_ID_LOG_FAILED: str = "[POCKET ID] Sign-in failed: {error}"
-# The photo library linked from the O'Malley Land menu. It has its own sign-in.
+# The photo library linked from the O'MalleyLand menu. It has its own sign-in.
 _PHOTOS_URL: str = "https://photos.omalleyland.com"
 # The main site's host name. Signing in from any other name moves here first,
 # because Pocket ID only answers on registered callback addresses.
@@ -796,7 +796,7 @@ _MESHBOT_LOGIN_TEXT: str = "Sign in to MeshBot with Pocket ID."
 _MESHBOT_SCOPES: str = _POCKET_ID_SCOPES + " groups"
 # Members are the site admins: they see every page, including Administration.
 _MESHBOT_FULL_ACCESS_GROUP: str = "meshbot_admin"
-# Members are the only ones shown the O'Malley Land menu.
+# Members are the only ones shown the O'MalleyLand menu.
 _OMALLEY_LAND_GROUP: str = "omalleyland"
 # The signed-in user's own account details, as Pocket ID gave them at sign-in.
 _MESHBOT_PROFILE_PATH: str = "/profile"
@@ -880,7 +880,7 @@ _DRIVE_USERS_FILE: str = "drive_users.json"
 _DRIVE_USERNAME_CLAIM: str = "preferred_username"
 _DRIVE_HOME_ERR_NONE: str = "You don't have a home folder yet. Ask the Drive admin to set one."
 _DRIVE_USERS_LOG_FAILED: str = "[DRIVE] User or home folder problem: {error}"
-# The Drive admin page, under the O'Malley Land menu.
+# The Drive admin page, under the O'MalleyLand menu.
 _DRIVE_ADMIN_PATH: str = "/drive/admin"
 _DRIVE_ADMIN_HOME_PATH: str = "/drive/admin/home"
 _DRIVE_ADMIN_REFUSED: str = "Only the Drive admin can do that."

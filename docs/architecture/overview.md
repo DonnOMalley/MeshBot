@@ -10,7 +10,7 @@ does all of this:
 | Mesh web pages | Mesh dashboard, nodes, map, chat | Yes (live data, send, trace) |
 | Community pages | Dashboard, Joy, History, Events with photos, Survival | No |
 | Sign-in and access | Pocket ID sign-in, groups, and a limited view for everyone else; profile page | No |
-| Personal cloud drive (O'Malley Land) | Browse, upload, edit, rename and delete files on an external drive; its own Pocket ID client and host name | No |
+| Personal cloud drive (O'MalleyLand) | Browse, upload, edit, rename and delete files on an external drive; its own Pocket ID client and host name | No |
 | Host administration | Console, storage sizes, Pi-hole summary | Only the console shows radio output |
 | Claude Code remote | Run requests, read or delete sessions on the host, daily cleanup of leftovers | No |
 | Verification codes | Time-based codes from a passkey | No |
