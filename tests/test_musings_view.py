@@ -91,6 +91,7 @@ class MusingsViewTest(unittest.TestCase):
 
     def test_lists_just_what_is_in_progress(self) -> None:
         self.assertEqual(["medium"], self._listed({"mu-status": "progress"}))
+        self.assertEqual(["done"], self._listed({"mu-status": "done"}))
 
     def test_badges_only_what_is_in_progress(self) -> None:
         self.assertEqual(["medium"], self._listed({"mu-status": ""}, "badged"))

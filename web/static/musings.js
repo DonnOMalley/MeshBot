@@ -42,9 +42,16 @@
       && (!tag.value || topic.tags.includes(tag.value))
       && (!priority.value || topic.priority === priority.value)
       // "Open" is everything not done, in progress included.
-      && (!state.value || (state.value === "progress" ? inProgress(topic) : (topic.completed ? "done" : "open") === state.value))
+      && (!state.value || states[state.value](topic))
       && search.value.toLowerCase().split(/\s+/).every((word) => text.includes(word));
   }
+
+  // The status filter's choices.
+  const states = {
+    open: (topic) => !topic.completed,
+    progress: inProgress,
+    done: (topic) => Boolean(topic.completed),
+  };
 
   // Sorting is stable and the server sends newest update first, so other ties stay that way.
   const orders = {
