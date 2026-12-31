@@ -514,6 +514,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.99 — 2026-12-30
+
+- **Administration menu** reordered: Dashboard, Claude, Storage, Pi-Hole Admin, Verification code, Console, Sign out.
+
 ### v0.13.98 — 2026-12-30
 
 - **Drive home folders**: only members of `meshbot_admin` see the whole Drive now. Everyone else sees only their own folder, named after their Pocket ID username, and has to sign in again.
