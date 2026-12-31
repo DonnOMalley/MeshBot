@@ -98,6 +98,38 @@ class MusingsApiTest(unittest.TestCase):
         self.assertEqual([1], self._ids("/api/v1/musings"))
         self.assertEqual([1, 2], self._ids("/api/v1/musings?completed=true"))
 
+    def test_widget_lists_every_side_most_urgent_first(self) -> None:
+        url: str = "/api/v1/widget/musings"
+        for number, (space, slug, priority) in enumerate(
+            (("work", "printer", "high"), ("robotics", "arm", "urgent"), ("personal", "tent", "high")), start=3
+        ):
+            path: str = os.path.join(self.folder, space, "topics", slug + ".md")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(
+                    f"---\nid: {number}\ntitle: {slug}\npriority: {priority}\ncreated: 2026-01-0{number}\n---\n"
+                    "\n## Abstract\n\nx\n\n## Entries\n"
+                )
+        shown = self.client.post(url, json={"token": "test-token"}).get_json()
+        self.assertEqual("Musings (4)", shown["title"])
+        self.assertEqual(
+            ["\u25b2 [U] arm", "\u25a0 [H] printer", "\u25cf [H] tent", "\u25cf boats",
+             "\u25cfPersonal \u25a0Work \u25b2Robotics"],
+            shown["card"].split("\n"),
+        )
+        self.assertEqual(401, self.client.post(url, json={"token": "wrong"}).status_code)
+
+    def test_widget_says_how_many_it_leaves_out(self) -> None:
+        topics: str = os.path.join(self.folder, "personal", "topics")
+        for number in range(10, 20):
+            with open(os.path.join(topics, f"m{number}.md"), "w", encoding="utf-8") as file:
+                file.write(f"---\nid: {number}\ntitle: {'\u00e9' * 100}\n---\n\n## Abstract\n\nx\n\n## Entries\n")
+        shown = self.client.post("/api/v1/widget/musings", json={"token": "test-token"}).get_json()
+        self.assertEqual("Musings (7 of 11)", shown["title"])
+        for size in ("card", "expanded"):
+            self.assertEqual(8, len(shown[size].split("\n")))
+            self.assertLessEqual(len(shown[size].encode("utf-8")), 512)
+
     def test_reads_one_by_number(self) -> None:
         found = self.client.get("/api/v1/musings/2", headers=AUTH).get_json()
         self.assertEqual(("desks", "work", "words"), (found["title"], found["space"], found["entries"][0]["words"]))

@@ -16,7 +16,7 @@ from common.constants import (
     _APP_API_NOT_FOUND,
     _APP_API_PREFIX,
     _APP_API_UNAUTHORIZED,
-    _APP_API_WIDGET_ENDPOINT,
+    _APP_API_WIDGET_ENDPOINTS,
     _REMINDER_MAX_LEN,
     _SPEECH_MAX_BYTES,
 )
@@ -84,7 +84,7 @@ class AppApi:
         """Refuses a call without the token. A browser's preflight carries none."""
         token: str | None = self._token()
         sent: str = request.headers.get("Authorization", "")
-        if request.endpoint == _APP_API_WIDGET_ENDPOINT:
+        if request.endpoint in _APP_API_WIDGET_ENDPOINTS:
             sent = _APP_API_AUTH_SCHEME + str(self._body().get("token", ""))
         expected: str = _APP_API_AUTH_SCHEME + (token or "")
         allowed: bool = request.method == "OPTIONS" or (

@@ -349,7 +349,9 @@ import web.transcribe_error as _transcribe_error_module
 import web.transcriber as _transcriber_module
 import web.musings_agent_error as _musings_agent_error_module
 import web.musings_agent_client as _musings_agent_client_module
+import web.musing_widget as _musing_widget_module
 import web.musings_api as _musings_api_module
+import web.widget_text as _widget_text_module
 import web.reminder_widget as _reminder_widget_module
 import web.app_api as _app_api_module
 import web.file_action_error as _file_action_error_module
@@ -387,6 +389,8 @@ importlib.reload(_transcribe_error_module)
 importlib.reload(_transcriber_module)
 importlib.reload(_musings_agent_error_module)
 importlib.reload(_musings_agent_client_module)
+importlib.reload(_widget_text_module)
+importlib.reload(_musing_widget_module)
 importlib.reload(_musings_api_module)
 importlib.reload(_reminder_widget_module)
 importlib.reload(_app_api_module)
