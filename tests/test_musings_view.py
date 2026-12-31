@@ -40,10 +40,11 @@ setImmediate(() => {
 
 def _topic(
     number: int, title: str, priority: str, space: str = "personal", completed: str = "", updated: int = 0,
+    started: str = "",
 ) -> dict:
     """A topic as ``/api/musings`` returns it."""
     return {
-        "id": number, "title": title, "priority": priority, "space": space, "completed": completed,
+        "id": number, "title": title, "priority": priority, "space": space, "completed": completed, "started": started,
         "category": "", "tags": [], "abstract": "", "entries": [], "prompt": "",
         "created": f"2026-11-{number:02d}", "updated": f"2026-12-{updated or number:02d}",
     }
@@ -57,7 +58,7 @@ _TOPICS: list[dict] = [
     _topic(6, "none", "none"),
     _topic(5, "low", "low"),
     _topic(4, "high new", "high"),
-    _topic(3, "medium", "medium"),
+    _topic(3, "medium", "medium", started="2026-12-31"),
     _topic(2, "high old", "high", updated=9),
     _topic(1, "urgent", "urgent"),
 ]
@@ -86,6 +87,9 @@ class MusingsViewTest(unittest.TestCase):
     def test_the_filters_can_still_be_changed(self) -> None:
         self.assertEqual(["work"], self._listed({"mu-space": "work"}))
         self.assertEqual(["robot"], self._listed({"mu-space": "robotics"}))
+
+    def test_lists_just_what_is_in_progress(self) -> None:
+        self.assertEqual(["medium"], self._listed({"mu-status": "progress"}))
 
     def test_a_number_search_ignores_the_dropdowns(self) -> None:
         self.assertEqual(["work"], self._listed({"mu-search": "#8"}))

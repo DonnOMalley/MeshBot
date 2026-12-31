@@ -130,6 +130,18 @@ class MusingsApiTest(unittest.TestCase):
             self.assertEqual(8, len(shown[size].split("\n")))
             self.assertLessEqual(len(shown[size].encode("utf-8")), 512)
 
+    def test_marks_and_changes_what_is_in_progress(self) -> None:
+        path: str = os.path.join(self.folder, "personal", "topics", "boats.md")
+        with open(path, encoding="utf-8") as file:
+            text: str = file.read()
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(text.replace("id: 1\n", "id: 1\nstarted: 2026-12-31T10:00:00\n"))
+        self.assertEqual("2026-12-31T10:00:00", self.client.get("/api/v1/musings/1", headers=AUTH).get_json()["started"])
+        shown = self.client.post("/api/v1/widget/musings", json={"token": "test-token"}).get_json()
+        self.assertEqual("\u25cf [WIP] boats", shown["card"].split("\n")[0])
+        self.client.patch("/api/v1/musings/1", json={"started": False}, headers=AUTH)
+        self.assertEqual({"started": False}, FakeAgent.calls[-1][2])
+
     def test_reads_one_by_number(self) -> None:
         found = self.client.get("/api/v1/musings/2", headers=AUTH).get_json()
         self.assertEqual(("desks", "work", "words"), (found["title"], found["space"], found["entries"][0]["words"]))

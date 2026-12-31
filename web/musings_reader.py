@@ -104,6 +104,7 @@ class MusingsReader:
             topic = {
                 "slug": slug,
                 "id": int(meta["id"]) if meta.get("id", "").isdecimal() else None,
+                "started": meta.get("started", ""),
                 "completed": meta.get("completed", ""),
                 "priority": priority if priority in _MUSINGS_PRIORITIES else _MUSINGS_PRIORITIES[-1],
                 "title": meta.get("title", slug),
