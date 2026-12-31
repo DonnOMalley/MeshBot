@@ -51,6 +51,7 @@ def _topic(
 
 # Newest first, as the server sends them.
 _TOPICS: list[dict] = [
+    _topic(9, "robot", "urgent", space="robotics"),
     _topic(8, "work", "urgent", space="work"),
     _topic(7, "done", "urgent", completed="2026-12-30"),
     _topic(6, "none", "none"),
@@ -84,6 +85,7 @@ class MusingsViewTest(unittest.TestCase):
 
     def test_the_filters_can_still_be_changed(self) -> None:
         self.assertEqual(["work"], self._listed({"mu-space": "work"}))
+        self.assertEqual(["robot"], self._listed({"mu-space": "robotics"}))
 
     def test_a_number_search_ignores_the_dropdowns(self) -> None:
         self.assertEqual(["work"], self._listed({"mu-search": "#8"}))

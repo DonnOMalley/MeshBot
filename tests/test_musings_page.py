@@ -64,14 +64,14 @@ class MusingsReaderTest(unittest.TestCase):
         found: dict = {t["slug"]: t["priority"] for t in MusingsReader(self.folder).topics()}
         self.assertEqual({"high": "high", "bogus": "none", "plain": "none"}, found)
 
-    def test_reads_work_and_personal(self) -> None:
-        for space in ("work", "personal"):
+    def test_reads_every_space(self) -> None:
+        for space in ("work", "personal", "robotics"):
             topics: str = os.path.join(self.folder, space, "topics")
             os.makedirs(topics, exist_ok=True)
             with open(os.path.join(topics, "boats.md"), "w", encoding="utf-8") as file:
                 file.write(DOCUMENT)
         found: list[dict] = MusingsReader(self.folder).topics()
-        self.assertEqual(["personal", "work"], sorted(t["space"] for t in found))
+        self.assertEqual(["personal", "robotics", "work"], sorted(t["space"] for t in found))
 
     def test_a_linked_prompt_is_not_read(self) -> None:
         topics: str = os.path.join(self.folder, "personal", "topics")
