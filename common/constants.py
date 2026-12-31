@@ -866,6 +866,17 @@ _MUSINGS_SPACES: tuple[str, ...] = ("work", "personal")
 _MUSINGS_PRIORITIES: tuple[str, ...] = ("urgent", "high", "medium", "low", "none")
 _MUSINGS_UNAVAILABLE: str = "The musings folder can't be read. Check MusingsFolder in meshbot.config and that the drive is plugged in."
 # endregion Musings
+
+# region Drive home folders
+# Each Drive user outside the admin group is kept to one folder under Files.
+# It starts out named after their Pocket ID username; the Drive admin can change it.
+_DRIVE_HOME_ERR_UNKNOWN_USER: str = "That user hasn't signed in to the Drive."
+_DRIVE_HOME_ERR_FOLDER: str = "Choose a folder that already exists inside the Drive."
+_DRIVE_HOME_ERR_RESERVED: str = "That folder can't be used as a home folder."
+_DRIVE_USERS_ERR_UNREADABLE: str = "The Drive user list can't be read: {path}"
+_DRIVE_USERS_TEMP_SUFFIX: str = ".tmp"
+# endregion Drive home folders
+
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
 # code for it that changes every minute. The same passkey always gives the same
 # code at the same time on bots that share EncryptionKey, which is mixed into
