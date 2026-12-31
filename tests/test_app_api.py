@@ -1,0 +1,117 @@
+"""The token-protected reminders API."""
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+from unittest.mock import MagicMock
+
+from cryptography.fernet import Fernet
+from meshtastic import channel_pb2
+
+from web.reminder_store import ReminderStore
+from web.reminder_store_error import ReminderStoreError
+from web.web_server import WebServer
+
+TOKEN: str = "test-token"
+AUTH: dict[str, str] = {"Authorization": f"Bearer {TOKEN}"}
+
+
+class ReminderStoreTest(unittest.TestCase):
+    """The file on disk."""
+
+    def setUp(self) -> None:
+        temp: tempfile.TemporaryDirectory = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder: str = os.path.join(temp.name, "Reminders")
+        self.key: bytes = Fernet.generate_key()
+
+    def test_keeps_reminders_encrypted(self) -> None:
+        ReminderStore(self.folder, self.key).add("buy milk")
+        with open(os.path.join(self.folder, "reminders.json"), "rb") as file:
+            self.assertNotIn(b"milk", file.read())
+        self.assertEqual("buy milk", ReminderStore(self.folder, self.key).all()[0]["text"])
+
+    def test_never_overwrites_a_file_it_cannot_read(self) -> None:
+        ReminderStore(self.folder, self.key).add("buy milk")
+        with self.assertRaises(ReminderStoreError):
+            ReminderStore(self.folder, Fernet.generate_key()).add("other")
+        self.assertEqual(1, len(ReminderStore(self.folder, self.key).all()))
+
+
+class AppApiTest(unittest.TestCase):
+    """The routes, through the real web server and its access limits."""
+
+    def setUp(self) -> None:
+        temp: tempfile.TemporaryDirectory = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.config: str = os.path.join(temp.name, "meshbot.config")
+        self._set_token(TOKEN)
+        channel = MagicMock()
+        channel.role = channel_pb2.Channel.Role.PRIMARY
+        channel.settings.name = "Test"
+        server: WebServer = WebServer(
+            node_db=MagicMock(), iface=MagicMock(), channel=channel, config=MagicMock(),
+            data_dir=temp.name, config_file=self.config, bot_name="Bot", tile_cache=MagicMock(),
+        )
+        self.client = server._app.test_client()
+
+    def _set_token(self, token: str) -> None:
+        with open(self.config, "w", encoding="utf-8") as file:
+            file.write(f"[meshbot]\nAppApiToken = {token}\n")
+
+    def _add(self, text: str) -> str:
+        return self.client.post("/api/v1/reminders", json={"text": text}, headers=AUTH).get_json()["id"]
+
+    def _texts(self) -> list[str]:
+        found = self.client.get("/api/v1/reminders", headers=AUTH).get_json()
+        return [item["text"] for item in found["reminders"]]
+
+    def test_needs_the_token(self) -> None:
+        for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": TOKEN}):
+            self.assertEqual(401, self.client.get("/api/v1/reminders", headers=headers).status_code)
+        self.assertEqual(200, self.client.get("/api/v1/reminders", headers=AUTH).status_code)
+
+    def test_a_blank_token_closes_the_api(self) -> None:
+        self._set_token("")
+        for headers in ({}, {"Authorization": "Bearer "}, AUTH):
+            self.assertEqual(401, self.client.get("/api/v1/reminders", headers=headers).status_code)
+
+    def test_preflight_is_allowed_and_replies_allow_the_apps(self) -> None:
+        preflight = self.client.options("/api/v1/reminders")
+        self.assertEqual(200, preflight.status_code)
+        self.assertEqual("*", preflight.headers["Access-Control-Allow-Origin"])
+        self.assertIn("PATCH", preflight.headers["Access-Control-Allow-Methods"])
+
+    def test_create_read_and_change(self) -> None:
+        reminder_id: str = self._add("  buy milk  ")
+        url: str = f"/api/v1/reminders/{reminder_id}"
+        self.assertEqual("buy milk", self.client.get(url, headers=AUTH).get_json()["text"])
+        changed = self.client.patch(url, json={"text": "buy eggs", "done": True}, headers=AUTH).get_json()
+        self.assertEqual(("buy eggs", True), (changed["text"], changed["done"]))
+
+    def test_refuses_bad_input(self) -> None:
+        url: str = f"/api/v1/reminders/{self._add('one')}"
+        for body in ({}, {"text": " "}, {"text": "x" * 501}, {"text": 5}):
+            self.assertEqual(400, self.client.post("/api/v1/reminders", json=body, headers=AUTH).status_code)
+        for body in ({}, {"done": "yes"}, {"text": ""}, {"done": True, "text": ""}):
+            self.assertEqual(400, self.client.patch(url, json=body, headers=AUTH).status_code)
+        self.assertEqual(["one"], self._texts())
+
+    def test_only_a_done_reminder_is_deleted(self) -> None:
+        url: str = f"/api/v1/reminders/{self._add('one')}"
+        self.assertEqual(409, self.client.delete(url, headers=AUTH).status_code)
+        self.client.patch(url, json={"done": True}, headers=AUTH)
+        self.assertEqual(200, self.client.delete(url, headers=AUTH).status_code)
+        self.assertEqual(404, self.client.delete(url, headers=AUTH).status_code)
+
+    def test_purge_deletes_only_the_done_ones(self) -> None:
+        done: str = self._add("done")
+        self._add("open")
+        self.client.patch(f"/api/v1/reminders/{done}", json={"done": True}, headers=AUTH)
+        self.assertEqual({"deleted": 1}, self.client.post("/api/v1/reminders/purge", headers=AUTH).get_json())
+        self.assertEqual(["open"], self._texts())
+
+
+if __name__ == "__main__":
+    unittest.main()

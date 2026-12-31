@@ -278,6 +278,8 @@ from common.constants import (
     _FILES_CACHE_CONTROL,
     _MUSINGS_FOLDER_CONFIG_KEY,
     _MUSINGS_UNAVAILABLE,
+    _APP_API_TOKEN_CONFIG_KEY,
+    _REMINDERS_SUBDIR,
     _FILES_DRIVE_LABEL,
     _FILES_LINK_DISABLED_TITLE,
     _FILES_LINK_ENABLED,
@@ -338,6 +340,9 @@ import web.claude_runner as _claude_runner_module
 import web.storage_scanner as _storage_scanner_module
 import web.file_browser as _file_browser_module
 import web.musings_reader as _musings_reader_module
+import web.reminder_store_error as _reminder_store_error_module
+import web.reminder_store as _reminder_store_module
+import web.app_api as _app_api_module
 import web.file_action_error as _file_action_error_module
 import web.file_manager as _file_manager_module
 import web.file_zipper as _file_zipper_module
@@ -367,6 +372,9 @@ import web.drive_storage as _drive_storage_module
 importlib.reload(_drive_storage_module)
 importlib.reload(_file_browser_module)
 importlib.reload(_musings_reader_module)
+importlib.reload(_reminder_store_error_module)
+importlib.reload(_reminder_store_module)
+importlib.reload(_app_api_module)
 importlib.reload(_file_action_error_module)
 importlib.reload(_file_manager_module)
 importlib.reload(_file_zipper_module)
@@ -391,6 +399,8 @@ from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  
 from web.drive_storage import DriveStorage  # noqa: E402
 from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
 from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
+from web.reminder_store import ReminderStore  # noqa: E402  (after the reload on purpose)
+from web.app_api import AppApi  # noqa: E402  (after the reload on purpose)
 from web.file_action_error import FileActionError  # noqa: E402  (after the reload on purpose)
 from web.file_manager import FileManager  # noqa: E402  (after the reload on purpose)
 from web.file_zipper import FileZipper  # noqa: E402  (after the reload on purpose)
@@ -671,6 +681,10 @@ class WebServer:
             extra_dirs=extra_dirs,
         )
         self._config_file = config_file
+        self._app_api = AppApi(
+            lambda: self._config_passcode(_APP_API_TOKEN_CONFIG_KEY),
+            ReminderStore(os.path.join(data_dir, _REMINDERS_SUBDIR), self._fernet_key),
+        )
         self._events_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
         self._login_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
         self._chat_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
@@ -2068,6 +2082,7 @@ class WebServer:
         """Registers all URL routes on the Flask application."""
         self._app.before_request(self._limit_drive_host)
         self._app.before_request(self._limit_view)
+        self._app_api.register(self._app)
 
         @self._app.route("/")
         def index():

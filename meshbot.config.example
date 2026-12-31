@@ -130,3 +130,7 @@ HideSecondaryChannels = false
 ; (Administration). MeshBot only reads it. Blank leaves the page empty. It
 ; should be the Drive's "musings" folder, which only admins can see there.
 MusingsFolder    =
+
+; Token for the /api/v1/ API used by the O'MalleyLand Reminders app and agents.
+; Use a long random value. Blank closes the API. Applies without a restart.
+AppApiToken      =
