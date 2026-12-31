@@ -515,6 +515,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.102 — 2026-12-30
+
+- **O'MalleyLand** is written as one word everywhere: the menu, the Drive header and sign-in page, and the docs.
+
 ### v0.13.101 — 2026-12-30
 
 - **Drive on phones**: text and icons are another 20% larger.
