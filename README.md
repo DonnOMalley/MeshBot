@@ -517,6 +517,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.106 — 2026-12-31
+
+- The O'MalleyLand API can turn speech into text (`POST /api/v1/transcribe`), on this computer with no outside service. Set `SpeechPython` in `meshbot.config`.
+
 ### v0.13.105 — 2026-12-31
 
 - **Musings page**: shows robotics musings, with **Robotics** in the filter beside Work and Personal. Needs musings-agent 0.1.7.
