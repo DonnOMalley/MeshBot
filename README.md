@@ -518,6 +518,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.109 — 2026-12-31
+
+- Text for the O'MalleyLand Musings dashboard widget: open musings from every side, most urgent first, with a symbol for each side (`POST /api/v1/widget/musings`).
+
 ### v0.13.108 — 2026-12-31
 
 - Text for the O'MalleyLand To-Do dashboard widget: the open reminders (`POST /api/v1/widget/reminders`, token in the body).
