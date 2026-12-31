@@ -38,12 +38,14 @@ setImmediate(() => {
 """
 
 
-def _topic(number: int, title: str, priority: str, space: str = "personal", completed: str = "") -> dict:
+def _topic(
+    number: int, title: str, priority: str, space: str = "personal", completed: str = "", updated: int = 0,
+) -> dict:
     """A topic as ``/api/musings`` returns it."""
     return {
         "id": number, "title": title, "priority": priority, "space": space, "completed": completed,
         "category": "", "tags": [], "abstract": "", "entries": [], "prompt": "",
-        "updated": f"2026-12-{number:02d}",
+        "created": f"2026-11-{number:02d}", "updated": f"2026-12-{updated or number:02d}",
     }
 
 
@@ -55,7 +57,7 @@ _TOPICS: list[dict] = [
     _topic(5, "low", "low"),
     _topic(4, "high new", "high"),
     _topic(3, "medium", "medium"),
-    _topic(2, "high old", "high"),
+    _topic(2, "high old", "high", updated=9),
     _topic(1, "urgent", "urgent"),
 ]
 
@@ -78,7 +80,7 @@ class MusingsViewTest(unittest.TestCase):
         return json.loads(done.stdout)
 
     def test_opens_on_open_personal_musings_by_priority(self) -> None:
-        self.assertEqual(["urgent", "high new", "high old", "medium", "low", "none"], self._listed({}))
+        self.assertEqual(["urgent", "high old", "high new", "medium", "low", "none"], self._listed({}))
 
     def test_the_filters_can_still_be_changed(self) -> None:
         self.assertEqual(["work"], self._listed({"mu-space": "work"}))
@@ -90,7 +92,7 @@ class MusingsViewTest(unittest.TestCase):
     def test_sorts_by_the_chosen_order(self) -> None:
         for order, expected in (
             ("newest", ["none", "low", "high new", "medium", "high old", "urgent"]),
-            ("oldest", ["urgent", "high old", "medium", "high new", "low", "none"]),
+            ("oldest", ["urgent", "medium", "high new", "low", "none", "high old"]),
             ("number", ["urgent", "high old", "medium", "high new", "low", "none"]),
             ("title", ["high new", "high old", "low", "medium", "none", "urgent"]),
         ):
