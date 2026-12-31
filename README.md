@@ -516,6 +516,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.105 — 2026-12-31
+
+- **Musings page**: shows robotics musings, with **Robotics** in the filter beside Work and Personal. Needs musings-agent 0.1.7.
+
 ### v0.13.104 — 2026-12-31
 
 - New token-protected reminders API under `/api/v1/reminders` for the O'MalleyLand Reminders app and agents: list, add, read, change, delete a done one, and purge all done ones. It has no web page. Set `AppApiToken` in `meshbot.config` to turn it on.
