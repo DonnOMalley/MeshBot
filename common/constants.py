@@ -821,6 +821,8 @@ _LIMITED_VIEW_PATH_PREFIXES: tuple[str, ...] = (
     "/survival/manual/", "/static/", "/images/",
     # The Drive has its own sign-in, which its pages and API check themselves.
     "/drive/",
+    # The app API checks its own bearer token. Written out: _APP_API_PREFIX is defined further down.
+    "/api/v1/",
 )
 # The Mesh and Events menus and everything under them are only for members of
 # this group and for site admins.
@@ -866,6 +868,32 @@ _MUSINGS_SPACES: tuple[str, ...] = ("work", "personal")
 _MUSINGS_PRIORITIES: tuple[str, ...] = ("urgent", "high", "medium", "low", "none")
 _MUSINGS_UNAVAILABLE: str = "The musings folder can't be read. Check MusingsFolder in meshbot.config and that the drive is plugged in."
 # endregion Musings
+
+# region App API
+# The API the O'MalleyLand glasses apps and agents call. It has no web page: a
+# bearer token is the only way in, and a blank token closes it.
+_APP_API_PREFIX: str = "/api/v1/"
+_APP_API_TOKEN_CONFIG_KEY: str = "AppApiToken"
+_APP_API_AUTH_SCHEME: str = "Bearer "
+_APP_API_CORS_HEADERS: dict[str, str] = {
+    # Any origin may call: the token is sent by the caller, never by a browser on its own.
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Cache-Control": "no-store",
+}
+_APP_API_UNAUTHORIZED: str = "A valid API token is needed."
+_APP_API_BAD_BODY: str = "Send a JSON object with a non-empty \"text\" or a true or false \"done\"."
+_APP_API_NOT_FOUND: str = "No reminder has that id."
+_APP_API_NOT_DONE: str = "Only a reminder marked done can be deleted."
+# endregion App API
+
+# region Reminders
+_REMINDERS_SUBDIR: str = "Reminders"
+_REMINDERS_FILE: str = "reminders.json"
+_REMINDER_MAX_LEN: int = 500
+_REMINDERS_UNREADABLE: str = "The reminders file can't be read. Check EncryptionKey."
+# endregion Reminders
 
 # region Drive home folders
 # Each Drive user outside the admin group is kept to one folder under Files.
