@@ -542,6 +542,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.110 — 2026-12-31
+
+- Documentation only: the README and developer docs now describe the app API (`/api/v1/`) that the O'MalleyLand glasses apps use.
+
 ### v0.13.109 — 2026-12-31
 
 - Text for the O'MalleyLand Musings dashboard widget: open musings from every side, most urgent first, with a symbol for each side (`POST /api/v1/widget/musings`).
