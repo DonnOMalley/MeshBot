@@ -39,6 +39,10 @@ const _FL_MD_STYLE = `
   img { max-width: 100%; }
   hr { border: 0; border-top: 1px solid #30363d; margin: 1.5em 0; }
 `;
+// Phones get larger preview text. Decided by the screen, not the frame: the editor's
+// side-by-side preview is narrower than a phone breakpoint on a desktop.
+const _FL_PHONE_QUERY = "(max-width: 640px)";
+const _FL_MD_PHONE_STYLE = "body { font-size: 17.5px; }";
 // Must match _FILES_UPLOAD_CHUNK_BYTES and _FILES_WRITE_HEADER on the server.
 const _FL_CHUNK_BYTES = 16 * 1024 * 1024;
 const _FL_WRITE_HEADER = "X-MeshBot-Files";
@@ -1024,9 +1028,10 @@ function _flMarkdownPage(source) {
   // DOMParser documents are inert: nothing in them loads or runs while the URLs are checked.
   const doc = new DOMParser().parseFromString(marked.parse(source, { gfm: true }), "text/html");
   for (const el of doc.body.querySelectorAll("*")) _flMarkdownCleanUrls(el);
+  const phoneStyle = window.matchMedia(_FL_PHONE_QUERY).matches ? _FL_MD_PHONE_STYLE : "";
   return `<!doctype html><html><head><meta charset="utf-8">`
     + `<meta http-equiv="Content-Security-Policy" content="${_FL_MD_CSP}">`
-    + `<style>${_FL_MD_STYLE}</style></head><body>${doc.body.innerHTML}</body></html>`;
+    + `<style>${_FL_MD_STYLE}${phoneStyle}</style></head><body>${doc.body.innerHTML}</body></html>`;
 }
 
 // Removes every URL attribute whose scheme isn't allowed (javascript:, data: links, relative paths).
