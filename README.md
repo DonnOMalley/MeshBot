@@ -516,6 +516,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.104 — 2026-12-31
+
+- New token-protected reminders API under `/api/v1/reminders` for the O'MalleyLand Reminders app and agents: list, add, read, change, delete a done one, and purge all done ones. It has no web page. Set `AppApiToken` in `meshbot.config` to turn it on.
+
 ### v0.13.103 — 2026-12-30
 
 - The Musings page's copy button, dropdowns, search box and prompt box have rounded corners, padding and the site's colours.
