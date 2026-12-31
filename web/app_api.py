@@ -16,12 +16,14 @@ from common.constants import (
     _APP_API_NOT_FOUND,
     _APP_API_PREFIX,
     _APP_API_UNAUTHORIZED,
+    _APP_API_WIDGET_ENDPOINT,
     _REMINDER_MAX_LEN,
     _SPEECH_MAX_BYTES,
 )
 from web.musings_api import MusingsApi
 from web.reminder_store import ReminderStore
 from web.reminder_store_error import ReminderStoreError
+from web.reminder_widget import ReminderWidget
 from web.transcribe_error import TranscribeError
 from web.transcriber import Transcriber
 
@@ -71,6 +73,7 @@ class AppApi:
         api.add_url_rule("/reminders/<reminder_id>", "read", self._read, methods=["GET"])
         api.add_url_rule("/reminders/<reminder_id>", "change", self._change, methods=["PATCH"])
         api.add_url_rule("/reminders/<reminder_id>", "delete", self._delete, methods=["DELETE"])
+        api.add_url_rule("/widget/reminders", "widget_reminders", self._widget_reminders, methods=["POST"])
         api.add_url_rule("/transcribe", "transcribe", self._transcribe, methods=["POST"])
         self._musings.add_routes(api)
         app.register_blueprint(api)
@@ -81,6 +84,8 @@ class AppApi:
         """Refuses a call without the token. A browser's preflight carries none."""
         token: str | None = self._token()
         sent: str = request.headers.get("Authorization", "")
+        if request.endpoint == _APP_API_WIDGET_ENDPOINT:
+            sent = _APP_API_AUTH_SCHEME + str(self._body().get("token", ""))
         expected: str = _APP_API_AUTH_SCHEME + (token or "")
         allowed: bool = request.method == "OPTIONS" or (
             bool(token) and hmac.compare_digest(sent.encode("utf-8"), expected.encode("utf-8"))
@@ -120,6 +125,10 @@ class AppApi:
         else:
             result = jsonify({"text": self._transcriber.text(audio)})
         return result
+
+    def _widget_reminders(self) -> Response:
+        """The dashboard widget's text."""
+        return jsonify(ReminderWidget().view(self._reminders.all()))
 
     def _list(self) -> Response:
         """Every reminder."""

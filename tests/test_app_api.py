@@ -115,6 +115,26 @@ class AppApiTest(unittest.TestCase):
         self.assertEqual({"deleted": 1}, self.client.post("/api/v1/reminders/purge", headers=AUTH).get_json())
         self.assertEqual(["open"], self._texts())
 
+    def test_widget_takes_the_token_in_its_body(self) -> None:
+        url: str = "/api/v1/widget/reminders"
+        done: str = self._add("done")
+        self.client.patch(f"/api/v1/reminders/{done}", json={"done": True}, headers=AUTH)
+        self._add("buy\nmilk")
+        shown = self.client.post(url, json={"token": TOKEN})
+        self.assertEqual({"card": "- buy milk", "expanded": "- buy milk"}, shown.get_json())
+        for body in ({}, {"token": "wrong"}):
+            self.assertEqual(401, self.client.post(url, json=body).status_code)
+        self.assertEqual(401, self.client.post("/api/v1/reminders", json={"token": TOKEN, "text": "x"}).status_code)
+
+    def test_widget_fits_the_glasses(self) -> None:
+        for number in range(10):
+            self._add(f"{number} " + "é" * 100)
+        shown = self.client.post("/api/v1/widget/reminders", json={"token": TOKEN}).get_json()
+        for size in ("card", "expanded"):
+            self.assertLessEqual(len(shown[size].encode("utf-8")), 512)
+            self.assertLessEqual(len(shown[size].split("\n")), 8)
+        self.assertEqual("+3 more", shown["card"].split("\n")[-1])
+
     def test_transcribe_needs_setting_up_and_real_audio(self) -> None:
         url: str = "/api/v1/transcribe"
         for audio in (b"", b"odd", bytes(3_840_002)):
