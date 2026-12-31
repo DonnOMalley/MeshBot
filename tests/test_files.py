@@ -301,7 +301,7 @@ class DriveLoginTests(unittest.TestCase):
         """Puts the session a finished Pocket ID sign-in leaves (that flow is tested in test_drive_pocket_id)."""
         fingerprint: str = self.server._pocket_id_fingerprint(("drive-client", "s3cret"))
         with self.client.session_transaction(base_url=base_url) as stored:
-            stored["pocket_id"] = {"client": fingerprint, "expires": time.time() + 60}
+            stored["pocket_id"] = {"client": fingerprint, "expires": time.time() + 60, "full_access": True}
 
     def test_menu_signed_out(self) -> None:
         signed_out: str = self.client.get("/").get_data(as_text=True)

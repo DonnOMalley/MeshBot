@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 import requests
 from meshtastic import channel_pb2
 
+from web.drive_homes import DriveHomes
 from web.file_browser import FileBrowser
 from web.web_server import WebServer
 
@@ -49,6 +50,9 @@ class DrivePocketIdTests(unittest.TestCase):
             passphrase="test-passphrase", config_file=self.config_path,
         )
         self.server._files = FileBrowser(self.dir, cache_seconds=0)
+        self.server._drive_homes = DriveHomes(
+            self.server._files, os.path.join(data, "trash"), os.path.join(data, "uploads")
+        )
         self.client = self.server._app.test_client()
         self.claims: dict = {}
         get: mock._patch = patch("web.pocket_id.requests.get", side_effect=self._get)
@@ -83,7 +87,7 @@ class DrivePocketIdTests(unittest.TestCase):
     def _finish(self, state: str | None = None, **overrides):
         sent: dict = self._start()
         self.claims = {
-            "iss": ISSUER, "aud": "drive-client", "sub": "donn", "exp": time.time() + 60,
+            "iss": ISSUER, "aud": "drive-client", "sub": "donn", "preferred_username": "donn", "exp": time.time() + 60,
             "nonce": sent["nonce"], **overrides,
         }
         query: dict = {"code": "abc", "state": sent["state"] if state is None else state}
@@ -91,6 +95,74 @@ class DrivePocketIdTests(unittest.TestCase):
 
     def _listing_status(self) -> int:
         return self.client.get("/api/files", base_url=DRIVE).status_code
+
+    def _other_users_file(self) -> None:
+        os.makedirs(os.path.join(self.dir, "bob"))
+        with open(os.path.join(self.dir, "bob", "secret.txt"), "w", encoding="utf-8") as f:
+            f.write("bob")
+
+    def _write(self, url: str, body: dict):
+        return self.client.post(url, base_url=DRIVE, json=body, headers={"X-MeshBot-Files": "1"})
+
+    def test_user_is_kept_to_their_home_folder(self) -> None:
+        self._other_users_file()
+        self._finish()
+        self.assertEqual(self.client.get("/api/files", base_url=DRIVE).get_json()["entries"], [])
+        for url in (
+            "/api/files?path=../bob", "/api/files/download?path=../bob/secret.txt",
+            "/api/files/download?path=bob/secret.txt", "/api/files/zip?path=../bob",
+        ):
+            self.assertEqual(self.client.get(url, base_url=DRIVE).status_code, 404, url)
+        found: dict = self.client.get("/api/files/search?q=secret", base_url=DRIVE).get_json()
+        self.assertEqual(found["total"], 0)
+        self.assertNotEqual(self._write("/api/files/delete", {"path": "../bob/secret.txt"}).status_code, 200)
+        self.assertEqual(self._write("/api/files/folder", {"path": "", "name": "mine"}).status_code, 200)
+        self.assertTrue(os.path.isdir(os.path.join(self.dir, "donn", "mine")))
+        self.assertTrue(os.path.isfile(os.path.join(self.dir, "bob", "secret.txt")))
+
+    def test_admin_group_sees_everything_and_changes_homes(self) -> None:
+        self._other_users_file()
+        self._finish()
+        self.assertEqual(self.client.get("/drive/admin", base_url=DRIVE).headers["Location"], "/files")
+        body: dict = {"subject": "donn", "home": "bob"}
+        headers: dict = {"X-MeshBot-Files": "1"}
+        self.assertEqual(self.client.post("/drive/admin/home", base_url=DRIVE, json=body).status_code, 404)
+        with self.client.session_transaction(base_url=DRIVE) as stored:
+            stored["pocket_id"] = {**stored["pocket_id"], "full_access": True}
+        listing: dict = self.client.get("/api/files", base_url=DRIVE).get_json()
+        self.assertIn("bob", [entry["name"] for entry in listing["entries"]])
+        with self.client.session_transaction(base_url=DRIVE) as stored:
+            admin: dict = dict(stored["pocket_id"])
+        with self.client.session_transaction(base_url=MAIN) as stored:
+            stored["pocket_id"] = admin
+        page: str = self.client.get("/drive/admin", base_url=MAIN).get_data(as_text=True)
+        self.assertIn('data-subject="donn"', page)
+        for home, status in (("", 400), ("..", 400), ("musings", 400), ("nobody", 400), ("bob", 200)):
+            reply = self.client.post(
+                "/drive/admin/home", base_url=MAIN, json={**body, "home": home}, headers=headers
+            )
+            self.assertEqual(reply.status_code, status, home)
+        self.assertEqual(self.client.post("/drive/admin/home", base_url=MAIN, json=body).status_code, 403)
+        self.assertEqual(self.server._drive_users.user("donn")["home"], "bob")
+
+    def test_user_cannot_use_the_drive_admin_page(self) -> None:
+        self._finish()
+        with self.client.session_transaction(base_url=DRIVE) as stored:
+            user: dict = dict(stored["pocket_id"])
+        with self.client.session_transaction(base_url=MAIN) as stored:
+            stored["pocket_id"] = user
+        self.assertEqual(self.client.get("/drive/admin", base_url=MAIN).headers["Location"], "/")
+        reply = self.client.post(
+            "/drive/admin/home", base_url=MAIN, json={"subject": "donn", "home": "donn"},
+            headers={"X-MeshBot-Files": "1"},
+        )
+        self.assertEqual(reply.status_code, 403)
+
+    def test_sign_in_from_before_home_folders_must_sign_in_again(self) -> None:
+        self._finish()
+        with self.client.session_transaction(base_url=DRIVE) as stored:
+            stored["pocket_id"] = {k: v for k, v in stored["pocket_id"].items() if k != "subject"}
+        self.assertEqual(self._listing_status(), 403)
 
     def test_login_goes_straight_to_pocket_id(self) -> None:
         reply = self.client.get("/drive/login", base_url=DRIVE)

@@ -13,6 +13,7 @@ from common.constants import (
     _DRIVE_USERS_TEMP_SUFFIX,
 )
 from web.file_action_error import FileActionError
+from web.file_manager import FileManager
 
 
 class DriveUserStore:
@@ -60,6 +61,14 @@ class DriveUserStore:
         with open(temp, "w", encoding="utf-8") as file:
             json.dump(users, file, indent=2)
         os.replace(temp, self._path)
+    def _default_home(self, username: str) -> str:
+        """The username when it works as one folder name, otherwise "" (the admin must choose)."""
+        home: str = ""
+        try:
+            home = FileManager.clean_name(username)
+        except FileActionError:
+            home = ""
+        return home
     # endregion Protected Functions
 
     # region Public Functions
@@ -76,7 +85,7 @@ class DriveUserStore:
         """
         with self._lock:
             users: dict[str, dict] = self._load()
-            user: dict = users.get(subject, {"home": username})
+            user: dict = users.get(subject, {"home": self._default_home(username)})
             user.update(username=username, name=name, last_sign_in=time.time())
             users[subject] = user
             self._save(users)

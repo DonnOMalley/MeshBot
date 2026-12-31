@@ -875,6 +875,16 @@ _DRIVE_HOME_ERR_FOLDER: str = "Choose a folder that already exists inside the Dr
 _DRIVE_HOME_ERR_RESERVED: str = "That folder can't be used as a home folder."
 _DRIVE_USERS_ERR_UNREADABLE: str = "The Drive user list can't be read: {path}"
 _DRIVE_USERS_TEMP_SUFFIX: str = ".tmp"
+# The user list, in the bot's data folder.
+_DRIVE_USERS_FILE: str = "drive_users.json"
+_DRIVE_USERNAME_CLAIM: str = "preferred_username"
+_DRIVE_HOME_ERR_NONE: str = "You don't have a home folder yet. Ask the Drive admin to set one."
+_DRIVE_USERS_LOG_FAILED: str = "[DRIVE] User or home folder problem: {error}"
+# The Drive admin page, under the O'Malley Land menu.
+_DRIVE_ADMIN_PATH: str = "/drive/admin"
+_DRIVE_ADMIN_HOME_PATH: str = "/drive/admin/home"
+_DRIVE_ADMIN_REFUSED: str = "Only the Drive admin can do that."
+_DRIVE_ADMIN_DATE_FORMAT: str = "%Y-%m-%d %H:%M"
 # endregion Drive home folders
 
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
