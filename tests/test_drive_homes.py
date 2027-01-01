@@ -59,7 +59,7 @@ def test_create_makes_a_new_home(homes: DriveHomes, tmp_path: Path) -> None:
 
 def test_sign_in_keeps_the_assigned_home(tmp_path: Path) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    assert store.record_sign_in("s1", "ann", "Ann", False)["home"] == "ann"
+    assert store.record_sign_in("s1", "ann", "Ann", False, "ann")["home"] == "ann"
     store.set_home("s1", "family")
     assert store.record_sign_in("s1", "annie", "Ann", False)["home"] == "family"
     assert [u["username"] for u in store.users()] == ["annie"]
@@ -70,30 +70,86 @@ def test_unknown_user_cannot_be_assigned(tmp_path: Path) -> None:
         DriveUserStore(str(tmp_path / "users.json")).set_home("nobody", "ann")
 
 
-@pytest.mark.parametrize("username", ["", "a/b", "what?"])
-def test_unusable_username_gets_no_home(tmp_path: Path, username: str) -> None:
+def test_claim_names_and_makes_the_home(homes: DriveHomes, tmp_path: Path) -> None:
+    assert homes.claimed("/Family/cat/", False) == "Family/cat"
+    assert (tmp_path / "Files/Family/cat").is_dir()
+    assert homes.claimed(2027, False) == "2027"
+
+
+@pytest.mark.parametrize("claim", ["@ ", " @", "@/", "/@"])
+def test_a_mistyped_at_claim_still_means_at(homes: DriveHomes, tmp_path: Path, claim: str) -> None:
+    assert homes.claimed(claim, False) == "@"
+    assert not (tmp_path / "Files/@").exists()
+
+
+def test_claim_is_trimmed(homes: DriveHomes, tmp_path: Path) -> None:
+    assert homes.claimed(" ann /", False) == "ann"
+    assert not (tmp_path / "Files/ann ").exists()
+
+
+def test_claim_waits_for_the_drive(tmp_path: Path) -> None:
+    files: FileBrowser = FileBrowser(str(tmp_path / "unplugged"))
+    homes: DriveHomes = DriveHomes(files, str(tmp_path / "trash"), str(tmp_path / "uploads"))
+    assert homes.claimed("ann", False) == ""
+
+
+def test_claim_of_the_wrong_type_is_logged(homes: DriveHomes, caplog: pytest.LogCaptureFixture) -> None:
+    assert homes.claimed(["ann"], False) == ""
+    assert "drive_home" in caplog.text
+
+
+@pytest.mark.parametrize("claim", [None, "", "  ", "/", "..", "musings", "bob/secret.txt", True, ["ann"]])
+def test_unusable_claim_gives_no_home(homes: DriveHomes, claim: object) -> None:
+    assert homes.claimed(claim, False) == ""
+
+
+def test_only_an_admin_claim_can_name_the_whole_drive(homes: DriveHomes) -> None:
+    assert homes.claimed("/", True) == "/"
+
+
+def test_claim_only_fills_an_empty_home(tmp_path: Path) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    assert store.record_sign_in("s1", username, "Ann", False)["home"] == ""
+    assert store.record_sign_in("s1", "ann", "Ann", False)["home"] == ""
+    assert store.record_sign_in("s1", "ann", "Ann", False, "ann")["home"] == "ann"
+    assert store.record_sign_in("s1", "ann", "Ann", False, "other")["home"] == "ann"
 
 
-def test_default_home_replaces_periods_and_at_signs(tmp_path: Path) -> None:
+def _from_username(store: DriveUserStore, subject: str, username: str, folders: set[str] | None) -> str:
+    return store.record_sign_in(subject, username, "N", False, "@", folders)["home"]
+
+
+def test_at_claim_replaces_periods_and_at_signs(tmp_path: Path) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    assert store.record_sign_in("s1", "ann.lee@x.com", "Ann", False)["home"] == "ann_lee_x_com"
+    assert _from_username(store, "s1", "ann.lee@x.com", set()) == "ann_lee_x_com"
 
 
-def test_clashing_default_homes_are_numbered(tmp_path: Path) -> None:
+def test_at_claim_never_reuses_a_folder_or_a_name(homes: DriveHomes, tmp_path: Path) -> None:
+    (tmp_path / "Files/A_B_2").mkdir()
+    (tmp_path / "Files/a_b").mkdir()
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    assert store.record_sign_in("s1", "a.b@x.com", "A", False)["home"] == "a_b_x_com"
-    store.set_home("s1", "family")
-    assert store.record_sign_in("s2", "A_b@x.com", "B", False)["home"] == "A_b_x_com_2"
-    assert store.record_sign_in("s3", "a_b.x.com", "C", False)["home"] == "a_b_x_com_3"
-    assert store.record_sign_in("s1", "a.b@x.com", "A", False)["home"] == "family"
+    assert _from_username(store, "s1", "a.b", homes.folder_names()) == "a_b_3"
+    assert _from_username(store, "s2", "a_b", homes.folder_names()) == "a_b_4"
+    assert _from_username(store, "s3", "musings", set()) == "musings_2"
+
+
+def test_at_claim_does_not_count_the_users_own_record(tmp_path: Path) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    store.record_sign_in("s1", "ann", "Ann", False)
+    assert _from_username(store, "s1", "ann", set()) == "ann"
+
+
+@pytest.mark.parametrize("username,folders", [("", set()), ("a/b", set()), ("ann", None)])
+def test_at_claim_without_a_safe_name_gives_no_home(
+    tmp_path: Path, username: str, folders: set[str] | None
+) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    assert _from_username(store, "s1", username, folders) == ""
 
 
 def test_only_an_admin_can_have_the_whole_drive(homes: DriveHomes, tmp_path: Path) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
     store.record_sign_in("s1", "ann", "Ann", True)
-    store.record_sign_in("s2", "bob", "Bob", False)
+    store.record_sign_in("s2", "bob", "Bob", False, "bob")
     assert homes.existing("/") == "/"
     store.set_home("s1", "/")
     with pytest.raises(FileActionError):
@@ -102,26 +158,6 @@ def test_only_an_admin_can_have_the_whole_drive(homes: DriveHomes, tmp_path: Pat
     for opener in (homes.space, homes.create):
         with pytest.raises(FileActionError):
             opener("/")
-
-
-def test_numbered_home_skips_existing_folders(homes: DriveHomes, tmp_path: Path) -> None:
-    (tmp_path / "Files/A_B_2").mkdir()
-    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    store.record_sign_in("s1", "a.b", "A", False, homes.folder_names())
-    assert store.record_sign_in("s2", "a_b", "B", False, homes.folder_names())["home"] == "a_b_3"
-
-
-def test_numbered_home_needs_a_readable_drive(tmp_path: Path) -> None:
-    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    store.record_sign_in("s1", "a.b", "A", False, None)
-    assert store.record_sign_in("s2", "a_b", "B", False, None)["home"] == ""
-
-
-def test_new_user_does_not_get_the_parent_of_a_home(tmp_path: Path) -> None:
-    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    store.record_sign_in("s1", "ann", "Ann", False)
-    store.set_home("s1", "Family/ann")
-    assert store.record_sign_in("s2", "family", "F", False)["home"] == "family_2"
 
 
 def test_assigned_home_keeps_outer_spaces(homes: DriveHomes, tmp_path: Path) -> None:

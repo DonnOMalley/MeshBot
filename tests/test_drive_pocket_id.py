@@ -89,7 +89,7 @@ class DrivePocketIdTests(unittest.TestCase):
     def _finish(self, state: str | None = None, **overrides):
         sent: dict = self._start()
         self.claims = {
-            "iss": ISSUER, "aud": "drive-client", "sub": "donn", "preferred_username": "donn", "exp": time.time() + 60,
+            "iss": ISSUER, "aud": "drive-client", "sub": "donn", "preferred_username": "donn", "drive_home": "donn", "exp": time.time() + 60,
             "nonce": sent["nonce"], **overrides,
         }
         query: dict = {"code": "abc", "state": sent["state"] if state is None else state}
@@ -203,11 +203,46 @@ class DrivePocketIdTests(unittest.TestCase):
         self.assertEqual(reply.status_code, 200)
         self.assertTrue(os.path.isfile(os.path.join(self.dir, "donn", "a.txt")))
 
-    def test_user_without_a_usable_home_is_refused(self) -> None:
-        self._finish(preferred_username="musings")
-        reply = self.client.get("/api/files", base_url=DRIVE)
-        self.assertEqual(reply.status_code, 403)
-        self.assertIn("home folder", reply.get_json()["error"])
+    def test_user_without_a_usable_home_claim_gets_the_unfinished_page(self) -> None:
+        for claim in (None, "", "musings"):
+            with self.subTest(claim=claim):
+                reply = self._finish(drive_home=claim)
+                self.assertEqual(reply.status_code, 403)
+                self.assertIn("finished being configured", reply.get_data(as_text=True))
+                self.assertEqual(self._listing_status(), 403)
+        self.assertEqual(self.server._drive_users.user("donn")["home"], "")
+        logout: str = self.client.get("/drive/logout", base_url=DRIVE).headers["Location"]
+        self.assertTrue(logout.startswith(f"{ISSUER}/authorize?"))
+
+    def test_claim_added_later_finishes_the_setup(self) -> None:
+        self._finish(drive_home=None)
+        self.assertEqual(self._finish(drive_home="family").headers["Location"], "/files")
+        self.assertEqual(self._listing_status(), 200)
+        self.assertTrue(os.path.isdir(os.path.join(self.dir, "family")))
+
+    def test_claim_is_ignored_once_the_home_is_set(self) -> None:
+        self._finish()
+        self._finish(drive_home="other")
+        self.assertEqual(self.server._drive_users.user("donn")["home"], "donn")
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "other")))
+        self.assertEqual(self._finish(drive_home=None).headers["Location"], "/files")
+
+    def test_at_claim_makes_a_new_folder_from_the_username(self) -> None:
+        os.makedirs(os.path.join(self.dir, "ann_lee_x_com"))
+        self._finish(preferred_username="ann.lee@x.com", drive_home="@")
+        self.assertEqual(self.server._drive_users.user("donn")["home"], "ann_lee_x_com_2")
+        self.assertTrue(os.path.isdir(os.path.join(self.dir, "ann_lee_x_com_2")))
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "@")))
+        self.assertEqual(self._listing_status(), 200)
+
+    def test_admin_with_an_at_claim_gets_the_folder_at_sign_in(self) -> None:
+        self._finish(groups=["meshbot_admin"], drive_home="@")
+        self.assertEqual(self.server._drive_users.user("donn")["home"], "donn")
+        self.assertTrue(os.path.isdir(os.path.join(self.dir, "donn")))
+
+    def test_admin_group_needs_no_home_claim(self) -> None:
+        self.assertEqual(self._finish(groups=["meshbot_admin"], drive_home=None).headers["Location"], "/files")
+        self.assertEqual(self._listing_status(), 200)
 
     def test_damaged_user_list_fails_the_sign_in(self) -> None:
         with open(self.server._drive_users._path, "w", encoding="utf-8") as f:

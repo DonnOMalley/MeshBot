@@ -948,7 +948,7 @@ _REMINDERS_UNREADABLE: str = "The reminders file can't be read. Check Encryption
 
 # region Drive home folders
 # Each Drive user outside the admin group is kept to one folder under Files.
-# It starts out named after their Pocket ID username; the Drive admin can change it.
+# It is first taken from their drive_home claim; the Drive admin can change it.
 _DRIVE_HOME_ERR_UNKNOWN_USER: str = "That user hasn't signed in to the Drive."
 _DRIVE_HOME_ERR_FOLDER: str = "Choose a folder that already exists inside the Drive."
 _DRIVE_HOME_ERR_RESERVED: str = "That folder can't be used as a home folder."
@@ -957,9 +957,20 @@ _DRIVE_USERS_TEMP_SUFFIX: str = ".tmp"
 # The user list, in the bot's data folder.
 _DRIVE_USERS_FILE: str = "drive_users.json"
 _DRIVE_USERNAME_CLAIM: str = "preferred_username"
-# Characters in a username that become underscores in its default home folder name.
+# The Pocket ID custom claim naming a new user's home folder.
+_DRIVE_HOME_CLAIM: str = "drive_home"
+# A claim of just this asks for a new folder named after the username.
+_DRIVE_HOME_FROM_USERNAME: str = "@"
+# Characters in a username that become underscores in that folder's name.
 _DRIVE_HOME_NAME_REPLACED: str = ".@"
 _DRIVE_HOME_NAME_SUBSTITUTE: str = "_"
+_DRIVE_HOME_CLAIM_REFUSED: str = "[DRIVE] The drive_home claim {claim!r} can't be used: {error}"
+_DRIVE_HOME_CLAIM_NOT_TEXT: str = "it isn't text"
+_DRIVE_HOME_CLAIM_OFFLINE: str = "the drive is unplugged, so it can't be checked"
+# The page for a user whose account has no usable home folder yet.
+_DRIVE_UNCONFIGURED_TEXT: str = (
+    "Your user isn't finished being configured. Please contact the admin to finish configuration."
+)
 # The home that means the whole Drive; only an admin-group member can be given it.
 _DRIVE_HOME_ROOT: str = "/"
 _DRIVE_HOME_ERR_ROOT: str = (

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>{{ title }} &mdash; account not set up</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+  </head>
+  <body class="admin-login-page">
+    <main class="admin-login-main">
+      <section class="panel admin-login">
+        <div class="panel-header"><span class="panel-header-text">&#128736; {{ title }}</span></div>
+        <div class="admin-login-body">
+          <p class="admin-login-text">{{ text }}</p>
+          <a class="admin-login-btn admin-login-sso" href="{{ retry_url }}">Try again</a>
+          <a class="admin-login-alt" href="{{ sign_out_url }}">Sign out</a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

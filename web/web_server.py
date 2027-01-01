@@ -324,6 +324,9 @@ from common.constants import (
     _DRIVE_ADMIN_REFUSED,
     _DRIVE_HOME_ERR_NONE,
     _DRIVE_HOME_ERR_ROOT,
+    _DRIVE_HOME_CLAIM,
+    _DRIVE_HOME_FROM_USERNAME,
+    _DRIVE_UNCONFIGURED_TEXT,
     _DRIVE_USERNAME_CLAIM,
     _DRIVE_USERS_FILE,
     _DRIVE_USERS_LOG_FAILED,
@@ -1385,32 +1388,51 @@ class WebServer:
                 }
             elif app.session_key == _POCKET_ID_SESSION_KEY:
                 stored: dict = session[app.session_key]
-                stored["subject"] = self._remember_drive_user(claims, stored["name"], stored["full_access"])
-                if not stored["subject"]:
+                user: dict | None = self._remember_drive_user(claims, stored["name"], stored["full_access"])
+                stored["subject"] = ""
+                if user is None:
                     # Without a record there is no home folder; an error page avoids a sign-in loop.
                     session.pop(app.session_key)
                     result = self._pocket_id_sign_in_error(app, _POCKET_ID_ERR_FAILED, 401)
+                elif stored["full_access"] or user["home"]:
+                    stored["subject"] = str(claims["sub"])
+                else:
+                    # No subject means no file access, but the session stays so Sign out ends Pocket ID's too.
+                    result = self._drive_unconfigured_page()
         return result
 
-    def _remember_drive_user(self, claims: dict[str, object], name: str, full_access: bool) -> str:
-        """Records a Drive sign-in and makes a new user's home folder.
+    def _drive_unconfigured_page(self) -> Response:
+        """Tells a signed-in user that the admin still has to set their home folder."""
+        html: str = render_template(
+            "drive_unconfigured.html", title=_FILE_ACCESS_LOGIN_TITLE, text=_DRIVE_UNCONFIGURED_TEXT,
+            retry_url=_FILE_ACCESS_LOGIN_PATH, sign_out_url=_FILE_ACCESS_LOGOUT_PATH,
+        )
+        return self._no_store(Response(html, status=403, mimetype="text/html"))
+
+    def _remember_drive_user(self, claims: dict[str, object], name: str, full_access: bool) -> dict | None:
+        """Records a Drive sign-in, taking the home folder from the claim while the user has none.
 
         Returns:
-            The user's Pocket ID subject, or "" when the sign-in couldn't be recorded.
+            The user's record, or None when the sign-in couldn't be recorded.
         """
         subject: str = str(claims.get("sub") or "")
         user: dict | None = None
         if subject:
             try:
+                known: dict | None = self._drive_users.user(subject)
+                home: str = ""
+                if known is None or not known["home"]:
+                    home = self._drive_homes.claimed(claims.get(_DRIVE_HOME_CLAIM), full_access)
                 user = self._drive_users.record_sign_in(
-                    subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name, full_access,
+                    subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name, full_access, home,
                     self._drive_homes.folder_names(),
                 )
-                if not full_access:
+                # An admin's "@" folder too, so nobody else can take the name before they need it.
+                if user["home"] and (not full_access or home == _DRIVE_HOME_FROM_USERNAME):
                     self._drive_homes.create(str(user["home"]))
             except (FileActionError, OSError) as exc:
                 logging.warning(_DRIVE_USERS_LOG_FAILED.format(error=exc))
-        return subject if user is not None else ""
+        return user
 
     def _pocket_id_sign_out(self, app: PocketIdApp) -> Response:
         """Starts signing out of Pocket ID too, without showing any of its screens.

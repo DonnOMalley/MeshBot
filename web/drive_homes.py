@@ -1,13 +1,18 @@
 """Keeps each Drive user's file tools inside their home folder."""
 from __future__ import annotations
 
+import logging
 import os
 import threading
 from http import HTTPStatus
 
 from common.constants import (
+    _DRIVE_HOME_CLAIM_NOT_TEXT,
+    _DRIVE_HOME_CLAIM_OFFLINE,
+    _DRIVE_HOME_CLAIM_REFUSED,
     _DRIVE_HOME_ERR_FOLDER,
     _DRIVE_HOME_ERR_RESERVED,
+    _DRIVE_HOME_FROM_USERNAME,
     _DRIVE_HOME_ROOT,
     _MUSINGS_SUBDIR,
 )
@@ -120,6 +125,42 @@ class DriveHomes:
         cleaned: str = self.clean(home)
         if self._files.available:
             os.makedirs(os.path.join(self._files.root, cleaned), exist_ok=True)
+
+    def claimed(self, claim: object, admin: bool) -> str:
+        """The home folder a ``drive_home`` claim names, making it if it isn't there.
+
+        Args:
+            claim: The claim's value, or None when the account has none. Pocket ID
+                sends an all-digits value as a number.
+            admin: Whether the user is in the admin group, who alone may have "/".
+
+        Returns:
+            The home, "@" unchanged for ``DriveUserStore`` to name from the
+            username, or "" when the claim is missing or can't be used.
+        """
+        text: bool = type(claim) in (str, int)
+        wanted: str = str(claim).strip() if text else ""
+        # Stray spaces and slashes are typos, never part of the name: "@/" means "@".
+        trimmed: str = wanted.strip("/ ")
+        home: str = ""
+        refused: str = ""
+        if claim is not None and not text:
+            refused = _DRIVE_HOME_CLAIM_NOT_TEXT
+        elif trimmed == _DRIVE_HOME_FROM_USERNAME:
+            home = trimmed
+        elif wanted == _DRIVE_HOME_ROOT and admin:
+            home = wanted
+        elif wanted and not self._files.available:
+            refused = _DRIVE_HOME_CLAIM_OFFLINE
+        elif wanted:
+            try:
+                self.create(trimmed)
+                home = self.clean(trimmed)
+            except (FileActionError, OSError) as exc:
+                refused = str(exc)
+        if refused:
+            logging.warning(_DRIVE_HOME_CLAIM_REFUSED.format(claim=claim, error=refused))
+        return home
 
     def space(self, home: str) -> DriveHomeSpace:
         """The file tools for one home folder.
