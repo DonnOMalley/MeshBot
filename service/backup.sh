@@ -12,6 +12,7 @@ PUBLIC_KEY="${PUBLIC_KEY:-$HOME/.config/meshbot-backup/public.asc}"
 POCKET_ID_HOME="${POCKET_ID_HOME:-$HOME/pocket-id}"
 CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
 KEEP="${KEEP:-14}"
+MUSINGS_DIR="${MUSINGS_DIR:-$BACKUP_DRIVE/1TB_1-copy/musings-data}"
 
 fail() { echo "Backup failed: $*" >&2; exit 1; }
 
@@ -37,6 +38,12 @@ fi
 
 if [ -r "$CADDYFILE" ]; then
     cp "$CADDYFILE" "$stage/Caddyfile"
+fi
+
+# The musings-agent's documents and raw logs. The Drive only holds a partial copy.
+if [ -d "$MUSINGS_DIR" ]; then
+    mkdir -p "$stage/musings"
+    cp -r "$MUSINGS_DIR/." "$stage/musings/"
 fi
 
 # Claude setup: instructions, settings, skills, agents, hooks and memory. No sign-in tokens.

@@ -25,6 +25,8 @@ class BackupTests(unittest.TestCase):
         (source / "meshbot.config").write_text("secret = 1\n")
         (source / "data" / "salt.bin").write_bytes(b"salt")
         (source / "data" / "tiles" / "cached").write_text("tile")
+        (self.root / "musings" / "log").mkdir(parents=True)
+        (self.root / "musings" / "log" / "2026-12.md").write_text("a thought")
         keys: Path = self.root / "keys"
         keys.mkdir(mode=0o700)
         gpg: list[str] = ["gpg", "--homedir", str(keys), "--batch", "--quiet"]
@@ -45,6 +47,7 @@ class BackupTests(unittest.TestCase):
             "POCKET_ID_HOME": str(self.root / "no-pocket-id"),
             "CADDYFILE": str(self.root / "no-caddyfile"),
             "KEEP": "2",
+            "MUSINGS_DIR": str(self.root / "musings"),
         }
 
     def test_restores_what_was_backed_up_without_the_tile_cache(self) -> None:
@@ -59,6 +62,7 @@ class BackupTests(unittest.TestCase):
         self.assertEqual((target / "meshbot.config").read_text(), "secret = 1\n")
         self.assertEqual((target / "data" / "salt.bin").read_bytes(), b"salt")
         self.assertFalse((target / "data" / "tiles").exists())
+        self.assertEqual((self.root / "out" / "musings" / "log" / "2026-12.md").read_text(), "a thought")
 
     def test_keeps_only_the_newest(self) -> None:
         """Older backups are removed."""
