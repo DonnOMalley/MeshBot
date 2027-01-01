@@ -151,6 +151,18 @@ class VideoConverterTests(unittest.TestCase):
             self.assertTrue(converter.convert_next())
         self.assertEqual(self.copies.state(key), "ready")
 
+    def test_copy_that_filled_the_drive_waits_for_more_room(self) -> None:
+        self._clip("tape.mpg", "mpeg2video")
+        script: str = "echo 'No space left on device' >&2; exit 1"
+        usage = shutil.disk_usage(self.dir)._replace(free=5 * 1000 ** 3)
+        with patch("media.video_converter._VIDEO_RETRY_SECONDS", -1.0), \
+                patch("media.video_converter.shutil.disk_usage", return_value=usage) as disk:
+            with patch.object(VideoPlan, "command", return_value=["sh", "-c", script]):
+                self.assertTrue(self.converter.convert_next())
+                self.assertFalse(self.converter.convert_next())
+            disk.return_value = usage._replace(free=7 * 1000 ** 3)
+            self.assertTrue(self.converter.convert_next())
+
     def test_video_too_big_for_the_space_is_passed_over(self) -> None:
         small: str = self._clip("small.mpg", "mpeg2video")
         big: str = os.path.join(self.root, "big.mpg")

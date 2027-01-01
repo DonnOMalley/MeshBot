@@ -20,8 +20,10 @@ from common.constants import (
     _VIDEO_LOG_NO_ROOM,
     _VIDEO_LOG_SPACE,
     _VIDEO_MIN_FREE_BYTES,
+    _VIDEO_MORE_SPACE_BYTES,
     _VIDEO_NATIVE_CONTAINERS,
     _VIDEO_NO_PICTURE,
+    _VIDEO_NO_SPACE_ERROR,
     _VIDEO_PASSING_ERRORS,
     _VIDEO_RETRY_SECONDS,
     _VIDEO_SETTLE_SECONDS,
@@ -44,6 +46,7 @@ class VideoConverter:
     _root: str
     _copies: VideoCopies
     _retry_at: dict[str, float]
+    _space_needed: dict[str, int]
     # endregion Protected Variables
 
     # region Constructor
@@ -57,6 +60,7 @@ class VideoConverter:
         self._root = root
         self._copies = copies
         self._retry_at = {}
+        self._space_needed = {}
     # endregion Constructor
 
     # region Protected Functions
@@ -90,6 +94,8 @@ class VideoConverter:
             waiting: bool = self._copies.state(key) in (_VIDEO_STATE_WAITING, _VIDEO_STATE_CONVERTING)
             if not waiting or self._retry_at.get(key, 0.0) > time.monotonic():
                 continue
+            if free < self._space_needed.get(key, 0):
+                continue
             # A copy can be as big as its video, and must still leave the reserve free.
             if size + _VIDEO_MIN_FREE_BYTES > free:
                 logging.warning(_VIDEO_LOG_NO_ROOM.format(path=path))
@@ -115,6 +121,7 @@ class VideoConverter:
     def _convert(self, path: str, key: str) -> None:
         """Makes the copy of one video, or notes why it needs none or could not be made."""
         part: str = self._copies.part_path(key)
+        free: int = shutil.disk_usage(self._copies.folder).free
         try:
             plan: VideoPlan = VideoPlan.probe(path)
             # A file with no picture needs no copy, but only a browser's own kind of file will play as it is.
@@ -135,6 +142,9 @@ class VideoConverter:
             if os.path.isfile(part):
                 os.remove(part)
             # Nor is a drive pulled out mid-way the video's fault.
+            # A copy that filled the drive would only fill it again without more room.
+            if _VIDEO_NO_SPACE_ERROR in error:
+                self._space_needed[key] = free + _VIDEO_MORE_SPACE_BYTES
             if self._passing(exc, error):
                 self._put_off(key)
             elif os.path.isfile(path):
