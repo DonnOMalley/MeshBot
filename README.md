@@ -562,6 +562,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.118 — 2027-01-01
+
+- **Musings page**: a **Hide in progress** box leaves those musings out of the **Open** and **Open and done** lists. It is greyed out for **In progress** and **Done**.
+
 ### v0.13.117 — 2027-01-01
 
 - The Drive's signed-out page has a **Back to MeshBot homepage** link, for when you don't want to sign in again.
