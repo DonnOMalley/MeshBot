@@ -59,7 +59,9 @@ class PocketIdDirectory:
             accounts: dict[str, dict] = self._accounts()
             reasons = {subject: self._reason(accounts.get(subject)) for subject in subjects}
         except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as error:
-            logging.warning(_POCKET_ID_LOG_USERS_FAILED.format(error=error))
+            # InvalidHeader quotes the header's value, which is the API key.
+            detail: object = type(error).__name__ if isinstance(error, requests.exceptions.InvalidHeader) else error
+            logging.warning(_POCKET_ID_LOG_USERS_FAILED.format(error=detail))
         return reasons
     # endregion Public Methods
 
