@@ -35,17 +35,6 @@ class VideoCopies:
     _keys: dict[tuple[str, int, int], str]
     # endregion Protected Variables
 
-    # region Protected Functions
-    def _hash(self, source: str, size: int) -> str:
-        """Names *source* from its size, both ends of its contents and its extension."""
-        digest: hashlib._Hash = hashlib.sha256(str(size).encode())
-        with open(source, "rb") as file:
-            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
-            file.seek(max(0, size - _VIDEO_KEY_SAMPLE_BYTES))
-            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
-        return digest.hexdigest() + os.path.splitext(source)[1].lower()
-    # endregion Protected Functions
-
     # region Public Properties
     @property
     def folder(self) -> str:
@@ -63,6 +52,17 @@ class VideoCopies:
         self._folder = folder
         self._keys = {}
     # endregion Constructor
+
+    # region Protected Functions
+    def _hash(self, source: str, size: int) -> str:
+        """Names *source* from its size, both ends of its contents and its extension."""
+        digest: hashlib._Hash = hashlib.sha256(str(size).encode())
+        with open(source, "rb") as file:
+            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
+            file.seek(max(0, size - _VIDEO_KEY_SAMPLE_BYTES))
+            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
+        return digest.hexdigest() + os.path.splitext(source)[1].lower()
+    # endregion Protected Functions
 
     # region Public Functions
     def key(self, source: str) -> str:
