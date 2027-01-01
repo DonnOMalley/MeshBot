@@ -111,7 +111,7 @@ class MusingsApiTest(unittest.TestCase):
                     "\n## Abstract\n\nx\n\n## Entries\n"
                 )
         shown = self.client.post(url, json={"token": "test-token"}).get_json()
-        self.assertEqual("Musings (4)", shown["title"])
+        self.assertEqual("OL Musings (4)", shown["title"])
         self.assertEqual(
             ["\u25b2 [U] arm", "\u25a0 [H] printer", "\u25cf [H] tent", "\u25cf boats",
              "\u25cfPersonal \u25a0Work \u25b2Robotics"],
@@ -125,7 +125,7 @@ class MusingsApiTest(unittest.TestCase):
             with open(os.path.join(topics, f"m{number}.md"), "w", encoding="utf-8") as file:
                 file.write(f"---\nid: {number}\ntitle: {'\u00e9' * 100}\n---\n\n## Abstract\n\nx\n\n## Entries\n")
         shown = self.client.post("/api/v1/widget/musings", json={"token": "test-token"}).get_json()
-        self.assertEqual("Musings (7 of 11)", shown["title"])
+        self.assertEqual("OL Musings (7 of 11)", shown["title"])
         for size in ("card", "expanded"):
             self.assertEqual(8, len(shown[size].split("\n")))
             self.assertLessEqual(len(shown[size].encode("utf-8")), 512)

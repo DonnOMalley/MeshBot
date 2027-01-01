@@ -542,6 +542,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.113 — 2026-12-31
+
+- **Musings widget**: the glasses widget is now titled **OL Musings**.
+
 ### v0.13.112 — 2026-12-31
 
 - **Claude page**: each **Plan usage** bar now marks where usage would be if it were spread evenly until the reset, and says how many points over or under that you are.

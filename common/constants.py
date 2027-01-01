@@ -915,6 +915,7 @@ _MUSING_WIDGET_STARTED: str = "[WIP] "
 # Musings shown; the key to the symbols takes one more line.
 _MUSING_WIDGET_LINES: int = 7
 _MUSING_WIDGET_EMPTY: str = "No open musings."
+_MUSING_WIDGET_TITLE: str = "OL Musings"
 # endregion App API
 
 # region Speech to text
