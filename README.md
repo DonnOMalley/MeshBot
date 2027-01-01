@@ -563,6 +563,7 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 **Home folders from Pocket ID**
 
 - A new Drive user's home folder comes from their Pocket ID custom claim `drive_home`, no longer automatically from their username.
+- A claim of just `@` makes a new folder named after the username, never reusing an existing one.
 - Without a usable claim they see a page saying their user isn't finished being configured and to contact the admin. `meshbot_admin` members get in without one.
 - Homes already set don't change.
 
