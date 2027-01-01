@@ -983,6 +983,24 @@ _DRIVE_ADMIN_PATH: str = "/drive/admin"
 _DRIVE_ADMIN_HOME_PATH: str = "/drive/admin/home"
 _DRIVE_ADMIN_REFUSED: str = "Only the Drive admin can do that."
 _DRIVE_ADMIN_DATE_FORMAT: str = "%Y-%m-%d %H:%M"
+# Removing users who can no longer use the Drive. Pocket ID's user list says who
+# they are; reading it takes an admin API key. Anyone in Pocket ID, not disabled
+# and in this group is active and can't be removed.
+_DRIVE_ADMIN_REMOVE_PATH: str = "/drive/admin/remove"
+_DRIVE_GROUP: str = "drive"
+_POCKET_ID_API_KEY_CONFIG_KEY: str = "PocketIdApiKey"
+_POCKET_ID_API_KEY_HEADER: str = "X-API-Key"
+_POCKET_ID_USERS_PATH: str = "/api/admin/users"
+# Pocket ID's largest page, and a stop for a listing that never ends.
+_POCKET_ID_USERS_PAGE_SIZE: int = 100
+_POCKET_ID_USERS_MAX_PAGES: int = 100
+_POCKET_ID_LOG_USERS_FAILED: str = "[POCKET ID] Couldn't read the user list: {error}"
+_DRIVE_INACTIVE_MISSING: str = "not in Pocket ID"
+_DRIVE_INACTIVE_DISABLED: str = "disabled in Pocket ID"
+_DRIVE_INACTIVE_GROUP: str = "not in the drive group"
+_DRIVE_REMOVE_ERR_ACTIVE: str = "That user is still active, so they can't be removed."
+_DRIVE_REMOVE_ERR_NO_KEY: str = "Set PocketIdApiKey in the config file to check who is inactive and remove them."
+_DRIVE_REMOVE_ERR_UNCHECKED: str = "Pocket ID couldn't be checked, so nobody can be removed right now."
 # endregion Drive home folders
 
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
