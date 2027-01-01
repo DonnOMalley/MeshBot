@@ -707,6 +707,24 @@ class EventPermissionTests(_EventsServerCase):
         self.assertNotIn("ev-auth", html)
 
 
+class OwnerSkipDateTests(_EventsServerCase):
+    """A member removes and restores one date of their own repeating event."""
+
+    def test_owner_can_skip_and_restore_a_date(self) -> None:
+        owner = self._client_for("owner-id")
+        first = datetime.now(timezone.utc) + timedelta(days=2)
+        res = owner.post("/api/events", content_type="multipart/form-data", data=_fields(
+            recurrence="weekly", start=EventStore.format_time(first), end=EventStore.format_time(first + timedelta(hours=1)), tz="UTC"))
+        self.assertEqual(res.status_code, 201, res.get_json())
+        base: str = f"/api/events/{res.get_json()['id']}"
+        day: str = (first + timedelta(days=7)).date().isoformat()
+        skipped = owner.post(base + "/skip", json={"date": day})
+        self.assertEqual((skipped.status_code, skipped.get_json()["skip_dates"]), (200, [day]))
+        restored = owner.delete(f"{base}/skip/{day}")
+        self.assertEqual(restored.status_code, 200)
+        self.assertFalse(restored.get_json().get("skip_dates"))
+
+
 class EventWriteHeaderTests(_EventsServerCase):
     """Changes need the Events page's header, which another site cannot send."""
 
