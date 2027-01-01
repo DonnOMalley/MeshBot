@@ -1,6 +1,7 @@
 // Sends a Drive admin change. Returns the server's reply when it is accepted;
 // otherwise shows why in `status` and returns null.
 async function adminPost(path, body, status) {
+  let accepted = null;
   try {
     const response = await fetch(path, {
       method: 'POST',
@@ -8,12 +9,12 @@ async function adminPost(path, body, status) {
       body: JSON.stringify(body),
     });
     const reply = await response.json();
-    if (response.ok) return reply;
-    status.textContent = reply.error;
+    if (response.ok) accepted = reply;
+    else status.textContent = reply.error;
   } catch (error) {
     status.textContent = 'Could not reach the server.';
   }
-  return null;
+  return accepted;
 }
 
 // Picks and saves a user's home folder on the Drive admin page.
@@ -24,9 +25,10 @@ document.querySelectorAll('.da-user').forEach((form) => {
     status.textContent = 'Saving…';
     const reply = await adminPost(
       '/drive/admin/home', { subject: form.dataset.subject, home: form.elements.home.value }, status);
-    if (!reply) return;
-    form.elements.home.value = reply.home;
-    status.textContent = 'Saved';
+    if (reply) {
+      form.elements.home.value = reply.home;
+      status.textContent = 'Saved';
+    }
   });
 });
 
