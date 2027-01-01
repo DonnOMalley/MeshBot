@@ -17,9 +17,10 @@ from zoneinfo import ZoneInfo
 from unittest.mock import MagicMock, patch
 
 from cryptography.fernet import Fernet
+from flask.testing import FlaskClient
 from meshtastic import channel_pb2
 
-from common.constants import _EVENTS_FILE, _EVENTS_HISTORY_FILE, _EVENTS_SUBDIR
+from common.constants import _EVENTS_ERR_WRITE_HEADER, _EVENTS_FILE, _EVENTS_HISTORY_FILE, _EVENTS_SUBDIR
 from web.web_server import WebServer  # first: it reloads web.event_store on import
 from web.event_store import EventStore, EventStoreError, build_ics, occurrences
 
@@ -313,6 +314,14 @@ class EventStoreTests(unittest.TestCase):
         self.assertIsNone(EventStore.detect_image_type(b"<svg onload=alert(1)>"))
 
 
+class _EventsPageClient(FlaskClient):
+    """A test client that sends the header the Events page adds to every change."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.environ_base["HTTP_X_MESHBOT_EVENTS"] = "1"
+
+
 class _EventsServerCase(unittest.TestCase):
     """Shared setup: a web server on a temp data dir, signed in as an admin.
 
@@ -358,6 +367,7 @@ class _EventsServerCase(unittest.TestCase):
             passphrase="test-passphrase",
             config_file=self.config_path,
         )
+        self.server._app.test_client_class = _EventsPageClient
         self.client = self._client_for("admin-id", admin=True, name="Donn")
 
     def tearDown(self) -> None:
@@ -695,6 +705,23 @@ class EventPermissionTests(_EventsServerCase):
         self.assertIn(self.client.post("/api/events/auth", json={"passcode": "x"}).status_code, (404, 405))
         html: str = self.client.get("/events").get_data(as_text=True)
         self.assertNotIn("ev-auth", html)
+
+
+class EventWriteHeaderTests(_EventsServerCase):
+    """Changes need the Events page's header, which another site cannot send."""
+
+    def test_changes_without_the_header_are_refused(self) -> None:
+        event_id: str = self._post("/api/events", _fields()).get_json()["id"]
+        self.client.environ_base.pop("HTTP_X_MESHBOT_EVENTS")
+        base: str = f"/api/events/{event_id}"
+        for method, path in (("post", "/api/events"), ("put", base), ("delete", base), ("post", base + "/approve"),
+                             ("post", base + "/skip"), ("delete", base + "/skip/2026-12-17"), ("post", base + "/photos")):
+            res = getattr(self.client, method)(path)
+            self.assertEqual((res.status_code, res.get_json()["error"]), (403, _EVENTS_ERR_WRITE_HEADER), f"{method} {path}")
+        self.assertEqual(self.client.get(base).status_code, 200)
+
+    def test_session_cookie_is_same_site(self) -> None:
+        self.assertEqual(self.server._app.config["SESSION_COOKIE_SAMESITE"], "Lax")
 
 
 class NewEventReminderTests(_EventsServerCase):

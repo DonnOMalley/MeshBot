@@ -6,6 +6,8 @@ const _EV_MONTHS = ["January", "February", "March", "April", "May", "June", "Jul
 const _EV_REFRESH_MS = 60_000;
 const _EV_DEFAULT_IMAGE = "/images/event%20default.svg";
 const _EV_VIEW_KEY = "meshbot.events.view";
+// Must match _EVENTS_WRITE_HEADER on the server.
+const _EV_WRITE_HEADERS = { "X-MeshBot-Events": "1" };
 const _EV_UPLOADER_KEY = "meshbot.events.uploader";
 const _EV_FULL_MAX_DIM = 1600;
 const _EV_THUMB_MAX_DIM = 400;
@@ -758,7 +760,7 @@ function _evReviewPanel(ev) {
   approve.addEventListener("click", async () => {
     approve.disabled = true;
     try {
-      const res = await fetch(`/api/events/${ev.id}/approve`, { method: "POST" });
+      const res = await fetch(`/api/events/${ev.id}/approve`, { method: "POST", headers: _EV_WRITE_HEADERS });
       const result = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.error || "Could not approve the event.");
       await _evLoad();
@@ -775,7 +777,7 @@ function _evReviewPanel(ev) {
   reject.addEventListener("click", async () => {
     if (!confirm(`Reject “${ev.name}”? The submission and its picture will be deleted.`)) return;
     try {
-      const res = await fetch(`/api/events/${ev.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/events/${ev.id}`, { method: "DELETE", headers: _EV_WRITE_HEADERS });
       const result = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.error || "Could not reject the event.");
       document.getElementById("ev-detail-dialog").close();
@@ -860,7 +862,7 @@ async function _evUploadPhotos(eventId, files, uploader, status) {
       form.append("photo", full, "photo.jpg");
       form.append("thumb", thumb, "thumb.jpg");
       form.append("exif", JSON.stringify(meta));
-      const res = await fetch(`/api/events/${eventId}/photos`, { method: "POST", body: form });
+      const res = await fetch(`/api/events/${eventId}/photos`, { method: "POST", headers: _EV_WRITE_HEADERS, body: form });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Upload failed.");
       done++;
@@ -1445,7 +1447,7 @@ async function _evSubmitForm(e) {
   saveBtn.textContent = "Saving…";
   try {
     const url = _evEditing ? `/api/events/${_evEditing.id}` : "/api/events";
-    const res = await fetch(url, { method: _evEditing ? "PUT" : "POST", body: data });
+    const res = await fetch(url, { method: _evEditing ? "PUT" : "POST", headers: _EV_WRITE_HEADERS, body: data });
     const result = await res.json().catch(() => ({}));
     if (!res.ok) {
       Object.entries(result.fields || {}).forEach(([field, msg]) => _evFieldError(field, msg));
@@ -1475,12 +1477,12 @@ async function _evSkipDate(ev, occ) {
   const day = _evKey(occ._start);
   const label = _evFmtDate(occ._start, true);
   if (!confirm(`Remove ${label} from “${ev.name}”?\n\nOnly this date is removed; the other dates stay. You can restore it later from the event's details.`)) return;
-  await _evSkipRequest(ev, `/api/events/${ev.id}/skip`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date: day }) }, `${label} was removed from “${ev.name}”.`);
+  await _evSkipRequest(ev, `/api/events/${ev.id}/skip`, { method: "POST", headers: { ..._EV_WRITE_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ date: day }) }, `${label} was removed from “${ev.name}”.`);
 }
 
 async function _evRestoreDate(ev, day) {
   const label = _evFmtDate(_evDateFromKey(day), true);
-  await _evSkipRequest(ev, `/api/events/${ev.id}/skip/${day}`, { method: "DELETE" }, `${label} is back on “${ev.name}”.`);
+  await _evSkipRequest(ev, `/api/events/${ev.id}/skip/${day}`, { method: "DELETE", headers: _EV_WRITE_HEADERS }, `${label} is back on “${ev.name}”.`);
 }
 
 async function _evSkipRequest(ev, url, options, doneMessage) {
@@ -1505,7 +1507,7 @@ async function _evDeleteEvent() {
   const tip = _evIsRepeating(_evEditing) ? "\n\nTo remove just one date, open that date and use “Delete this date only” instead." : "";
   if (!confirm(`Delete “${_evEditing.name}”${whole} and all of its photos? This cannot be undone.${tip}`)) return;
   try {
-    const res = await fetch(`/api/events/${_evEditing.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/events/${_evEditing.id}`, { method: "DELETE", headers: _EV_WRITE_HEADERS });
     const result = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(result.error || "Could not delete the event.");
     document.getElementById("ev-form-dialog").close();

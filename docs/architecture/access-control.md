@@ -71,7 +71,7 @@ own bearer token on each request. It uses no cookie and no sign-in.
 | Config changes | Passwords, passcodes and clients are read on every check; changing one ends the sessions it made |
 | Password guessing | Sliding-window limits per visitor address for logins, chat password and passkeys |
 | Visitor address | Proxy headers believed only from the local reverse proxy, and Cloudflare's only from Cloudflare |
-| Cross-site changes | Drive and mesh-admin changes need a custom request header |
+| Cross-site changes | Drive, mesh-admin and event changes need a custom request header |
 | Path traversal | The Drive refuses `..`, absolute paths and symlinks |
 | The public mesh | `GuardedSerialInterface` refuses every broadcast on the primary channel |
 | Secrets in logs | `!last` passwords are redacted before logging |

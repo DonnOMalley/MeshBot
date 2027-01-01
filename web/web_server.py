@@ -223,6 +223,10 @@ from common.constants import (
     _EVENTS_AUTH_WINDOW_SECONDS,
     _EVENTS_NOT_APPROVED,
     _EVENTS_ADMIN_ONLY,
+    _EVENTS_API_PREFIX,
+    _EVENTS_ERR_WRITE_HEADER,
+    _EVENTS_WRITE_HEADER,
+    _EVENTS_WRITE_HEADER_VALUE,
     _EVENTS_NOT_YOURS,
     _EVENTS_PHOTOS_CLOSED,
     _EVENTS_REMINDER_TEXT,
@@ -2194,10 +2198,23 @@ class WebServer:
                 result = self._no_store(jsonify(error)), exc.status
         return result
 
+    def _require_events_header(self) -> tuple[Response, int] | None:
+        """Refuses a change to events that the Events page did not send.
+
+        The session cookie goes along with requests from sibling subdomains, but
+        they cannot add a custom header without the server's permission.
+        """
+        refusal: tuple[Response, int] | None = None
+        changes: bool = request.method not in ("GET", "HEAD", "OPTIONS")
+        if changes and request.path.startswith(_EVENTS_API_PREFIX) and request.headers.get(_EVENTS_WRITE_HEADER) != _EVENTS_WRITE_HEADER_VALUE:
+            refusal = jsonify({"error": _EVENTS_ERR_WRITE_HEADER}), 403
+        return refusal
+
     def _register_routes(self) -> None:
         """Registers all URL routes on the Flask application."""
         self._app.before_request(self._limit_drive_host)
         self._app.before_request(self._limit_view)
+        self._app.before_request(self._require_events_header)
         self._app_api.register(self._app)
 
         @self._app.route("/")
