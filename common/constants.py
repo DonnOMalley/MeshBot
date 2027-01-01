@@ -1345,6 +1345,8 @@ _FILES_MARKDOWN_EXTENSION: str = ".md"
 _FILES_ERR_NOT_EDITABLE: str = "That kind of file can't be edited here."
 _FILES_ERR_EDIT_TOO_BIG: str = "That file is too big to edit here."
 _FILES_ERR_NOT_FILE: str = "That is not a file."
+_FILES_ERR_DELETE_ADMIN: str = "Only a Drive admin can delete files."
+_FILES_ERR_EDIT_ADMIN: str = "Only a Drive admin can edit files."
 # endregion Files
 
 # region Video playback

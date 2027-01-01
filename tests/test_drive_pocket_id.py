@@ -15,9 +15,10 @@ from urllib.parse import parse_qs, urlsplit
 import requests
 from meshtastic import channel_pb2
 
-from common.constants import _DRIVE_HOME_ERR_ROOT
+from common.constants import _DRIVE_HOME_ERR_ROOT, _FILES_ERR_DELETE_ADMIN, _FILES_ERR_EDIT_ADMIN
 from web.drive_homes import DriveHomes
 from web.file_browser import FileBrowser
+from web.file_manager import FileManager
 from web.video_copies import VideoCopies
 from web.web_server import WebServer
 
@@ -52,6 +53,10 @@ class DrivePocketIdTests(unittest.TestCase):
             passphrase="test-passphrase", config_file=self.config_path,
         )
         self.server._files = FileBrowser(self.dir, cache_seconds=0)
+        # The admin's manager too: left alone it would change the real Drive.
+        self.server._file_manager = FileManager(
+            self.server._files, os.path.join(data, "trash"), os.path.join(data, "uploads")
+        )
         self.server._drive_homes = DriveHomes(
             self.server._files, os.path.join(data, "trash"), os.path.join(data, "uploads")
         )
@@ -130,6 +135,33 @@ class DrivePocketIdTests(unittest.TestCase):
         self.assertEqual(self._write("/api/files/folder", {"path": "", "name": "mine"}).status_code, 200)
         self.assertTrue(os.path.isdir(os.path.join(self.dir, "donn", "mine")))
         self.assertTrue(os.path.isfile(os.path.join(self.dir, "bob", "secret.txt")))
+
+    def test_user_can_rename_but_not_edit_or_delete(self) -> None:
+        self._finish()
+        self.assertEqual(self._write("/api/files/folder", {"path": "", "name": "mine"}).status_code, 200)
+        self.assertEqual(self._write("/api/files/rename", {"path": "mine", "name": "kept"}).status_code, 200)
+        refused = self._write("/api/files/delete", {"path": "kept"})
+        self.assertEqual(refused.status_code, 403)
+        self.assertEqual(refused.get_json()["error"], _FILES_ERR_DELETE_ADMIN)
+        self.assertTrue(os.path.isdir(os.path.join(self.dir, "donn", "kept")))
+        note: str = os.path.join(self.dir, "donn", "note.md")
+        with open(note, "w", encoding="utf-8") as f:
+            f.write("before")
+        saved = self._write("/api/files/save", {"path": "note.md", "text": ""})
+        self.assertEqual(saved.status_code, 403)
+        self.assertEqual(saved.get_json()["error"], _FILES_ERR_EDIT_ADMIN)
+        with open(note, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "before")
+        self.assertIn('data-can-change=""', self.client.get("/files", base_url=DRIVE).get_data(as_text=True))
+
+    def test_admin_can_delete(self) -> None:
+        self._finish(groups=["meshbot_admin"])
+        self.assertEqual(self._write("/api/files/folder", {"path": "", "name": "old"}).status_code, 200)
+        self.assertIn('data-can-change="1"', self.client.get("/files", base_url=DRIVE).get_data(as_text=True))
+        self.assertEqual(self._write("/api/files/markdown", {"path": "", "name": "note"}).status_code, 200)
+        self.assertEqual(self._write("/api/files/save", {"path": "note.md", "text": "hi"}).status_code, 200)
+        self.assertEqual(self._write("/api/files/delete", {"path": "old"}).status_code, 200)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "old")))
 
     def test_user_cannot_play_videos_outside_their_home_folder(self) -> None:
         copies: VideoCopies = VideoCopies(os.path.join(self.dir, ".files-playable"))

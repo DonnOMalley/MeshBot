@@ -308,6 +308,8 @@ from common.constants import (
     _FILES_UNSANDBOXED_TYPES,
     _FILES_ERR_BAD_REQUEST,
     _FILES_ERR_BAD_UPLOAD,
+    _FILES_ERR_DELETE_ADMIN,
+    _FILES_ERR_EDIT_ADMIN,
     _FILES_ERR_UPLOAD_OFFSET,
     _FILES_ERR_WRITE_HEADER,
     _FILES_QUERY_ID,
@@ -2229,6 +2231,40 @@ class WebServer:
                     result = self._no_store(jsonify({"error": str(exc)})), exc.status
         return result
 
+    def _delete_file(self, manager: FileManager, body: dict) -> dict:
+        """Moves the item the Files page names to the trash, for a Drive admin only.
+
+        Args:
+            manager: The file manager for what the signed-in browser may use.
+            body: The request's JSON body, holding the item's ``path``.
+
+        Returns:
+            Where the item went.
+
+        Raises:
+            FileActionError: When the browser is not a Drive admin's, or the delete can't be done.
+        """
+        if not self._may_see_musings():
+            raise FileActionError(_FILES_ERR_DELETE_ADMIN, HTTPStatus.FORBIDDEN)
+        return {"trash": manager.delete(str(body.get("path", "")))}
+
+    def _save_file(self, manager: FileManager, body: dict) -> dict:
+        """Replaces a text file's contents with the Files page's editor text, for a Drive admin only.
+
+        Args:
+            manager: The file manager for what the signed-in browser may use.
+            body: The request's JSON body, holding the file's ``path`` and new ``text``.
+
+        Returns:
+            The file's new size.
+
+        Raises:
+            FileActionError: When the browser is not a Drive admin's, or the file can't be saved.
+        """
+        if not self._may_see_musings():
+            raise FileActionError(_FILES_ERR_EDIT_ADMIN, HTTPStatus.FORBIDDEN)
+        return {"size": manager.save_text(str(body.get("path", "")), str(body.get("text", "")))}
+
     def _files_upload_chunk(self) -> Response | tuple[Response, int]:
         """Stores one chunk of an upload from the Files page (query string says where it goes)."""
         space: DriveHomeSpace | None
@@ -3136,7 +3172,10 @@ class WebServer:
             elif not self._has_file_access():
                 page = redirect(_FILE_ACCESS_LOGIN_PATH + "?next=" + quote(request.path, safe="/"))
             else:
-                page = render_template("files.html", bot_name=self._bot_name, bot_description=self._bot_description)
+                page = render_template(
+                    "files.html", bot_name=self._bot_name, bot_description=self._bot_description,
+                    can_change=self._may_see_musings(),
+                )
             return page
 
         @self._app.route("/api/files", methods=["GET"])
@@ -3240,13 +3279,11 @@ class WebServer:
 
         @self._app.route("/api/files/save", methods=["POST"])
         def api_files_save() -> Response | tuple[Response, int]:
-            return self._files_change(lambda manager, body: {
-                "size": manager.save_text(str(body.get("path", "")), str(body.get("text", "")))
-            })
+            return self._files_change(self._save_file)
 
         @self._app.route("/api/files/delete", methods=["POST"])
         def api_files_delete() -> Response | tuple[Response, int]:
-            return self._files_change(lambda manager, body: {"trash": manager.delete(str(body.get("path", "")))})
+            return self._files_change(self._delete_file)
 
         @self._app.route("/api/files/upload", methods=["POST"])
         def api_files_upload() -> Response | tuple[Response, int]:
