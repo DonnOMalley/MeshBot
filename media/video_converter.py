@@ -25,6 +25,7 @@ from common.constants import (
     _VIDEO_NO_PICTURE,
     _VIDEO_NO_SPACE_ERROR,
     _VIDEO_PASSING_ERRORS,
+    _VIDEO_RETRY_MAX_SECONDS,
     _VIDEO_RETRY_SECONDS,
     _VIDEO_SETTLE_SECONDS,
     _VIDEO_STATE_CONVERTING,
@@ -45,6 +46,7 @@ class VideoConverter:
     # region Protected Variables
     _root: str
     _copies: VideoCopies
+    _failures: dict[str, int]
     _retry_at: dict[str, float]
     _space_needed: dict[str, int]
     # endregion Protected Variables
@@ -59,6 +61,7 @@ class VideoConverter:
         """
         self._root = root
         self._copies = copies
+        self._failures = {}
         self._retry_at = {}
         self._space_needed = {}
     # endregion Constructor
@@ -82,7 +85,7 @@ class VideoConverter:
         return sorted(found)
 
     def _next(self) -> tuple[str, str] | None:
-        """(path, key) of the first video still waiting for its copy."""
+        """(path, key) of the video to do next: the smallest untried one, else the smallest due a retry."""
         result: tuple[str, str] | None = None
         free: int = shutil.disk_usage(self._copies.folder).free
         for size, path in self._videos():
@@ -99,15 +102,20 @@ class VideoConverter:
             # A copy can be as big as its video, and must still leave the reserve free.
             if size + _VIDEO_MIN_FREE_BYTES > free:
                 logging.warning(_VIDEO_LOG_NO_ROOM.format(path=path))
-                self._put_off(key)
+                self._retry_at[key] = time.monotonic() + _VIDEO_RETRY_SECONDS
                 continue
-            result = (path, key)
-            break
+            if key not in self._failures:
+                result = (path, key)
+                break
+            result = result or (path, key)
         return result
 
     def _put_off(self, key: str) -> None:
-        """Leaves a video alone for a while, so the others get their turn."""
-        self._retry_at[key] = time.monotonic() + _VIDEO_RETRY_SECONDS
+        """Leaves a video alone after a failure, for twice as long each time."""
+        failures: int = self._failures.get(key, 0) + 1
+        self._failures[key] = failures
+        wait: float = min(_VIDEO_RETRY_SECONDS * 2 ** (failures - 1), _VIDEO_RETRY_MAX_SECONDS)
+        self._retry_at[key] = time.monotonic() + wait
 
     def _passing(self, exc: Exception, error: str) -> bool:
         """True when the machine, not the video, stopped the work, so it is worth trying again."""
@@ -141,12 +149,12 @@ class VideoConverter:
             logging.warning(_VIDEO_LOG_FAILED.format(path=path, error=error))
             if os.path.isfile(part):
                 os.remove(part)
-            # Nor is a drive pulled out mid-way the video's fault.
             # A copy that filled the drive would only fill it again without more room.
             if _VIDEO_NO_SPACE_ERROR in error:
                 self._space_needed[key] = free + _VIDEO_MORE_SPACE_BYTES
             if self._passing(exc, error):
                 self._put_off(key)
+            # Nor is a drive pulled out mid-way the video's fault.
             elif os.path.isfile(path):
                 self._note(self._copies.failed_path(key), error)
 

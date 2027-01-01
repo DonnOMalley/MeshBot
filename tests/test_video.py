@@ -163,6 +163,23 @@ class VideoConverterTests(unittest.TestCase):
             disk.return_value = usage._replace(free=7 * 1000 ** 3)
             self.assertTrue(self.converter.convert_next())
 
+    def test_untried_videos_go_before_retries_and_waits_double(self) -> None:
+        first: str = self._clip("a.mpg", "mpeg2video")
+        second: str = os.path.join(self.root, "b.mpg")
+        shutil.copy(first, second)
+        with open(second, "ab") as file:
+            file.write(b"\0" * 4096)
+        self._age(second)
+        key: str = self.copies.key(first)
+        with patch("media.video_converter.time.monotonic", return_value=0.0) as clock:
+            with patch.object(VideoPlan, "command", return_value=["sh", "-c", "exit 255"]):
+                self.converter.convert_next()
+                clock.return_value = 3601.0
+                self.converter.convert_next()
+                self.assertEqual(self.converter._retry_at[self.copies.key(second)], 7201.0)
+                self.converter.convert_next()
+                self.assertEqual(self.converter._retry_at[key], 3601.0 + 7200.0)
+
     def test_video_too_big_for_the_space_is_passed_over(self) -> None:
         small: str = self._clip("small.mpg", "mpeg2video")
         big: str = os.path.join(self.root, "big.mpg")

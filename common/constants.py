@@ -1361,6 +1361,8 @@ _VIDEO_ERROR_KEEP_CHARS: int = 2000
 _VIDEO_NO_PICTURE: str = "No picture to convert."
 # Failures that say nothing about the video, which is tried again after this long.
 _VIDEO_RETRY_SECONDS: float = 3600.0
+# The wait doubles with each failure, up to this.
+_VIDEO_RETRY_MAX_SECONDS: float = 24 * 3600.0
 _VIDEO_NO_SPACE_ERROR: str = "No space left on device"
 _VIDEO_PASSING_ERRORS: tuple[str, ...] = (_VIDEO_NO_SPACE_ERROR, "Input/output error", "Cannot allocate memory")
 # A video whose copy filled the drive waits until there is this much more room than it had.
