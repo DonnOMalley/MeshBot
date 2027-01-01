@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 import requests
 from meshtastic import channel_pb2
 
+from common.constants import _DRIVE_HOME_ERR_ROOT
 from web.drive_homes import DriveHomes
 from web.file_browser import FileBrowser
 from web.video_copies import VideoCopies
@@ -158,6 +159,7 @@ class DrivePocketIdTests(unittest.TestCase):
             stored["pocket_id"] = admin
         page: str = self.client.get("/drive/admin", base_url=MAIN).get_data(as_text=True)
         self.assertIn('data-subject="donn"', page)
+        self.assertIn(f'data-root-error="{_DRIVE_HOME_ERR_ROOT}"', page)
         for home, status in (("", 400), ("..", 400), ("musings", 400), ("nobody", 400), ("bob", 200)):
             reply = self.client.post(
                 "/drive/admin/home", base_url=MAIN, json={**body, "home": home}, headers=headers
@@ -165,6 +167,13 @@ class DrivePocketIdTests(unittest.TestCase):
             self.assertEqual(reply.status_code, status, home)
         self.assertEqual(self.client.post("/drive/admin/home", base_url=MAIN, json=body).status_code, 403)
         self.assertEqual(self.server._drive_users.user("donn")["home"], "bob")
+
+    def test_removed_admin_cannot_use_a_whole_drive_home(self) -> None:
+        self._other_users_file()
+        self._finish(groups=["meshbot_admin"])
+        self.server._drive_users.set_home("donn", "/")
+        self._finish()
+        self.assertEqual(self._listing_status(), 403)
 
     def test_user_cannot_use_the_drive_admin_page(self) -> None:
         self._finish()

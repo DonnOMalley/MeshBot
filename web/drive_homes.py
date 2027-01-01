@@ -8,6 +8,7 @@ from http import HTTPStatus
 from common.constants import (
     _DRIVE_HOME_ERR_FOLDER,
     _DRIVE_HOME_ERR_RESERVED,
+    _DRIVE_HOME_ROOT,
     _MUSINGS_SUBDIR,
 )
 from web.drive_home_space import DriveHomeSpace
@@ -50,6 +51,20 @@ class DriveHomes:
     # endregion Constructor
 
     # region Public Functions
+    def folder_names(self) -> set[str] | None:
+        """Lists what is already at the top of Files.
+
+        Returns:
+            The casefolded names, or None while Files can't be read.
+        """
+        names: set[str] | None = None
+        if self._files.available:
+            try:
+                names = {name.casefold() for name in os.listdir(self._files.root)}
+            except OSError:
+                names = None
+        return names
+
     def clean(self, home: str) -> str:
         """Checks that *home* may be a home folder and returns it tidied.
 
@@ -62,7 +77,7 @@ class DriveHomes:
             FileActionError: For Files itself, the musings folder, or a path that
                 leaves Files or goes through a symlink.
         """
-        cleaned: str = home.strip().strip("/")
+        cleaned: str = home.strip("/")
         parts: list[str] = cleaned.split("/")
         path: str | None = self._files.resolve(cleaned)
         if (
@@ -76,14 +91,18 @@ class DriveHomes:
     def existing(self, home: str) -> str:
         """Like ``clean``, for a folder the admin assigns, which must already exist.
 
+        "/", for all of Files, is also passed through. ``DriveUserStore.set_home``
+        limits who can have it, and ``clean`` still refuses it, so it opens nothing
+        for anyone outside the admin group.
+
         Args:
             home: Folder relative to Files.
 
         Raises:
             FileActionError: When it may not be a home folder or isn't there.
         """
-        cleaned: str = self.clean(home)
-        if not os.path.isdir(os.path.join(self._files.root, cleaned)):
+        cleaned: str = home if home == _DRIVE_HOME_ROOT else self.clean(home)
+        if not os.path.isdir(os.path.join(self._files.root, cleaned.strip("/"))):
             raise FileActionError(_DRIVE_HOME_ERR_FOLDER, HTTPStatus.BAD_REQUEST)
         return cleaned
 

@@ -321,6 +321,7 @@ from common.constants import (
     _DRIVE_ADMIN_PATH,
     _DRIVE_ADMIN_REFUSED,
     _DRIVE_HOME_ERR_NONE,
+    _DRIVE_HOME_ERR_ROOT,
     _DRIVE_USERNAME_CLAIM,
     _DRIVE_USERS_FILE,
     _DRIVE_USERS_LOG_FAILED,
@@ -1402,7 +1403,10 @@ class WebServer:
         user: dict | None = None
         if subject:
             try:
-                user = self._drive_users.record_sign_in(subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name)
+                user = self._drive_users.record_sign_in(
+                    subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name, full_access,
+                    self._drive_homes.folder_names(),
+                )
                 if not full_access:
                     self._drive_homes.create(str(user["home"]))
             except (FileActionError, OSError) as exc:
@@ -3154,7 +3158,7 @@ class WebServer:
                     error = str(exc)
                 html: str = render_template(
                     "drive_admin.html", bot_name=self._bot_name, bot_description=self._bot_description,
-                    users=users, error=error,
+                    users=users, error=error, root_error=_DRIVE_HOME_ERR_ROOT,
                 )
                 result = self._no_store(Response(html, mimetype="text/html"))
             return result

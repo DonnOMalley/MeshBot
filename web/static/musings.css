@@ -33,3 +33,18 @@
 .mu-priority-none { border-color: var(--muted); color: var(--muted); }
 .mu-started { border-color: #3fb950; background: #3fb950; color: #0d1117; font-weight: 600; }
 .mu-done .mu-abstract { color: var(--muted); }
+
+/* Drive admin's home folder picker. */
+.da-picker {
+  width: min(520px, 92vw); margin: auto; padding: 16px; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.da-picker::backdrop { background: rgba(0, 0, 0, 0.6); }
+.da-path { overflow-wrap: anywhere; }
+.da-list { list-style: none; margin: 8px 0; padding: 0; height: 50vh; overflow-y: auto; }
+.da-list button, .da-list span {
+  display: block; width: 100%; padding: 8px; text-align: left; overflow-wrap: anywhere;
+}
+.da-list button { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; }
+.da-list button:hover, .da-list button:focus-visible { text-decoration: underline; }
+.da-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
