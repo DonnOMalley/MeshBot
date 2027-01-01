@@ -1,0 +1,21 @@
+# systemd user unit for the Drive's video converter. Installed by
+# service/install_video_service.sh, which replaces @MESHBOT_DIR@ with the
+# checkout path and @PYTHON@ with the venv's Python.
+
+[Unit]
+Description=MeshBot video converter (browser-friendly copies of the Drive's videos)
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=@MESHBOT_DIR@
+ExecStart="@PYTHON@" -u -m media
+# Conversion takes hours, so it only gets what nothing else wants.
+Nice=19
+CPUWeight=10
+IOSchedulingClass=idle
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=default.target

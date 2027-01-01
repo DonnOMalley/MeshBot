@@ -511,7 +511,8 @@ common/                 Storage, encryption, logging, outside feeds, the primary
 web/                    Flask server (web_server.py), feature back ends, templates/, static/, images/
 survival/               Survival tip data
 speech/                 Speech-to-text for the app API, run in its own Python environment
-service/                systemd user unit and installer
+media/                  Video converter, run as its own service
+service/                systemd user units and installers
 tests/                  Test suite
 docs/                   Developer documentation, operations and the target design
 data/                   Runtime data (git-ignored): node database, chat history, events, caches, pins
@@ -519,6 +520,23 @@ log/                    Console logs (git-ignored)
 ```
 
 See [docs/](docs/README.md) for how the parts fit together.
+
+### Video converter
+
+A separate service makes browser-friendly (H.264 and AAC, `.mp4`) copies of the videos under `Files/` that a browser can't play. It runs on its own so that conversions, which can take hours, carry on through web reloads and bot restarts, and it runs at the lowest priority.
+
+```bash
+sudo apt install ffmpeg
+./service/install_video_service.sh
+journalctl --user -u meshbot-video -f    # progress
+```
+
+- It looks for new videos every minute and converts the smallest first, including ones added before it was installed.
+- Streams a browser already plays are copied, not re-encoded, so those take seconds. Tape video is deinterlaced and held to about 1 GB an hour.
+- Originals are only read. Copies are kept in `<drive mount>/1TB_1-copy/.files-playable/`, outside `Files/`. Each is named for its video's content, so renaming or moving a video keeps its copy.
+- The copies folder is safe to delete; they are made again. A video that can't be converted leaves a `.failed` note there with ffmpeg's error; delete the note to try it again. Deleting a video leaves its copy behind.
+- It stops converting while the drive has less than 10 GB free.
+- After updating the code, restart it: `systemctl --user restart meshbot-video`.
 
 ## Tests
 

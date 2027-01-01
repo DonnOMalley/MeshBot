@@ -1,0 +1,126 @@
+"""Tests for the browser-friendly video copies: naming, planning and converting."""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+from media.video_converter import VideoConverter
+from media.video_plan import VideoPlan
+from web.video_copies import VideoCopies
+
+
+def _stream(kind: str, codec: str, index: int = 0, **extra: object) -> dict:
+    return {"codec_type": kind, "codec_name": codec, "index": index, **extra}
+
+
+H264: dict = _stream("video", "h264", pix_fmt="yuv420p", height=1080)
+MPEG2: dict = _stream("video", "mpeg2video", pix_fmt="yuv420p", height=480)
+
+
+class VideoPlanTests(unittest.TestCase):
+    def test_browser_ready_files_are_left_alone(self) -> None:
+        self.assertTrue(VideoPlan("a.mp4", [H264, _stream("audio", "aac", 1)]).native)
+        self.assertTrue(VideoPlan("a.MOV", [H264]).native)
+        self.assertTrue(VideoPlan("a.mp4", [_stream("audio", "aac")]).native)
+
+    def test_what_needs_a_copy(self) -> None:
+        self.assertFalse(VideoPlan("a.mpg", [MPEG2]).native)
+        self.assertFalse(VideoPlan("a.avi", [H264]).native)
+        self.assertFalse(VideoPlan("a.mp4", [H264, _stream("audio", "mp2", 1)]).native)
+        self.assertFalse(VideoPlan("a.mp4", [_stream("video", "hevc", pix_fmt="yuv420p")]).native)
+
+    def test_only_the_unplayable_stream_is_re_encoded(self) -> None:
+        args: list[str] = VideoPlan("a.mov", [H264, _stream("audio", "pcm_s16le", 1)]).command("out.mp4")
+        self.assertEqual(args[args.index("-c:v") + 1], "copy")
+        self.assertEqual(args[args.index("-c:a") + 1], "aac")
+        self.assertEqual(args[-1], "out.mp4")
+
+    def test_tape_video_is_re_encoded_with_the_standard_definition_cap(self) -> None:
+        args: list[str] = VideoPlan("a.mpg", [MPEG2, _stream("audio", "mp2", 1)]).command("out.mp4")
+        self.assertEqual(args[args.index("-c:v") + 1], "libx264")
+        self.assertEqual(args[args.index("-maxrate") + 1], "2500k")
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg is not installed")
+class VideoConverterTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir: str = tempfile.mkdtemp()
+        self.root: str = os.path.join(self.dir, "Files")
+        os.makedirs(self.root)
+        self.copies: VideoCopies = VideoCopies(os.path.join(self.dir, ".files-playable"))
+        self.converter: VideoConverter = VideoConverter(self.root, self.copies)
+        # The temp folder may be a small RAM disk.
+        space = patch("media.video_converter._VIDEO_MIN_FREE_BYTES", 0)
+        space.start()
+        self.addCleanup(space.stop)
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _clip(self, name: str, codec: str) -> str:
+        path: str = os.path.join(self.root, name)
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x48:rate=10:duration=1",
+             "-c:v", codec, "-pix_fmt", "yuv420p", path], check=True,
+        )
+        self._age(path)
+        return path
+
+    def _age(self, path: str) -> None:
+        old: float = time.time() - 3600
+        os.utime(path, (old, old))
+
+    def test_converts_once_and_keeps_the_original(self) -> None:
+        source: str = self._clip("tape.mpg", "mpeg2video")
+        with open(source, "rb") as file:
+            before: bytes = file.read()
+        key: str = self.copies.key(source)
+        self.assertTrue(self.converter.convert_next())
+        self.assertEqual(self.copies.state(key), "ready")
+        self.assertTrue(VideoPlan.probe(self.copies.copy_path(key)).native)
+        self.assertFalse(self.converter.convert_next())
+        with open(source, "rb") as file:
+            self.assertEqual(file.read(), before)
+
+    def test_renamed_video_keeps_its_copy(self) -> None:
+        source: str = self._clip("tape.mpg", "mpeg2video")
+        self.converter.convert_next()
+        renamed: str = os.path.join(self.root, "Graduation.mpg")
+        os.rename(source, renamed)
+        self.assertEqual(self.copies.state(self.copies.key(renamed)), "ready")
+
+    def test_playable_video_is_only_marked(self) -> None:
+        source: str = self._clip("phone.mp4", "libx264")
+        self.converter.convert_next()
+        self.assertEqual(self.copies.state(self.copies.key(source)), "native")
+
+    def test_unreadable_video_is_noted_and_not_retried(self) -> None:
+        path: str = os.path.join(self.root, "broken.avi")
+        # A playlist pretending to be a video must not be followed.
+        with open(path, "w", encoding="utf-8") as file:
+            file.write("#EXTM3U\n#EXTINF:1,\nfile:///etc/hostname\n")
+        self._age(path)
+        self.assertTrue(self.converter.convert_next())
+        self.assertEqual(self.copies.state(self.copies.key(path)), "failed")
+        self.assertFalse(self.converter.convert_next())
+
+    def test_waits_while_the_drive_is_nearly_full(self) -> None:
+        source: str = self._clip("tape.mpg", "mpeg2video")
+        with patch("media.video_converter._VIDEO_MIN_FREE_BYTES", shutil.disk_usage(self.dir).total + 1):
+            self.assertFalse(self.converter.convert_next())
+        self.assertEqual(self.copies.state(self.copies.key(source)), "waiting")
+
+    def test_file_still_arriving_is_left_for_later(self) -> None:
+        path: str = os.path.join(self.root, "new.mpg")
+        with open(path, "wb") as file:
+            file.write(b"partial")
+        self.assertFalse(self.converter.convert_next())
+
+
+if __name__ == "__main__":
+    unittest.main()
