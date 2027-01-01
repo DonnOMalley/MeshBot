@@ -220,6 +220,7 @@ from common.constants import (
     _PASSWORD_LOCKED,
     _PASSWORD_MAX_FAILURES,
     _PASSWORD_WINDOW_SECONDS,
+    _READ_ONLY_METHODS,
     _EVENTS_NOT_APPROVED,
     _EVENTS_ADMIN_ONLY,
     _EVENTS_API_PREFIX,
@@ -2205,7 +2206,7 @@ class WebServer:
         they cannot add a custom header without the server's permission.
         """
         refusal: tuple[Response, int] | None = None
-        changes: bool = request.method not in ("GET", "HEAD", "OPTIONS")
+        changes: bool = request.method not in _READ_ONLY_METHODS
         if changes and request.path.startswith(_EVENTS_API_PREFIX) and request.headers.get(_EVENTS_WRITE_HEADER) != _EVENTS_WRITE_HEADER_VALUE:
             refusal = jsonify({"error": _EVENTS_ERR_WRITE_HEADER}), 403
         return refusal
