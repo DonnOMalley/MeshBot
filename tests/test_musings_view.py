@@ -28,13 +28,14 @@ global.fetch = () => Promise.resolve({ json: () => ({ topics }) });
 eval(require("fs").readFileSync(script, "utf8"));
 setImmediate(() => {
   for (const [id, value] of Object.entries(changes)) {
-    nodes[id].value = value;
+    nodes[id][typeof value === "boolean" ? "checked" : "value"] = value;
     nodes[id].listeners.input();
   }
   const headings = nodes["mu-topics"].children.filter((c) => c.children.length).map((c) => c.children[0].children);
   const titles = headings.map((h) => h.find((x) => typeof x === "string" && x !== " "));
   const badged = titles.filter((_, i) => headings[i].some((x) => x.textContent === "In progress"));
-  console.log(JSON.stringify(report === "badged" ? badged : titles));
+  const reports = { titles, badged, disabled: Boolean(nodes["mu-hide-progress"].disabled) };
+  console.log(JSON.stringify(reports[report]));
 });
 """
 
@@ -69,7 +70,7 @@ _TOPICS: list[dict] = [
 class MusingsViewTest(unittest.TestCase):
     """What the page lists, and in what order."""
 
-    def _listed(self, changes: dict[str, str], report: str = "titles") -> list[str]:
+    def _listed(self, changes: dict[str, str | bool], report: str = "titles") -> list[str] | bool:
         """The titles shown after *changes* to the controls, starting from the template's defaults."""
         defaults: dict[str, str] = {}
         html: str = _TEMPLATE.read_text(encoding="utf-8")
@@ -95,6 +96,20 @@ class MusingsViewTest(unittest.TestCase):
 
     def test_badges_only_what_is_in_progress(self) -> None:
         self.assertEqual(["medium"], self._listed({"mu-status": ""}, "badged"))
+
+    def test_can_hide_what_is_in_progress(self) -> None:
+        open_only: list[str] = ["urgent", "high old", "high new", "low", "none"]
+        self.assertEqual(open_only, self._listed({"mu-hide-progress": True}))
+        self.assertEqual(
+            ["urgent", "done", *open_only[1:]], self._listed({"mu-status": "", "mu-hide-progress": True}),
+        )
+
+    def test_hiding_is_off_limits_when_nothing_open_is_listed(self) -> None:
+        for status, disabled in (("open", False), ("", False), ("progress", True), ("done", True)):
+            with self.subTest(status=status):
+                self.assertIs(disabled, self._listed({"mu-status": status}, "disabled"))
+        # A box ticked earlier must not empty the in progress list.
+        self.assertEqual(["medium"], self._listed({"mu-hide-progress": True, "mu-status": "progress"}))
 
     def test_a_number_search_ignores_the_dropdowns(self) -> None:
         self.assertEqual(["work"], self._listed({"mu-search": "#8"}))

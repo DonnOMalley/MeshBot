@@ -8,6 +8,9 @@
 }
 .mu-filters input, .mu-filters select { padding: 8px 12px; }
 .mu-filters select { cursor: pointer; }
+.mu-check { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.mu-tools .mu-check input { flex: none; padding: 0; accent-color: var(--accent); cursor: inherit; }
+.mu-check:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
 .mu-filters input:focus-visible, .mu-filters select:focus-visible, .mu-prompt:focus-visible, .mu-copy:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
