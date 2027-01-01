@@ -542,6 +542,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.112 — 2026-12-31
+
+- **Claude page**: each **Plan usage** bar now marks where usage would be if it were spread evenly until the reset, and says how many points over or under that you are.
+
 ### v0.13.111 — 2026-12-31
 
 - **Musings page**: a musing being worked on shows an **In progress** badge, and the status filter can list just those. **Open** still includes them. Needs musings-agent 0.1.9.
