@@ -424,6 +424,7 @@ The **Files** page (`/files`, **Drive** in the **O'MalleyLand** menu) is a perso
 - **Browse:** click a folder to open it; the path above the list takes you back up, and the browser's Back button works too (the folder is in the address, so a folder can be bookmarked). Sort by name, size or date by clicking a column heading. Folders always come first.
 - **Search:** the search box finds files and folders by name across the whole drive folder (case doesn't matter, up to 200 results). The name list is cached for 2 minutes, so a file added outside MeshBot may take that long to show up.
 - **Preview and download:** pictures, videos, music, PDFs and text files (`.txt`, `.md`, `.csv`, `.log`, `.json`) open in a preview with **Download** and **Open in new tab**; videos can be skipped through. Every other file downloads when clicked, and every file has a ⬇️ download link.
+- **Videos:** `.mp4`, `.m4v`, `.webm`, `.mov`, `.avi`, `.mpg`, `.mpeg`, `.wmv`, `.3gp` and `.mkv` open in the player. Those a browser can't play need the [video converter](#video-converter); until a copy is ready the preview says so, and **Download** still gets the original.
 - **Folder download:** every folder has a ⬇️ link, and **Download folder** beside **New** takes the one you are in (at the top level, the whole Drive). You get one `.zip` with everything inside, built as it downloads, so it starts at once and the browser can't show how long is left. Symlinks are left out, as is `musings` for anyone who can't see it. A file that can't be read is named in `_not_included.txt` inside the ZIP.
 - **Safety:** nothing outside `Files/` can be listed or downloaded (`..`, absolute paths and symlinks are refused, and symlinks are never shown). Files that can't be previewed always download instead of opening, text opens as plain text, and every file except a PDF is sent with a sandbox policy so nothing in it can run as part of the site. Downloads are marked `private, no-store`, so Cloudflare, Caddy and browsers never keep a copy.
 - **New menu:** the **➕ New** button holds everything that adds to the folder you're viewing: **New folder**, **New Markdown file**, **Upload files or photos**, **Upload folder**, **Take photo** and **Scan to PDF**.
@@ -511,7 +512,8 @@ common/                 Storage, encryption, logging, outside feeds, the primary
 web/                    Flask server (web_server.py), feature back ends, templates/, static/, images/
 survival/               Survival tip data
 speech/                 Speech-to-text for the app API, run in its own Python environment
-service/                systemd user unit and installer
+media/                  Video converter, run as its own service
+service/                systemd user units and installers
 tests/                  Test suite
 docs/                   Developer documentation, operations and the target design
 data/                   Runtime data (git-ignored): node database, chat history, events, caches, pins
@@ -519,6 +521,24 @@ log/                    Console logs (git-ignored)
 ```
 
 See [docs/](docs/README.md) for how the parts fit together.
+
+### Video converter
+
+A separate service makes browser-friendly (H.264 and AAC, `.mp4`) copies of the videos under `Files/` that a browser can't play. It runs on its own so that conversions, which can take hours, carry on through web reloads and bot restarts, and it runs at the lowest priority. The service also has no network, at most 2 GB of memory and no way to gain privileges, since it reads uploaded files.
+
+```bash
+sudo apt install ffmpeg
+./service/install_video_service.sh
+journalctl --user -u meshbot-video -f    # progress
+```
+
+- It looks for new videos every minute and converts the smallest first, including ones added before it was installed.
+- Streams a browser already plays are copied, not re-encoded, so those take seconds. Tape video is deinterlaced and held to about 1 GB an hour.
+- Originals are only read. Copies are kept in `<drive mount>/1TB_1-copy/.files-playable/`, outside `Files/`. Each is named for its video's whole content and extension, so renaming or moving a video keeps its copy once the converter has seen it again (changing the extension makes a new one).
+- The copies folder is safe to delete; they are made again. A video that can't be converted leaves a `.failed` note there with ffmpeg's error; delete the note to try it again. Deleting a video leaves its copy behind.
+- It keeps 10 GB free, passing over a video whose copy might not fit and stopping a conversion whose copy grows into that space.
+- A full drive, a read error or a stopped `ffmpeg` leaves no note; the video is tried again in an hour, then after twice as long each time (a day at most), behind videos not yet tried. One whose copy filled the drive also waits until more space is free.
+- After updating the code, restart it: `systemctl --user restart meshbot-video`.
 
 ## Tests
 
@@ -541,6 +561,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.114 — 2026-12-31
+
+- **Drive videos**: `.avi`, `.mpg`, `.wmv` and other videos a browser can't play now play in the page, from a copy made in the background. Originals are left alone. Needs `ffmpeg` and the new [video converter](#video-converter) service.
 
 ### v0.13.113 — 2026-12-31
 
