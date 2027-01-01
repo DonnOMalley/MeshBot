@@ -561,6 +561,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.122 — 2027-01-01
+
+- **Drive:** only a Drive admin (`meshbot_admin` or the site admin) can delete files and folders or edit a file's contents. Everyone else can still view, rename and upload; their **Edit**, **Delete** and **New Markdown file** buttons are gone and the server refuses edits and deletes.
+
 ### v0.13.121 — 2027-01-01
 
 **Remove inactive Drive users**
