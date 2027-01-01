@@ -297,6 +297,9 @@ from common.constants import (
     _FILES_ROOT_SUBDIR,
     _FILES_SANDBOX_CSP,
     _FILES_ZIP_DISPOSITION,
+    _VIDEO_COPIES_SUBDIR,
+    _VIDEO_EXTENSIONS,
+    _VIDEO_STATE_READY,
     _FILES_ZIP_MIME,
     _FILES_SEARCH_MIN_CHARS,
     _FILES_SEARCH_TOO_SHORT,
@@ -417,6 +420,10 @@ from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on p
 from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  (after the reload on purpose)
 from web.drive_storage import DriveStorage  # noqa: E402
 from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
+import web.video_copies as _video_copies_module  # noqa: E402
+
+importlib.reload(_video_copies_module)
+from web.video_copies import VideoCopies  # noqa: E402  (after the reload on purpose)
 from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
 from web.reminder_store import ReminderStore  # noqa: E402  (after the reload on purpose)
 from web.musings_agent_client import MusingsAgentClient  # noqa: E402  (after the reload on purpose)
@@ -738,6 +745,7 @@ class WebServer:
         self._file_manager = FileManager(
             self._files, os.path.join(files_drive, _FILES_TRASH_SUBDIR), os.path.join(files_drive, _FILES_UPLOADS_SUBDIR)
         )
+        self._videos = VideoCopies(os.path.join(files_drive, _VIDEO_COPIES_SUBDIR))
         self._drive_users = DriveUserStore(os.path.join(data_dir, _DRIVE_USERS_FILE))
         self._drive_homes = DriveHomes(
             self._files, os.path.join(files_drive, _FILES_TRASH_SUBDIR), os.path.join(files_drive, _FILES_UPLOADS_SUBDIR)
@@ -2059,6 +2067,16 @@ class WebServer:
                 refusal = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
         return path, refusal
 
+    def _video_key(self, path: str) -> str | None:
+        """The copies' name for *path*, or None when it is not a readable video."""
+        key: str | None = None
+        if os.path.splitext(path)[1].lower() in _VIDEO_EXTENSIONS:
+            try:
+                key = self._videos.key(path)
+            except OSError:
+                key = None
+        return key
+
     def _open_drive_for_change(self) -> tuple[DriveHomeSpace | None, tuple[Response, int] | None]:
         """Like ``_open_drive``, for a change on the Files page.
 
@@ -3036,6 +3054,32 @@ class WebServer:
             path, result = self._open_drive_file()
             if path is not None:
                 result = self._file_response(path, request.args.get(_FILES_QUERY_INLINE) == _FILES_QUERY_TRUE)
+            return result
+
+        @self._app.route("/api/files/video", methods=["GET"])
+        def api_files_video() -> Response | tuple[Response, int]:
+            path: str | None
+            result: Response | tuple[Response, int] | None
+            path, result = self._open_drive_file()
+            if path is not None:
+                key: str | None = self._video_key(path)
+                if key is None:
+                    result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
+                else:
+                    result = self._no_store(jsonify({"state": self._videos.state(key)}))
+            return result
+
+        @self._app.route("/api/files/video/play", methods=["GET"])
+        def api_files_video_play() -> Response | tuple[Response, int]:
+            path: str | None
+            result: Response | tuple[Response, int] | None
+            path, result = self._open_drive_file()
+            if path is not None:
+                key: str | None = self._video_key(path)
+                if key is None or self._videos.state(key) != _VIDEO_STATE_READY:
+                    result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
+                else:
+                    result = self._file_response(self._videos.copy_path(key), True)
             return result
 
         @self._app.route("/api/files/zip", methods=["GET"])
