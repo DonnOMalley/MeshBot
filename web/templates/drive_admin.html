@@ -25,7 +25,7 @@
         {% for user in users %}
         <form class="mu-tools da-user" data-subject="{{ user.subject }}" data-admin="{{ '1' if user.admin else '' }}">
           <span><strong>{{ user.name or user.username }}</strong> ({{ user.username }}), last signed in {{ user.when }}</span>
-          <input type="text" name="home" value="{{ user.home }}" readonly aria-label="Home folder for {{ user.username }}" />
+          <input type="text" name="home" value="{{ user.home }}" placeholder="Not set up" readonly aria-label="Home folder for {{ user.username }}" />
           <button type="button" class="da-choose">Choose&hellip;</button>
           <button type="submit">Save</button>
           <span class="cl-muted" role="status"></span>
