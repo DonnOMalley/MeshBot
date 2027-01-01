@@ -7,6 +7,7 @@ from common.constants import (
     _MUSING_WIDGET_LINES,
     _MUSING_WIDGET_STARTED,
     _MUSING_WIDGET_SYMBOLS,
+    _MUSING_WIDGET_TITLE,
     _MUSINGS_PRIORITIES,
     _WIDGET_CARD_CHARS,
     _WIDGET_EXPANDED_CHARS,
@@ -36,7 +37,7 @@ class MusingWidget(WidgetText):
         shown: list[dict] = ordered[:_MUSING_WIDGET_LINES]
         count: str = str(len(ordered)) if len(shown) == len(ordered) else f"{len(shown)} of {len(ordered)}"
         return {
-            "title": f"Musings ({count})",
+            "title": f"{_MUSING_WIDGET_TITLE} ({count})",
             "card": self._lines(shown, _WIDGET_CARD_CHARS),
             "expanded": self._lines(shown, _WIDGET_EXPANDED_CHARS),
         }
