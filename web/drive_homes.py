@@ -52,7 +52,11 @@ class DriveHomes:
 
     # region Public Functions
     def folder_names(self) -> set[str] | None:
-        """Casefolded names at the top of Files, or None while it can't be read."""
+        """Lists what is already at the top of Files.
+
+        Returns:
+            The casefolded names, or None while Files can't be read.
+        """
         names: set[str] | None = None
         if self._files.available:
             try:
