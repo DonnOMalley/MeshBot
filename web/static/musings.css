@@ -36,7 +36,7 @@
 
 /* Drive admin's home folder picker. */
 .da-picker {
-  width: min(520px, 92vw); padding: 16px; background: var(--bg); color: var(--text);
+  width: min(520px, 92vw); margin: auto; padding: 16px; background: var(--bg); color: var(--text);
   border: 1px solid var(--border); border-radius: 8px;
 }
 .da-picker::backdrop { background: rgba(0, 0, 0, 0.6); }
