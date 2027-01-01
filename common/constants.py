@@ -744,6 +744,8 @@ _FILE_ACCESS_DISABLED_REDIRECT: str = "https://www.omalleyland.com/"
 # site it goes to the main site). It must be a logout callback URL on the Drive's client.
 _FILE_ACCESS_SIGNED_OUT_PATH: str = "/drive/signed-out"
 _FILE_ACCESS_SIGNED_OUT_REDIRECT: str = "https://drive.omalleyland.com" + _FILE_ACCESS_SIGNED_OUT_PATH
+_FILE_ACCESS_SIGNED_OUT_TEXT: str = "You're signed out. Sign in again, go to the homepage, or just close this page."
+_FILE_ACCESS_SIGNED_OUT_HOME_LABEL: str = "Back to MeshBot homepage"
 # Pocket ID sign-in for the Drive, done on the Drive's own host name or on the
 # main site, whichever the visitor is using. It is on while both keys are set in
 # the config file, and lets in every Pocket ID user.

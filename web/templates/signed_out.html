@@ -13,9 +13,9 @@
       <section class="panel admin-login">
         <div class="panel-header"><span class="panel-header-text">&#128682; {{ title }}</span></div>
         <div class="admin-login-body">
-          <p class="admin-login-text">You're signed out. Sign in again, go to the homepage, or just close this page.</p>
+          <p class="admin-login-text">{{ text }}</p>
           <a class="admin-login-btn admin-login-sso" href="{{ sign_in_url }}">Sign in again</a>
-          <a class="admin-login-alt" href="{{ home_url }}">Back to MeshBot homepage</a>
+          <a class="admin-login-alt" href="{{ home_url }}">{{ home_label }}</a>
         </div>
       </section>
     </main>
