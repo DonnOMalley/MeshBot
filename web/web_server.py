@@ -1987,7 +1987,7 @@ class WebServer:
         except (ReminderStoreError, OSError) as exc:
             logging.warning(_EVENTS_REMINDER_FAILED_LOG, exc)
 
-    def _save_event_from_request(self, event_id: str | None):
+    def _save_event_from_request(self, event_id: str | None) -> tuple[Response, int]:
         """Creates (event_id None) or updates an event from a multipart form post.
 
         The form carries the event fields plus optional ``image`` and
