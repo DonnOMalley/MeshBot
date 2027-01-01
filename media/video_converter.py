@@ -5,8 +5,9 @@ import logging
 import os
 import shutil
 import subprocess
-import tempfile
+import threading
 import time
+from typing import IO
 
 from common.constants import (
     _VIDEO_CONVERT_TIMEOUT_SECONDS,
@@ -14,7 +15,6 @@ from common.constants import (
     _VIDEO_EXTENSIONS,
     _VIDEO_FFPROBE,
     _VIDEO_LOG_CONVERTING,
-    _VIDEO_LOG_DIR,
     _VIDEO_LOG_DONE,
     _VIDEO_LOG_FAILED,
     _VIDEO_LOG_NO_ROOM,
@@ -183,20 +183,35 @@ class VideoConverter:
             elif os.path.isfile(path):
                 self._note(self._copies.failed_path(key), error)
 
+    def _keep_end(self, stream: IO[bytes], tail: bytearray) -> None:
+        """Reads *stream* to its end, holding only the last of it in *tail*."""
+        for chunk in iter(lambda: stream.read(_VIDEO_ERROR_KEEP_CHARS), b""):
+            tail.extend(chunk)
+            del tail[:-_VIDEO_ERROR_KEEP_CHARS]
+
     def _run(self, command: list[str]) -> None:
-        """Runs ffmpeg, keeping its error output on disk: a damaged tape can print for hours.
+        """Runs ffmpeg, keeping only the end of its error output: a damaged tape can print for hours.
 
         Raises:
-            subprocess.SubprocessError: When it fails, with the end of that output as ``stderr``.
+            subprocess.SubprocessError: When it fails, with that output as ``stderr``.
         """
-        with tempfile.TemporaryFile(dir=_VIDEO_LOG_DIR) as log:
+        tail: bytearray = bytearray()
+        with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as process:
+            reader: threading.Thread = threading.Thread(target=self._keep_end, args=(process.stderr, tail))
+            reader.start()
             try:
-                subprocess.run(command, stdout=subprocess.DEVNULL, stderr=log, check=True,
-                               timeout=_VIDEO_CONVERT_TIMEOUT_SECONDS)
-            except subprocess.SubprocessError as exc:
-                log.seek(max(0, log.seek(0, os.SEEK_END) - _VIDEO_ERROR_KEEP_CHARS))
-                exc.stderr = log.read()
+                process.wait(timeout=_VIDEO_CONVERT_TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired as exc:
+                process.kill()
+                reader.join()
+                exc.stderr = bytes(tail)
                 raise
+            finally:
+                # Also when the converter itself is stopped; the reader ends once ffmpeg has.
+                process.kill()
+                reader.join()
+        if process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, command, stderr=bytes(tail))
 
     def _note(self, path: str, text: str) -> None:
         """Writes a marker file."""

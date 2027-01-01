@@ -1371,8 +1371,6 @@ _VIDEO_PASSING_ERRORS: tuple[str, ...] = (_VIDEO_NO_SPACE_ERROR, "Input/output e
 # A video whose copy filled the drive waits until there is this much more room than it had.
 _VIDEO_MORE_SPACE_BYTES: int = 1000 ** 3
 _VIDEO_STOPPED_EXIT_CODE: int = 255
-# ffmpeg's error output is held here while it runs; /tmp may be memory.
-_VIDEO_LOG_DIR: str = "/var/tmp"
 _VIDEO_LOG_FORMAT: str = "%(message)s"
 _VIDEO_LOG_NO_FFMPEG: str = "ffmpeg and ffprobe are needed: sudo apt install ffmpeg"
 _VIDEO_LOG_CONVERTING: str = "Converting {path}"
