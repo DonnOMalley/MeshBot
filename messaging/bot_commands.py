@@ -9,8 +9,8 @@ from common.constants import (
     _CHAT_UNLOCK_LOCKED_OUT,
     _CHAT_UNLOCK_WRONG,
     _DEFAULT_CONFIG_FILE,
-    _EVENTS_AUTH_MAX_FAILURES,
-    _EVENTS_AUTH_WINDOW_SECONDS,
+    _PASSWORD_MAX_FAILURES,
+    _PASSWORD_WINDOW_SECONDS,
     _MSG_LAST_CHANNEL_ONLY,
     _PACKET_KEY_CLIENT_IP,
     CHANNEL_NAME_PRIMARY,
@@ -96,7 +96,7 @@ class BotCommands:
         self._channel = channel
         self._verbose = verbose
         self._config_file = config_file
-        self._password_limiter = password_limiter or AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+        self._password_limiter = password_limiter or AttemptLimiter(_PASSWORD_MAX_FAILURES, _PASSWORD_WINDOW_SECONDS)
         self._passphrase = passphrase
         self._data_dir = data_dir
         self._chat_history = chat_history

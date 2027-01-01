@@ -218,9 +218,9 @@ from common.constants import (
     _CHAT_UNLOCK_LOCKED_OUT,
     _CHAT_UNLOCK_SESSION_KEY,
     _CHAT_UNLOCK_WRONG,
-    _EVENTS_AUTH_LOCKED,
-    _EVENTS_AUTH_MAX_FAILURES,
-    _EVENTS_AUTH_WINDOW_SECONDS,
+    _PASSWORD_LOCKED,
+    _PASSWORD_MAX_FAILURES,
+    _PASSWORD_WINDOW_SECONDS,
     _EVENTS_NOT_APPROVED,
     _EVENTS_ADMIN_ONLY,
     _EVENTS_API_PREFIX,
@@ -723,8 +723,8 @@ class WebServer:
                 ),
             ),
         )
-        self._login_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
-        self._chat_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+        self._login_limiter = AttemptLimiter(_PASSWORD_MAX_FAILURES, _PASSWORD_WINDOW_SECONDS)
+        self._chat_limiter = AttemptLimiter(_PASSWORD_MAX_FAILURES, _PASSWORD_WINDOW_SECONDS)
         self._mfa_limiter = AttemptLimiter(_MFA_SUBMIT_MAX_PER_WINDOW, _MFA_SUBMIT_WINDOW_SECONDS)
         self._mfa_sessions = MfaSessions()
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
@@ -1586,7 +1586,7 @@ class WebServer:
             pass_ok: bool = hmac.compare_digest(password.encode("utf-8"), login[1].encode("utf-8"))
             wait: float = limiter.attempt(self._client_ip(), user_ok and pass_ok)
             if wait > 0:
-                error, status = _EVENTS_AUTH_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
+                error, status = _PASSWORD_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
             elif user_ok and pass_ok:
                 on_success(login)
                 result = redirect(target)

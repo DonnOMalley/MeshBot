@@ -636,8 +636,8 @@ _EVENTS_RECURRENCE_LABELS: dict[str, str] = {
     "monthly": "Monthly",
     "yearly": "Yearly",
 }
-_EVENTS_AUTH_MAX_FAILURES: int = 5
-_EVENTS_AUTH_WINDOW_SECONDS: float = 900.0
+_PASSWORD_MAX_FAILURES: int = 5
+_PASSWORD_WINDOW_SECONDS: float = 900.0
 _EVENTS_SIGN_IN_REQUIRED: str = "Sign in as a Selbtoria member to add or change events."
 _EVENTS_NOT_YOURS: str = "Only the member who added this event, or an admin, can do that."
 _EVENTS_ADMIN_ONLY: str = "Only an admin can approve events."
@@ -649,7 +649,7 @@ _EVENTS_ERR_WRITE_HEADER: str = "This change must come from the Events page."
 # Reminder left for the admin when a member adds an event, so it can be moderated.
 _EVENTS_REMINDER_TEXT: str = 'Check the new Selbtoria event "{name}", added by {who}.'
 _EVENTS_REMINDER_UNKNOWN_MEMBER: str = "a member"
-_EVENTS_AUTH_LOCKED: str = "Too many wrong passcodes. Try again in {minutes} minute(s)."
+_PASSWORD_LOCKED: str = "Too many wrong passcodes. Try again in {minutes} minute(s)."
 # How often expired wrong-try records are cleared from memory.
 _LIMITER_PURGE_SECONDS: float = 60.0
 # Visitor addresses behind the Caddy and Cloudflare proxies (cloudflare.com/ips).
