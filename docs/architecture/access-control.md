@@ -23,7 +23,7 @@ Accounts, passkeys and group membership live in Pocket ID. MeshBot stores no use
 | `omalleyland` | Shows the O'MalleyLand menu. It is a menu setting only: it grants and removes no access |
 
 Each event records the Pocket ID user ID of the member who added it. That member and admins may
-change it; the ID is never sent to the browser.
+change it; event replies never include the ID.
 
 Groups are read when the user signs in and kept in the session cookie, so a change takes effect at
 the next sign-in, or when the 12 hours run out.
