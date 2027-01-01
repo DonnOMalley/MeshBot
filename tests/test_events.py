@@ -14,7 +14,7 @@ import unittest
 from unittest import mock
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from cryptography.fernet import Fernet
 from meshtastic import channel_pb2
@@ -695,6 +695,32 @@ class EventPermissionTests(_EventsServerCase):
         self.assertIn(self.client.post("/api/events/auth", json={"passcode": "x"}).status_code, (404, 405))
         html: str = self.client.get("/events").get_data(as_text=True)
         self.assertNotIn("ev-auth", html)
+
+
+class NewEventReminderTests(_EventsServerCase):
+    """A member's new event leaves a reminder, so it can be moderated."""
+
+    def _reminders(self) -> list[str]:
+        return [item["text"] for item in self.server._reminders.all()]
+
+    def _add(self, client, name: str = "Bonfire"):
+        return client.post("/api/events", data=_fields(name=name), content_type="multipart/form-data")
+
+    def test_member_event_leaves_a_reminder(self) -> None:
+        self.assertEqual(self._add(self._client_for("sam-id", name="Sam")).status_code, 201)
+        self.assertEqual(self._reminders(), ['Check the new Selbtoria event "Bonfire", added by Sam.'])
+
+    def test_admin_events_and_edits_leave_none(self) -> None:
+        self.assertEqual(self._add(self.client).status_code, 201)
+        self.assertEqual(self._reminders(), [])
+        member = self._visitor()
+        event_id: str = self._add(member, "Mine").get_json()["id"]
+        member.put(f"/api/events/{event_id}", data=_fields(name="Mine again"), content_type="multipart/form-data")
+        self.assertEqual(len(self._reminders()), 1)
+
+    def test_event_is_kept_when_the_reminder_fails(self) -> None:
+        with patch.object(self.server._reminders, "add", side_effect=OSError("disk full")):
+            self.assertEqual(self._add(self._visitor()).status_code, 201)
 
 
 class PendingEventTests(_EventsServerCase):

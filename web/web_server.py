@@ -225,6 +225,8 @@ from common.constants import (
     _EVENTS_ADMIN_ONLY,
     _EVENTS_NOT_YOURS,
     _EVENTS_PHOTOS_CLOSED,
+    _EVENTS_REMINDER_TEXT,
+    _EVENTS_REMINDER_UNKNOWN_MEMBER,
     _EVENTS_SIGN_IN_REQUIRED,
     _EVENTS_IMAGE_EXTENSIONS,
     _EVENTS_MEDIA_DRIVE_LABEL,
@@ -421,6 +423,7 @@ importlib.reload(_video_copies_module)
 from web.video_copies import VideoCopies  # noqa: E402  (after the reload on purpose)
 from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
 from web.reminder_store import ReminderStore  # noqa: E402  (after the reload on purpose)
+from web.reminder_store_error import ReminderStoreError  # noqa: E402
 from web.musings_agent_client import MusingsAgentClient  # noqa: E402  (after the reload on purpose)
 from web.musings_api import MusingsApi  # noqa: E402  (after the reload on purpose)
 from web.app_api import AppApi  # noqa: E402  (after the reload on purpose)
@@ -590,6 +593,7 @@ class WebServer:
     _fernet_key: bytes | None
     _favorites: set[str]
     _event_store: EventStore
+    _reminders: ReminderStore
     _config_file: str
     _login_limiter: AttemptLimiter
     _chat_limiter: AttemptLimiter
@@ -703,9 +707,10 @@ class WebServer:
             extra_dirs=extra_dirs,
         )
         self._config_file = config_file
+        self._reminders = ReminderStore(os.path.join(data_dir, _REMINDERS_SUBDIR), self._fernet_key)
         self._app_api = AppApi(
             lambda: self._config_passcode(_APP_API_TOKEN_CONFIG_KEY),
-            ReminderStore(os.path.join(data_dir, _REMINDERS_SUBDIR), self._fernet_key),
+            self._reminders,
             Transcriber(lambda: self._config_passcode(_SPEECH_PYTHON_CONFIG_KEY)),
             MusingsApi(
                 lambda: self._config_passcode(_MUSINGS_FOLDER_CONFIG_KEY),
@@ -1965,6 +1970,18 @@ class WebServer:
                 data = raw
         return data, error
 
+    def _remind_of_new_event(self, event: dict) -> None:
+        """Leaves a reminder naming a member's new *event* and who added it.
+
+        A reminder that cannot be saved is logged; the event stays.
+        """
+        member: dict = session[self._meshbot_app.session_key]
+        who: str = str(member.get("name") or _EVENTS_REMINDER_UNKNOWN_MEMBER)
+        try:
+            self._reminders.add(_EVENTS_REMINDER_TEXT.format(name=event["name"], who=who))
+        except (ReminderStoreError, OSError) as exc:
+            logging.warning("Could not add a reminder for a new event: %s", exc)
+
     def _save_event_from_request(self, event_id: str | None):
         """Creates (event_id None) or updates an event from a multipart form post.
 
@@ -1989,6 +2006,8 @@ class WebServer:
                 event: dict | None
                 if event_id is None:
                     event = self._event_store.create(clean, has_image=image is not None, creator=self._member_subject())
+                    if not self._is_admin():
+                        self._remind_of_new_event(event)
                 elif image is not None:
                     event = self._event_store.update(event_id, clean, has_image=True)
                 elif remove_image:

@@ -641,6 +641,9 @@ _EVENTS_AUTH_WINDOW_SECONDS: float = 900.0
 _EVENTS_SIGN_IN_REQUIRED: str = "Sign in as a Selbtoria member to add or change events."
 _EVENTS_NOT_YOURS: str = "Only the member who added this event, or an admin, can do that."
 _EVENTS_ADMIN_ONLY: str = "Only an admin can approve events."
+# Reminder left for the admin when a member adds an event, so it can be moderated.
+_EVENTS_REMINDER_TEXT: str = 'Check the new Selbtoria event "{name}", added by {who}.'
+_EVENTS_REMINDER_UNKNOWN_MEMBER: str = "a member"
 _EVENTS_AUTH_LOCKED: str = "Too many wrong passcodes. Try again in {minutes} minute(s)."
 # How often expired wrong-try records are cleared from memory.
 _LIMITER_PURGE_SECONDS: float = 60.0
