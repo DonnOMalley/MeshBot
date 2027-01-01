@@ -648,10 +648,10 @@ _EVENTS_WRITE_HEADER: str = "X-MeshBot-Events"
 _EVENTS_WRITE_HEADER_VALUE: str = "1"
 _EVENTS_ERR_WRITE_HEADER: str = "This change must come from the Events page."
 _READ_ONLY_METHODS: tuple[str, ...] = ("GET", "HEAD", "OPTIONS")
-_EVENTS_ERR_NOT_FOUND = "Event not found."
+_EVENTS_ERR_NOT_FOUND: str = "Event not found."
 # Reminder left for the admin when a member adds an event, so it can be moderated.
 _EVENTS_REMINDER_TEXT: str = 'Check the new Selbtoria event "{name}", added by {who}.'
-_EVENTS_REMINDER_FAILED_LOG = "Could not add a reminder for a new event: %s"
+_EVENTS_REMINDER_FAILED_LOG: str = "Could not add a reminder for a new event: %s"
 _EVENTS_REMINDER_UNKNOWN_MEMBER: str = "a member"
 # How often expired wrong-try records are cleared from memory.
 _LIMITER_PURGE_SECONDS: float = 60.0
