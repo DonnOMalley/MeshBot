@@ -1000,7 +1000,9 @@ _DRIVE_INACTIVE_DISABLED: str = "disabled in Pocket ID"
 _DRIVE_INACTIVE_GROUP: str = "not in the drive group"
 _DRIVE_REMOVE_ERR_ACTIVE: str = "That user is still active, so they can't be removed."
 _DRIVE_REMOVE_ERR_NO_KEY: str = "Set PocketIdApiKey in the config file to check who is inactive and remove them."
-_DRIVE_REMOVE_ERR_UNCHECKED: str = "Pocket ID couldn't be checked, so nobody can be removed right now."
+_DRIVE_REMOVE_ERR_UNCHECKED: str = (
+    "Pocket ID couldn't be checked, or nobody is in the drive group, so nobody can be removed right now."
+)
 # endregion Drive home folders
 
 # Hidden MFA page (/mfa): the visitor enters any passkey and sees a six-digit
