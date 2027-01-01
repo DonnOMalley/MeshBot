@@ -105,6 +105,8 @@ class MusingsViewTest(unittest.TestCase):
         )
 
     def test_hiding_is_off_limits_when_nothing_open_is_listed(self) -> None:
+        status: str
+        disabled: bool
         for status, disabled in (("open", False), ("", False), ("progress", True), ("done", True)):
             with self.subTest(status=status):
                 self.assertIs(disabled, self._listed({"mu-status": status}, "disabled"))
