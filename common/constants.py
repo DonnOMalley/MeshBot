@@ -636,13 +636,11 @@ _EVENTS_RECURRENCE_LABELS: dict[str, str] = {
     "monthly": "Monthly",
     "yearly": "Yearly",
 }
-_EVENTS_PASSCODE_CONFIG_KEY: str = "EventsPasscode"
-_EVENTS_SESSION_EDITOR_KEY: str = "events_editor"
 _EVENTS_AUTH_MAX_FAILURES: int = 5
 _EVENTS_AUTH_WINDOW_SECONDS: float = 900.0
-_EVENTS_AUTH_REQUIRED: str = "Organizer sign-in required to add, edit or delete events."
-_EVENTS_AUTH_DISABLED: str = "Event editing is turned off. Set EventsPasscode in meshbot.config to turn it on."
-_EVENTS_AUTH_WRONG: str = "That passcode is not right."
+_EVENTS_SIGN_IN_REQUIRED: str = "Sign in as a Selbtoria member to add or change events."
+_EVENTS_NOT_YOURS: str = "Only the member who added this event, or an admin, can do that."
+_EVENTS_ADMIN_ONLY: str = "Only an admin can approve events."
 _EVENTS_AUTH_LOCKED: str = "Too many wrong passcodes. Try again in {minutes} minute(s)."
 # How often expired wrong-try records are cleared from memory.
 _LIMITER_PURGE_SECONDS: float = 60.0
@@ -1176,13 +1174,8 @@ _CLAUDE_USAGE_TIMEOUT_SECONDS: float = 10.0
 _CLAUDE_USAGE_ERR_NO_LOGIN: str = "Claude Code is not signed in on this computer."
 _CLAUDE_USAGE_ERR_EXPIRED: str = "The Claude sign-in has expired. Run claude once to refresh it."
 _CLAUDE_USAGE_ERR_FETCH: str = "Claude usage could not be read right now."
-_EVENTS_SUBMIT_MAX_PER_WINDOW: int = 5
-_EVENTS_SUBMIT_WINDOW_SECONDS: float = 3600.0
-_EVENTS_SUBMIT_LIMITED: str = "Too many event submissions from this connection. Try again in {minutes} minute(s)."
-_EVENTS_SUBMIT_DISABLED: str = "Event submissions are turned off right now."
-_EVENTS_SUBMIT_ENDED: str = "This event has already ended. Only upcoming or current events can be submitted."
 _EVENTS_NOT_APPROVED: str = "This event has not been approved yet."
-_EVENTS_PHOTOS_CLOSED: str = "Photos can only be added while the event is happening (organizers can also add them afterwards)."
+_EVENTS_PHOTOS_CLOSED: str = "Photos can only be added while the event is happening (the member who added the event, or an admin, can also add them afterwards)."
 _EVENTS_DECRYPTION_ERROR: str = (
     "[EVENTS] Failed to decrypt {file}. "
     "Verify that --EncryptionKey matches the value used when the file was created."

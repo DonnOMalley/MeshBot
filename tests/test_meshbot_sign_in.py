@@ -34,7 +34,7 @@ class MeshBotSignInTests(unittest.TestCase):
         sent: dict = {key: value[0] for key, value in parse_qs(urlsplit(location).query).items()}
         self.assertEqual(sent["redirect_uri"], f"{MAIN}/oidc/callback")
         self.assertEqual(sent["client_id"], "meshbot-client")
-        self.claims = {"iss": ISSUER, "aud": audience, "name": "Donn", "exp": time.time() + 60, "nonce": sent["nonce"], "groups": list(groups)}
+        self.claims = {"iss": ISSUER, "aud": audience, "name": "Donn", "sub": "donn-id", "exp": time.time() + 60, "nonce": sent["nonce"], "groups": list(groups)}
         self.assertIn("groups", sent["scope"].split())
         return self.client.get("/oidc/callback", base_url=MAIN, query_string={"code": "abc", "state": sent["state"]})
 
@@ -63,6 +63,11 @@ class MeshBotSignInTests(unittest.TestCase):
     def test_profile_needs_a_sign_in(self) -> None:
         reply = self.client.get("/profile", base_url=MAIN)
         self.assertEqual(reply.headers["Location"], "/oidc/login?next=/profile")
+
+    def test_sign_in_keeps_the_user_id(self) -> None:
+        self._sign_in(groups=("selbtoria",))
+        with self.client.session_transaction(base_url=MAIN) as stored:
+            self.assertEqual(stored[self.server._meshbot_app.session_key]["subject"], "donn-id")
 
     def test_sign_out(self) -> None:
         self._sign_in()

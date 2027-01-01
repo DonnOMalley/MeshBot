@@ -24,8 +24,7 @@ let _evEditing = null; // event being edited, or null for a new one
 let _evFormImage = null; // { full: Blob, thumb: Blob } chosen in the form
 let _evFormRemoveImage = false;
 let _evPreviewUrl = null;
-let _evAuth = { enabled: false, editor: false };
-let _evAfterSignIn = null; // action to run once the organizer signs in
+let _evCanCreate = false; // signed in as an admin or a Selbtoria member
 let _evAgendaHidePast = true; // agenda: leave out events that have ended
 
 // ── Initialisation ──────────────────────────────────────────────────────────
@@ -48,11 +47,6 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("ev-view-calendar").addEventListener("click", () => _evSetView("calendar"));
   document.getElementById("ev-view-agenda").addEventListener("click", () => _evSetView("agenda"));
   document.getElementById("ev-new-btn").addEventListener("click", () => _evOpenForm(null));
-  document.getElementById("ev-auth-btn").addEventListener("click", _evAuthButtonClick);
-  document.getElementById("ev-auth-form").addEventListener("submit", _evSubmitSignIn);
-  document.getElementById("ev-auth-dialog").addEventListener("close", () => {
-    _evAfterSignIn = null;
-  });
 
   _evInitCamera();
   _evInitPhotoViewer();
@@ -77,7 +71,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   _evSetView(savedView === "agenda" ? "agenda" : "calendar");
 
-  _evLoadAuth();
   // Open on today's events; a shared ?id= link jumps to that event instead.
   if (!new URLSearchParams(location.search).get("id")) _evSelectedKey = _evKey(new Date());
   _evLoad().then(() => {
@@ -106,96 +99,6 @@ function refreshAll() {
   _evLoad();
 }
 
-// ── Organizer sign-in ───────────────────────────────────────────────────────
-
-async function _evLoadAuth() {
-  try {
-    const res = await fetch("/api/events/auth");
-    if (res.ok) _evAuth = await res.json();
-  } catch (_) {
-    /* keep current state */
-  }
-  _evApplyAuth();
-}
-
-function _evApplyAuth() {
-  const authBtn = document.getElementById("ev-auth-btn");
-  authBtn.hidden = !_evAuth.enabled;
-  authBtn.textContent = _evAuth.editor ? "🔓 Organizer · Sign out" : "🔒 Organizer sign-in";
-  authBtn.title = _evAuth.editor ? "Signed in as an organizer. Click to sign out." : "Sign in to add, edit or delete events.";
-  // Visitors submit events for review; "Edit" asks them to sign in first.
-  const newBtn = document.getElementById("ev-new-btn");
-  newBtn.hidden = !_evAuth.enabled;
-  newBtn.textContent = _evAuth.editor ? "＋ New Event" : "＋ Submit an Event";
-  document.querySelectorAll("[data-editor-only]").forEach((el) => (el.hidden = !_evAuth.enabled));
-  // Photo downloads are for signed-in organizers only (the server checks too).
-  document.querySelectorAll("[data-organizer-only]").forEach((el) => (el.hidden = !_evAuth.editor));
-}
-
-async function _evAuthButtonClick() {
-  if (_evAuth.editor) {
-    try {
-      const res = await fetch("/api/events/auth", { method: "DELETE" });
-      if (res.ok) _evAuth = await res.json();
-    } catch (_) {
-      /* ignore */
-    }
-    _evApplyAuth();
-    const dlg = document.getElementById("ev-detail-dialog");
-    const openId = _evDetailId;
-    await _evLoad();
-    if (dlg.open && !_evFind(openId)) dlg.close();
-  } else {
-    _evRequireSignIn(null);
-  }
-}
-
-// Runs action now if signed in; otherwise asks for the passcode and runs it after.
-function _evRequireSignIn(action, message) {
-  if (_evAuth.editor && action) {
-    action();
-    return;
-  }
-  const form = document.getElementById("ev-auth-form");
-  form.reset();
-  const err = document.getElementById("ev-auth-error");
-  err.hidden = !message;
-  err.textContent = message || "";
-  const dlg = document.getElementById("ev-auth-dialog");
-  if (!dlg.open) dlg.showModal();
-  _evAfterSignIn = action;
-  form.elements.passcode.focus();
-}
-
-async function _evSubmitSignIn(e) {
-  e.preventDefault();
-  const form = e.target;
-  const err = document.getElementById("ev-auth-error");
-  const btn = document.getElementById("ev-auth-submit");
-  btn.disabled = true;
-  try {
-    const res = await fetch("/api/events/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ passcode: form.elements.passcode.value }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Sign-in failed.");
-    _evAuth = data;
-    _evApplyAuth();
-    const action = _evAfterSignIn;
-    document.getElementById("ev-auth-dialog").close();
-    await _evLoad();
-    if (action) action();
-  } catch (ex) {
-    err.textContent = ex.message;
-    err.hidden = false;
-    form.elements.passcode.select();
-  } finally {
-    btn.disabled = false;
-  }
-}
-
 // ── Data ────────────────────────────────────────────────────────────────────
 
 async function _evLoad() {
@@ -207,6 +110,8 @@ async function _evLoad() {
     _evEvents = (data.events || []).map((e) => Object.assign(e, _evEventTimes(e)));
     errorBox.textContent = "⚠ " + (data.media_message || "");
     errorBox.hidden = data.media_available !== false;
+    _evCanCreate = !!data.can_create;
+    document.getElementById("ev-new-btn").hidden = !_evCanCreate;
     _evRenderReviewBar();
   } catch (err) {
     errorBox.textContent = "⚠ " + (err.message || "Could not load events.");
@@ -215,7 +120,7 @@ async function _evLoad() {
   _evRender();
 }
 
-// Organizers see a bar listing submissions that wait for review.
+// Admins see a bar listing events that wait for review (only they are sent them).
 function _evRenderReviewBar() {
   const bar = document.getElementById("ev-review-bar");
   const pending = _evEvents.filter((e) => !_evIsApproved(e)).sort((a, b) => a._start - b._start);
@@ -505,7 +410,7 @@ function _evRenderDay() {
       _el(
         "p",
         { class: "tih-events-empty" },
-        monthCount ? `🎉 ${monthCount} event${monthCount === 1 ? "" : "s"} this month — days with a dot have events.` : "No events this month yet. Use the button above to add one."
+        monthCount ? `🎉 ${monthCount} event${monthCount === 1 ? "" : "s"} this month — days with a dot have events.` : "No events this month yet." + (_evCanCreate ? " Use the button above to add one." : "")
       )
     );
     return;
@@ -516,10 +421,11 @@ function _evRenderDay() {
   list.innerHTML = "";
   if (!dayEvents.length) {
     list.appendChild(_el("p", { class: "tih-events-empty" }, "No events on this day."));
-    const add = _el("button", { type: "button", class: "ev-link-btn", "data-editor-only": "" }, "+ Add an event on this day");
-    add.hidden = !_evAuth.enabled;
-    add.addEventListener("click", () => _evOpenForm(null, date));
-    list.appendChild(add);
+    if (_evCanCreate) {
+      const add = _el("button", { type: "button", class: "ev-link-btn" }, "+ Add an event on this day");
+      add.addEventListener("click", () => _evOpenForm(null, date));
+      list.appendChild(add);
+    }
     return;
   }
   dayEvents.forEach((ev) => list.appendChild(_evCard(ev)));
@@ -645,11 +551,10 @@ function _evRenderDetail(ev) {
     const picked = _evDetailId === ev.id && _evDetailOcc ? Object.assign({}, ev, { _start: new Date(_evDetailOcc.start), _end: new Date(_evDetailOcc.end) }) : _evNextOccurrence(ev);
     const upcomingLabel = picked._end <= new Date() ? "Last" : picked._start <= new Date() ? "Now" : "When";
     const whenParts = [_el("span", {}, _evFmtRange(picked))];
-    if (picked !== ev) {
-      // Organizers can remove just this one date from the series.
-      const skipBtn = _el("button", { type: "button", class: "ev-skip-btn", "data-editor-only": "" }, "🗑 Delete this date only");
-      skipBtn.hidden = !_evAuth.enabled;
-      skipBtn.addEventListener("click", () => _evRequireSignIn(() => _evSkipDate(ev, picked)));
+    if (picked !== ev && ev.can_edit) {
+      // The event's creator (or an admin) can remove just this one date from the series.
+      const skipBtn = _el("button", { type: "button", class: "ev-skip-btn" }, "🗑 Delete this date only");
+      skipBtn.addEventListener("click", () => _evSkipDate(ev, picked));
       whenParts.push(skipBtn);
     }
     addRow(upcomingLabel, whenParts);
@@ -663,10 +568,11 @@ function _evRenderDetail(ev) {
           { class: "ev-skips" },
           skips.map((day) => {
             const chip = _el("span", { class: "ev-skip-chip" }, [_el("span", { class: "ev-skip-day" }, "not on " + _evFmtDate(_evDateFromKey(day), true))]);
-            const restore = _el("button", { type: "button", class: "ev-link-btn ev-restore-btn", "data-editor-only": "" }, "Restore");
-            restore.hidden = !_evAuth.enabled;
-            restore.addEventListener("click", () => _evRequireSignIn(() => _evRestoreDate(ev, day)));
-            chip.appendChild(restore);
+            if (ev.can_edit) {
+              const restore = _el("button", { type: "button", class: "ev-link-btn ev-restore-btn" }, "Restore");
+              restore.addEventListener("click", () => _evRestoreDate(ev, day));
+              chip.appendChild(restore);
+            }
             return chip;
           })
         )
@@ -712,14 +618,13 @@ function _evRenderDetail(ev) {
   // Photos
   const photos = ev.photos || [];
   const photoHeader = _el("div", { class: "ev-photos-header" }, [_el("h3", {}, `Photos (${photos.length})`)]);
-  if (photos.length) {
-    const zip = _el("a", { class: "ev-secondary-btn ev-photos-zip", href: `/events/${ev.id}/photos.zip`, "data-organizer-only": "", title: "Download every photo of this event as one ZIP file" }, "⬇ Download all (.zip)");
-    zip.hidden = !_evAuth.editor;
+  if (photos.length && ev.can_edit) {
+    const zip = _el("a", { class: "ev-secondary-btn ev-photos-zip", href: `/events/${ev.id}/photos.zip`, title: "Download every photo of this event as one ZIP file" }, "⬇ Download all (.zip)");
     photoHeader.appendChild(zip);
   }
   const photoSection = _el("section", { class: "ev-photos" }, [photoHeader]);
-  // Anyone can add photos during the event; signed-in organizers can also add them afterwards.
-  const lateUpload = _evAuth.editor && !!ev.last_ended_end;
+  // Anyone can add photos during the event; its creator and admins can also add them afterwards.
+  const lateUpload = ev.can_edit && !!ev.last_ended_end;
   if ((ev.status === "active" || lateUpload) && _evIsApproved(ev)) photoSection.appendChild(_evUploadBox(ev));
   else if (ev.status === "upcoming") photoSection.appendChild(_el("p", { class: "ev-muted" }, "Participants can add photos here while the event is happening."));
   if (photos.length) {
@@ -750,19 +655,16 @@ function _evRenderDetail(ev) {
       prompt("Copy this link:", url);
     }
   });
-  const edit = _el("button", { type: "button", class: "ev-primary-btn", "data-editor-only": "" }, "✎ Edit event");
-  edit.hidden = !_evAuth.enabled;
-  edit.addEventListener("click", () =>
-    _evRequireSignIn(() => {
-      document.getElementById("ev-detail-dialog").close();
-      _evOpenForm(ev);
-    })
-  );
+  const edit = _el("button", { type: "button", class: "ev-primary-btn" }, "✎ Edit event");
+  edit.addEventListener("click", () => {
+    document.getElementById("ev-detail-dialog").close();
+    _evOpenForm(ev);
+  });
   actions.appendChild(share);
   // Offer "Add to calendar" for published events that haven't ended.
   if (_evIsApproved(ev) && ev.status !== "past") actions.appendChild(_evCalendarMenu(ev));
   actions.appendChild(_el("span", { class: "ev-spacer" }));
-  actions.appendChild(edit);
+  if (ev.can_edit) actions.appendChild(edit);
   body.appendChild(actions);
 }
 
@@ -858,12 +760,6 @@ function _evReviewPanel(ev) {
     try {
       const res = await fetch(`/api/events/${ev.id}/approve`, { method: "POST" });
       const result = await res.json().catch(() => ({}));
-      if (res.status === 403 && result.auth_required) {
-        _evAuth.editor = false;
-        _evApplyAuth();
-        _evRequireSignIn(() => approve.click(), result.error);
-        return;
-      }
       if (!res.ok) throw new Error(result.error || "Could not approve the event.");
       await _evLoad();
       const fresh = _evFind(ev.id);
@@ -891,7 +787,7 @@ function _evReviewPanel(ev) {
     }
   });
   return _el("div", { class: "ev-review-panel" }, [
-    _el("p", {}, "⏳ Submitted for review — only organizers can see this event. Check the details (use Edit to fix anything), then approve it to publish it."),
+    _el("p", {}, "⏳ Submitted for review — only admins can see this event. Check the details (use Edit to fix anything), then approve it to publish it."),
     _el("div", { class: "ev-upload-buttons" }, [approve, reject]),
     error,
   ]);
@@ -1262,7 +1158,7 @@ function _evShowPhoto(index) {
   document.getElementById("ev-photo-open").href = main.src;
   const download = document.getElementById("ev-photo-download");
   download.href = `/events/${ev.id}/photos/${p.id}/download`;
-  download.hidden = !_evAuth.editor;
+  download.hidden = !ev.can_edit;
   document.querySelectorAll("#ev-photo-strip .ev-photo-strip-item").forEach((btn, i) => {
     const active = i === index;
     btn.classList.toggle("is-active", active);
@@ -1458,10 +1354,7 @@ function _evOpenForm(ev, onDate) {
   _evEditing = ev;
   _evFormImage = null;
   _evFormRemoveImage = false;
-  const submitting = !ev && !_evAuth.editor;
-  document.getElementById("ev-form-title").textContent = ev ? "Edit Event" : submitting ? "Submit an Event" : "New Event";
-  document.getElementById("ev-form-review-note").hidden = !submitting;
-  document.getElementById("ev-form-save").textContent = submitting ? "Submit for review" : "Save";
+  document.getElementById("ev-form-title").textContent = ev ? "Edit Event" : "New Event";
   document.getElementById("ev-form-delete").hidden = !ev;
   document.getElementById("ev-form-save").disabled = false;
 
@@ -1554,22 +1447,11 @@ async function _evSubmitForm(e) {
     const url = _evEditing ? `/api/events/${_evEditing.id}` : "/api/events";
     const res = await fetch(url, { method: _evEditing ? "PUT" : "POST", body: data });
     const result = await res.json().catch(() => ({}));
-    if (res.status === 403 && result.auth_required) {
-      _evAuth.editor = false;
-      _evApplyAuth();
-      // Keep the form open; once signed in, save again automatically.
-      _evRequireSignIn(() => document.getElementById("ev-form").requestSubmit(), result.error);
-      throw new Error(result.error);
-    }
     if (!res.ok) {
       Object.entries(result.fields || {}).forEach(([field, msg]) => _evFieldError(field, msg));
       throw new Error(result.error || "Could not save the event.");
     }
     document.getElementById("ev-form-dialog").close();
-    if (result.pending) {
-      _evShowNotice(`✓ Thanks! “${result.name}” was sent to the organizers. It will appear on the calendar once it's approved.`);
-      return;
-    }
     await _evLoad();
     const saved = _evFind(result.id);
     if (saved) {
@@ -1605,12 +1487,6 @@ async function _evSkipRequest(ev, url, options, doneMessage) {
   try {
     const res = await fetch(url, options);
     const result = await res.json().catch(() => ({}));
-    if (res.status === 403 && result.auth_required) {
-      _evAuth.editor = false;
-      _evApplyAuth();
-      _evRequireSignIn(null, result.error);
-      return;
-    }
     if (!res.ok) throw new Error(result.error || "Could not change the event.");
     await _evLoad();
     // Show the event again (its next date, now that this one may be gone).
@@ -1631,11 +1507,6 @@ async function _evDeleteEvent() {
   try {
     const res = await fetch(`/api/events/${_evEditing.id}`, { method: "DELETE" });
     const result = await res.json().catch(() => ({}));
-    if (res.status === 403 && result.auth_required) {
-      _evAuth.editor = false;
-      _evApplyAuth();
-      _evRequireSignIn(null, result.error);
-    }
     if (!res.ok) throw new Error(result.error || "Could not delete the event.");
     document.getElementById("ev-form-dialog").close();
     await _evLoad();

@@ -28,7 +28,7 @@ flowchart LR
     visitor["Public visitors"]
     glasses["Glasses apps<br/>(O'MalleyLand)"]
     members["Signed-in members<br/>(Pocket ID groups)"]
-    owner["Owner and organizers"]
+    owner["Owner and Selbtoria members"]
     subgraph home["Home"]
         radio["LoRa radio"]
         bot["MeshBot<br/>(one Python process)"]

@@ -4670,29 +4670,6 @@ body.tih-page main {
   object-fit: contain;
 }
 
-.ev-auth-dialog {
-  width: min(400px, calc(100vw - 24px));
-}
-
-.ev-auth-dialog .ev-field #ev-auth-passcode {
-  width: 100%;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--text);
-  padding: 7px 9px;
-  font-size: 14px;
-}
-
-.ev-auth-dialog .ev-field #ev-auth-passcode:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
-.ev-auth-dialog .pw-wrap {
-  display: flex;
-}
-
 .ev-detail-title {
   font-size: 20px;
   margin: 0;
@@ -5317,8 +5294,7 @@ body.tih-page main {
   background: #d29922;
 }
 
-.ev-review-panel,
-.ev-review-note {
+.ev-review-panel {
   border: 1px dashed #d29922;
   border-radius: 6px;
   background: rgba(210, 153, 34, 0.08);

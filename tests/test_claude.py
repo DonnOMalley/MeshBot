@@ -132,7 +132,7 @@ class AdminAndClaudePageTests(unittest.TestCase):
 
     def _write_config(self, username: str | None = USERNAME, password: str | None = PASSCODE) -> None:
         with open(self.config_path, "w", encoding="utf-8") as f:
-            f.write("[meshbot]\nbot_name = TestBot\nEventsPasscode = events pass\n")
+            f.write("[meshbot]\nbot_name = TestBot\n")
             if username is not None:
                 f.write(f"AdminUsername = {username}\n")
             if password is not None:
@@ -299,20 +299,10 @@ class AdminAndClaudePageTests(unittest.TestCase):
             self.assertEqual(res.headers["Location"], "/admin", bad)
             self.client.get("/admin/logout")
 
-    def test_events_passcode_and_admin_are_separate(self) -> None:
-        self.assertEqual(self.client.post("/api/events/auth", json={"passcode": "events pass"}).status_code, 200)
-        self.assertEqual(self.client.get("/api/claude/sessions").status_code, 403)
-        self.assertEqual(self._sign_in("events pass").status_code, 401)
-        self.client.delete("/api/events/auth")
-        self._sign_in()
-        self.assertFalse(self.client.get("/api/events/auth").get_json()["editor"])
-
     def test_wrong_password_lockout(self) -> None:
         for _ in range(5):
             self.assertEqual(self._sign_in("nope").status_code, 401)
         self.assertEqual(self._sign_in().status_code, 429)
-        # The admin lockout is separate from the Events one.
-        self.assertEqual(self.client.post("/api/events/auth", json={"passcode": "events pass"}).status_code, 200)
 
     def test_sign_out_and_login_change(self) -> None:
         self._sign_in()

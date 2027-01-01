@@ -723,13 +723,14 @@ class EventStore:
         """
         return bool(event.get("approved", True))
 
-    def create(self, clean: dict, has_image: bool = False, approved: bool = True) -> dict:
+    def create(self, clean: dict, has_image: bool = False, approved: bool = True, creator: str = "") -> dict:
         """Adds a new event built from validated fields and returns it.
 
         Args:
             clean: Validated fields from :meth:`validate`.
             has_image: Whether a cover picture will be stored for it.
-            approved: False for public submissions that wait for an organizer.
+            approved: False for an event that waits for an admin to approve it.
+            creator: Pocket ID subject of the member adding it, or "" when unknown.
         """
         now_text: str = EventStore.format_time(datetime.now(timezone.utc))
         event: dict = dict(clean)
@@ -737,6 +738,7 @@ class EventStore:
             "id": secrets.token_hex(8),
             "has_image": has_image,
             "approved": approved,
+            "creator": creator,
             "photos": [],
             "created_at": now_text,
             "updated_at": now_text,

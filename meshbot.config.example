@@ -52,13 +52,6 @@ NodeRetentionDays = 30
 ; changing it changes every code.
 EncryptionKey    =
 
-; Passcode organizers enter on the Events page to publish, edit, approve or
-; delete events. Visitors can submit events for review without it.
-; Leave blank (or remove) to turn event editing and submissions off. Viewing
-; events and uploading photos during an event never need it. Changes apply
-; right away.
-EventsPasscode   =
-
 ; Password people enter on the web to read and send the monitored channel's
 ; chat (the Primary channel is public). Share it with channel members; use a
 ; different one from EncryptionKey. Blank keeps that chat locked. Changes apply
@@ -69,8 +62,7 @@ ChatPassword     =
 ; Ignored while the MeshBotOidc keys are set: then only the Pocket ID group
 ; meshbot_admin opens Administration. The Pocket ID group Selbtoria
 ; opens the Mesh and Events menus, as meshbot_admin does.
-; Clicking Administration in the menu asks for these. Use a different password
-; from EventsPasscode. Leave either blank (or remove) to turn Administration
+; Clicking Administration in the menu asks for these. Leave either blank (or remove) to turn Administration
 ; off. Changes apply right away and sign every admin out.
 AdminUsername    =
 AdminPassword    =
