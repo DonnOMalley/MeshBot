@@ -122,7 +122,7 @@ async function _evLoad() {
   _evRender();
 }
 
-// Admins see a bar listing events that wait for review (only they are sent them).
+// Admins see a bar listing events that wait for review. The server sends those events to admins only.
 function _evRenderReviewBar() {
   const bar = document.getElementById("ev-review-bar");
   const pending = _evEvents.filter((e) => !_evIsApproved(e)).sort((a, b) => a._start - b._start);
