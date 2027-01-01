@@ -562,6 +562,12 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.116 — 2027-01-01
+
+- Drive admins (`meshbot_admin`) can be given the whole Drive (`/`) as their home folder, once they have signed in again.
+- **Drive admin** picks home folders with a folder picker that starts at the top of the Drive.
+- New default home folders have periods and @ signs replaced with underscores (`ann_lee_x_com`). Existing home folders don't change.
+
 ### v0.13.115 — 2026-12-31
 
 - The nightly backup includes the musings, which now live outside the Drive's files. Needs musings-agent 0.1.10; set `MusingsFolder` to the full path of `musings-data`, such as `/run/media/me/500GB_M2_1/1TB_1-copy/musings-data`.
