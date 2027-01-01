@@ -16,22 +16,35 @@
     <main class="mu-main">
       <section class="panel">
         <div class="panel-header"><span class="panel-header-text">&#128273; Drive admin</span></div>
-        <p class="cl-muted">People who have signed in to the Drive. A home folder is a folder inside the Drive, and it must already exist.</p>
+        <p class="cl-muted">People who have signed in to the Drive. A home folder is a folder inside the Drive; press Choose to pick one, then Save.</p>
         {% if error %}
         <p role="alert">{{ error }}</p>
         {% elif not users %}
         <p class="cl-muted">No one has signed in yet.</p>
         {% endif %}
         {% for user in users %}
-        <form class="mu-tools da-user" data-subject="{{ user.subject }}">
+        <form class="mu-tools da-user" data-subject="{{ user.subject }}" data-admin="{{ '1' if user.admin else '' }}">
           <span><strong>{{ user.name or user.username }}</strong> ({{ user.username }}), last signed in {{ user.when }}</span>
-          <input type="text" name="home" value="{{ user.home }}" aria-label="Home folder for {{ user.username }}" />
+          <input type="text" name="home" value="{{ user.home }}" readonly aria-label="Home folder for {{ user.username }}" />
+          <button type="button" class="da-choose">Choose&hellip;</button>
           <button type="submit">Save</button>
           <span class="cl-muted" role="status"></span>
         </form>
         {% endfor %}
       </section>
     </main>
+
+    <dialog id="da-picker" class="da-picker" aria-labelledby="da-picker-title">
+      <h2 id="da-picker-title">Choose a home folder</h2>
+      <p id="da-picker-path" class="da-path"></p>
+      <ul id="da-picker-list" class="da-list"></ul>
+      <p id="da-picker-status" class="cl-muted" role="status"></p>
+      <div class="da-actions">
+        <button type="button" id="da-picker-up">Up</button>
+        <button type="button" id="da-picker-use">Use this folder</button>
+        <button type="button" id="da-picker-cancel">Cancel</button>
+      </div>
+    </dialog>
 
     <script src="/static/drive_admin.js"></script>
   </body>
