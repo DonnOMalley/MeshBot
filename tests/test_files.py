@@ -198,8 +198,17 @@ class FilesPageTests(unittest.TestCase):
         self.assertEqual(res.headers["Content-Type"], "video/mp4")
         self.assertEqual(res.headers["Cache-Control"], "private, no-store")
         res.close()
-        for path in ("photo.png", "../secret/secret.txt", "link_file.txt", "nope.mp4"):
-            self.assertEqual(self.client.get("/api/files/video?path=" + path).status_code, 404, path)
+        # Each refused file exists and has a ready copy, so only the check under test can refuse it.
+        outside: str = os.path.join(self.dir, "secret", "secret.mp4")
+        _write(outside, b"outside video")
+        os.symlink(outside, os.path.join(self.root, "link_video.mp4"))
+        for source in (outside, os.path.join(self.root, "photo.png")):
+            _write(copies.copy_path(copies.key(source)), b"converted copy")
+        for route in ("/api/files/video", "/api/files/video/play"):
+            for path in ("photo.png", "../secret/secret.mp4", "link_video.mp4", "nope.mp4"):
+                self.assertEqual(self.client.get(f"{route}?path={path}").status_code, 404, f"{route} {path}")
+            with patch.object(copies, "key", side_effect=OSError):
+                self.assertEqual(self.client.get(f"{route}?path=video.mp4").status_code, 404, route)
 
     def test_video_types_match_between_page_and_server(self) -> None:
         script: str = self.client.get("/static/files.js").get_data(as_text=True)
