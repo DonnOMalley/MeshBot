@@ -43,29 +43,7 @@ class PocketIdDirectory:
         self._api_key = api_key
     # endregion Constructor
 
-    # region Public Methods
-    def inactive_reasons(self, subjects: list[str]) -> dict[str, str] | None:
-        """Why each of *subjects* can no longer use the Drive.
-
-        Args:
-            subjects: Pocket ID's IDs for the accounts to check.
-
-        Returns:
-            By subject, the reason, or "" for an active user. None when the list
-            can't be read.
-        """
-        reasons: dict[str, str] | None = None
-        try:
-            accounts: dict[str, dict] = self._accounts()
-            reasons = {subject: self._reason(accounts.get(subject)) for subject in subjects}
-        except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as error:
-            # InvalidHeader quotes the header's value, which is the API key.
-            detail: object = type(error).__name__ if isinstance(error, requests.exceptions.InvalidHeader) else error
-            logging.warning(_POCKET_ID_LOG_USERS_FAILED.format(error=detail))
-        return reasons
-    # endregion Public Methods
-
-    # region Protected Methods
+    # region Protected Functions
     def _accounts(self) -> dict[str, dict]:
         """Every account by ID; raises unless the whole list was read."""
         accounts: dict[str, dict] = {}
@@ -121,4 +99,26 @@ class PocketIdDirectory:
         elif not PocketIdDirectory._in_drive_group(account):
             reason = _DRIVE_INACTIVE_GROUP
         return reason
-    # endregion Protected Methods
+    # endregion Protected Functions
+
+    # region Public Functions
+    def inactive_reasons(self, subjects: list[str]) -> dict[str, str] | None:
+        """Why each of *subjects* can no longer use the Drive.
+
+        Args:
+            subjects: Pocket ID's IDs for the accounts to check.
+
+        Returns:
+            By subject, the reason, or "" for an active user. None when the list
+            can't be read.
+        """
+        reasons: dict[str, str] | None = None
+        try:
+            accounts: dict[str, dict] = self._accounts()
+            reasons = {subject: self._reason(accounts.get(subject)) for subject in subjects}
+        except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as error:
+            # InvalidHeader quotes the header's value, which is the API key.
+            detail: object = type(error).__name__ if isinstance(error, requests.exceptions.InvalidHeader) else error
+            logging.warning(_POCKET_ID_LOG_USERS_FAILED.format(error=detail))
+        return reasons
+    # endregion Public Functions
