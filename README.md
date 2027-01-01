@@ -562,6 +562,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.117 — 2027-01-01
+
+- The Drive's signed-out page has a **Back to MeshBot homepage** link, for when you don't want to sign in again.
+
 ### v0.13.116 — 2027-01-01
 
 - Drive admins (`meshbot_admin`) can be given the whole Drive (`/`) as their home folder, once they have signed in again.
