@@ -39,6 +39,7 @@ _SESSION_MS: int = 5 * _HOUR_MS
 class ClaudePaceTests(unittest.TestCase):
     """Where even use would be by now, and how the page words it."""
 
+    # region Protected Functions
     def _run(self, *calls: tuple[str, list]) -> list:
         """Runs each (function name, arguments) call under Node."""
         proc: subprocess.CompletedProcess[str] = subprocess.run(
@@ -51,7 +52,9 @@ class ClaudePaceTests(unittest.TestCase):
         )
         result: list = json.loads(proc.stdout)
         return result
+    # endregion Protected Functions
 
+    # region Public Functions
     def test_pace_is_the_share_of_the_window_gone(self) -> None:
         """Half an hour into a 5 hour window is 10%."""
         out: list = self._run(("_clPacePercent", ["2026-01-10T04:30:00Z", _SESSION_MS]))
@@ -87,6 +90,7 @@ class ClaudePaceTests(unittest.TestCase):
                 "On pace: 40% · right on it",
             ],
         )
+    # endregion Public Functions
 
 
 if __name__ == "__main__":
