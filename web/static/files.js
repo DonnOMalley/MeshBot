@@ -349,12 +349,17 @@ function _flRow(entry) {
   dl.setAttribute("aria-label", "Download " + entry.name + (entry.dir ? " as a ZIP" : ""));
   dl.textContent = "⬇️";
   actions.append(dl);
-  actions.append(
-    _flRowButton("✏️", "Rename " + entry.name, () => _flRename(entry)),
-    _flRowButton("🗑️", "Delete " + entry.name, () => _flDelete(entry)),
-  );
+  actions.append(_flRowButton("✏️", "Rename " + entry.name, () => _flRename(entry)));
+  if (_flCanChange()) {
+    actions.append(_flRowButton("🗑️", "Delete " + entry.name, () => _flDelete(entry)));
+  }
   act.append(actions);
   return row;
+}
+
+// Only a Drive admin may edit or delete; the server refuses everyone else too.
+function _flCanChange() {
+  return Boolean(document.getElementById("fl-panel").dataset.canChange);
 }
 
 function _flRowButton(icon, label, onClick) {
@@ -897,7 +902,7 @@ function _flShowText(entry, source, body) {
 
 // Shows the Edit button for an editable file whose text has loaded.
 function _flOfferEdit(entry, body, source) {
-  if (!_FL_EDIT_EXTS.has(_flExt(entry.name)) || !body.isConnected) return;
+  if (!_flCanChange() || !_FL_EDIT_EXTS.has(_flExt(entry.name)) || !body.isConnected) return;
   const start = document.getElementById("fl-edit-start");
   start.hidden = false;
   start.onclick = () => _flStartEdit(entry, body, source);
