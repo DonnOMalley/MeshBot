@@ -561,6 +561,13 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.121 — 2027-01-01
+
+**Remove inactive Drive users**
+
+- **Drive admin** marks users who aren't in Pocket ID, are disabled there or aren't in the `drive` group as inactive, and can remove them. Their files stay.
+- Needs a Pocket ID admin API key in the new `PocketIdApiKey` setting.
+
 ### v0.13.120 — 2027-01-01
 
 **Home folders from Pocket ID**
