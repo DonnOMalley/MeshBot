@@ -2514,7 +2514,8 @@ class WebServer:
                 result = redirect(_FILE_ACCESS_DEFAULT_NEXT)
             else:
                 html: str = render_template(
-                    "signed_out.html", title=_FILE_ACCESS_LOGIN_TITLE, sign_in_url=_FILE_ACCESS_LOGIN_PATH
+                    "signed_out.html", title=_FILE_ACCESS_LOGIN_TITLE, sign_in_url=_FILE_ACCESS_LOGIN_PATH,
+                    home_url=_MESHBOT_SIGNED_OUT_REDIRECT
                 )
                 result = self._no_store(Response(html, mimetype="text/html"))
             return result
