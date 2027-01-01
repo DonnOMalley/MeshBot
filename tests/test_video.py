@@ -193,6 +193,17 @@ class VideoConverterTests(unittest.TestCase):
         self.assertEqual(self.copies.state(self.copies.key(small)), "ready")
         self.assertEqual(self.copies.state(self.copies.key(big)), "waiting")
 
+    def test_copy_finished_during_the_check_reads_as_ready(self) -> None:
+        os.makedirs(self.copies.folder)
+
+        def finish(_: str) -> float:
+            with open(self.copies.copy_path("key"), "wb"):
+                pass
+            raise FileNotFoundError
+
+        with patch("web.video_copies.os.path.getmtime", side_effect=finish):
+            self.assertEqual(self.copies.state("key"), "ready")
+
     def test_waits_while_the_drive_is_nearly_full(self) -> None:
         source: str = self._clip("tape.mpg", "mpeg2video")
         with patch("media.video_converter._VIDEO_MIN_FREE_BYTES", shutil.disk_usage(self.dir).total + 1):

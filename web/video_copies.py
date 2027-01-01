@@ -111,7 +111,13 @@ class VideoCopies:
             result = _VIDEO_STATE_NATIVE
         elif os.path.isfile(self.failed_path(key)):
             result = _VIDEO_STATE_FAILED
-        elif os.path.isfile(part) and time.time() - os.path.getmtime(part) < _VIDEO_PART_STALE_SECONDS:
-            result = _VIDEO_STATE_CONVERTING
+        else:
+            try:
+                if time.time() - os.path.getmtime(part) < _VIDEO_PART_STALE_SECONDS:
+                    result = _VIDEO_STATE_CONVERTING
+            except FileNotFoundError:
+                # There was none, or the converter has just renamed it to the finished copy.
+                if os.path.isfile(self.copy_path(key)):
+                    result = _VIDEO_STATE_READY
         return result
     # endregion Public Functions
