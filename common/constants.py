@@ -646,6 +646,7 @@ _EVENTS_API_PREFIX: str = "/api/events"
 _EVENTS_WRITE_HEADER: str = "X-MeshBot-Events"
 _EVENTS_WRITE_HEADER_VALUE: str = "1"
 _EVENTS_ERR_WRITE_HEADER: str = "This change must come from the Events page."
+_EVENTS_ERR_NOT_FOUND = "Event not found."
 # Reminder left for the admin when a member adds an event, so it can be moderated.
 _EVENTS_REMINDER_TEXT: str = 'Check the new Selbtoria event "{name}", added by {who}.'
 _EVENTS_REMINDER_UNKNOWN_MEMBER: str = "a member"

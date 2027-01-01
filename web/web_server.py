@@ -225,6 +225,7 @@ from common.constants import (
     _EVENTS_ADMIN_ONLY,
     _EVENTS_API_PREFIX,
     _EVENTS_ERR_WRITE_HEADER,
+    _EVENTS_ERR_NOT_FOUND,
     _EVENTS_WRITE_HEADER,
     _EVENTS_WRITE_HEADER_VALUE,
     _EVENTS_NOT_YOURS,
@@ -1931,7 +1932,7 @@ class WebServer:
             try:
                 event: dict | None = self._visible_event(event_id)
                 if event is None:
-                    refusal = jsonify({"error": "Event not found."}), 404
+                    refusal = jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
                 elif not self._can_manage_event(event):
                     refusal = jsonify({"error": _EVENTS_NOT_YOURS}), 403
             except EventStoreError as exc:
@@ -2018,7 +2019,7 @@ class WebServer:
                 else:
                     event = self._event_store.update(event_id, clean)
                 if event is None:
-                    response = (jsonify({"error": "Event not found."}), 404)
+                    response = (jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404)
                 else:
                     if image is not None and thumb is not None:
                         self._event_store.save_cover(event["id"], image, thumb)
@@ -3276,7 +3277,7 @@ class WebServer:
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if event is None:
-                return jsonify({"error": "Event not found."}), 404
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
             return jsonify(self._event_for_client(event))
 
         def skip_date_response(event_id: str, day_text: str, skipped: bool):
@@ -3294,7 +3295,7 @@ class WebServer:
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if event is None:
-                return jsonify({"error": "Event not found."}), 404
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
             return jsonify(self._event_for_client(event))
 
         @self._app.route("/api/events/<event_id>/skip", methods=["POST"])
@@ -3315,7 +3316,7 @@ class WebServer:
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if event is None:
-                return jsonify({"error": "Event not found."}), 404
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
             return jsonify(self._event_for_client(event))
 
         @self._app.route("/api/events/<event_id>", methods=["PUT"])
@@ -3335,7 +3336,7 @@ class WebServer:
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if not found:
-                return jsonify({"error": "Event not found."}), 404
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
             return jsonify({"ok": True})
 
         @self._app.route("/api/events/<event_id>/photos", methods=["POST"])
@@ -3345,7 +3346,7 @@ class WebServer:
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if event is None:
-                return jsonify({"error": "Event not found."}), 404
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
             if not EventStore.is_approved(event):
                 return jsonify({"error": _EVENTS_NOT_APPROVED}), 409
             # Anyone during the event; only its creator or an admin once a date of it has ended.
