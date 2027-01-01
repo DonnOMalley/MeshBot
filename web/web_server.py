@@ -138,6 +138,8 @@ from common.constants import (
     _FILE_ACCESS_LOGOUT_PATH,
     _FILE_ACCESS_SIGNED_OUT_PATH,
     _FILE_ACCESS_SIGNED_OUT_REDIRECT,
+    _FILE_ACCESS_SIGNED_OUT_TEXT,
+    _FILE_ACCESS_SIGNED_OUT_HOME_LABEL,
     _PHOTOS_URL,
     _DRIVE_HOST,
     _MESHBOT_PROFILE_CLAIMS,
@@ -2514,7 +2516,9 @@ class WebServer:
                 result = redirect(_FILE_ACCESS_DEFAULT_NEXT)
             else:
                 html: str = render_template(
-                    "signed_out.html", title=_FILE_ACCESS_LOGIN_TITLE, sign_in_url=_FILE_ACCESS_LOGIN_PATH
+                    "signed_out.html", title=_FILE_ACCESS_LOGIN_TITLE, sign_in_url=_FILE_ACCESS_LOGIN_PATH,
+                    text=_FILE_ACCESS_SIGNED_OUT_TEXT, home_url=_MESHBOT_SIGNED_OUT_REDIRECT,
+                    home_label=_FILE_ACCESS_SIGNED_OUT_HOME_LABEL
                 )
                 result = self._no_store(Response(html, mimetype="text/html"))
             return result

@@ -240,6 +240,10 @@ main > section.admin-login:last-child {
   text-align: center;
   text-decoration: none;
 }
+.admin-login-alt {
+  color: var(--muted);
+  text-align: center;
+}
 .admin-login-btn:disabled {
   opacity: 0.5;
   cursor: default;

@@ -307,6 +307,10 @@ class DrivePocketIdTests(unittest.TestCase):
         self.assertEqual(reply.status_code, 200)
         self.assertIn('href="/drive/login"', reply.get_data(as_text=True))
 
+    def test_signed_out_page_links_to_the_homepage(self) -> None:
+        reply = self.client.get("/drive/signed-out", base_url=DRIVE)
+        self.assertIn('href="https://www.omalleyland.com/">Back to MeshBot homepage</a>', reply.get_data(as_text=True))
+
     def test_signed_out_page_while_signed_in_opens_the_files(self) -> None:
         self._finish()
         reply = self.client.get("/drive/signed-out", base_url=DRIVE)
