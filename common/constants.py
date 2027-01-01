@@ -649,6 +649,7 @@ _EVENTS_ERR_WRITE_HEADER: str = "This change must come from the Events page."
 _EVENTS_ERR_NOT_FOUND = "Event not found."
 # Reminder left for the admin when a member adds an event, so it can be moderated.
 _EVENTS_REMINDER_TEXT: str = 'Check the new Selbtoria event "{name}", added by {who}.'
+_EVENTS_REMINDER_FAILED_LOG = "Could not add a reminder for a new event: %s"
 _EVENTS_REMINDER_UNKNOWN_MEMBER: str = "a member"
 _PASSWORD_LOCKED: str = "Too many wrong passwords. Try again in {minutes} minute(s)."
 # How often expired wrong-try records are cleared from memory.

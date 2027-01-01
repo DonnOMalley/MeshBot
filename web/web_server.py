@@ -231,6 +231,7 @@ from common.constants import (
     _EVENTS_NOT_YOURS,
     _EVENTS_PHOTOS_CLOSED,
     _EVENTS_REMINDER_TEXT,
+    _EVENTS_REMINDER_FAILED_LOG,
     _EVENTS_REMINDER_UNKNOWN_MEMBER,
     _EVENTS_SIGN_IN_REQUIRED,
     _EVENTS_IMAGE_EXTENSIONS,
@@ -1984,7 +1985,7 @@ class WebServer:
         try:
             self._reminders.add(_EVENTS_REMINDER_TEXT.format(name=event["name"], who=who))
         except (ReminderStoreError, OSError) as exc:
-            logging.warning("Could not add a reminder for a new event: %s", exc)
+            logging.warning(_EVENTS_REMINDER_FAILED_LOG, exc)
 
     def _save_event_from_request(self, event_id: str | None):
         """Creates (event_id None) or updates an event from a multipart form post.
