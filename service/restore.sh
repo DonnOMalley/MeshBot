@@ -46,8 +46,9 @@ echo "  - Mount the external drive with the same label."
 echo "  - Start Pocket ID:  cd $POCKET_ID_HOME && docker compose up -d"
 echo "  - Web server:       sudo cp $OUT/Caddyfile /etc/caddy/ && sudo systemctl reload caddy"
 if [ -d "$OUT/musings" ]; then
-    echo "  - Musings:         if the drive still has 1TB_1-copy/musings-data, keep it; it is newer."
-    echo "                     Otherwise:  cp -r $OUT/musings <drive>/1TB_1-copy/musings-data"
+    echo "  - Musings:         if <drive>/1TB_1-copy/musings-data has musings in it, keep it; it is newer."
+    echo "                     Otherwise stop musings-agent (systemctl --user stop musings-agent), then:"
+    echo "                     mkdir -p <drive>/1TB_1-copy/musings-data && cp -r $OUT/musings/. <drive>/1TB_1-copy/musings-data/"
 fi
 echo "  - Claude setup:     copy what you want from $OUT/home"
 echo "  - Nightly backup:   $MESHBOT_DIR/service/install_backup.sh"
