@@ -51,6 +51,8 @@ elif [ ! -d "$MUSINGS_DIR" ]; then
 else
     mkdir -p "$stage/musings"
     cp -r "$MUSINGS_DIR/." "$stage/musings/" || musings_problem="the musings could not all be copied"
+    # A folder that could not be read is copied unreadable too, which would stop tar.
+    chmod -R u+rwX "$stage/musings"
 fi
 
 # Claude setup: instructions, settings, skills, agents, hooks and memory. No sign-in tokens.

@@ -85,6 +85,24 @@ class BackupTests(unittest.TestCase):
             self._run("backup.sh", MUSINGS_DIR=str(self.root / "gone"))
         self.assertEqual(len(list(folder.iterdir())), 4)
 
+    def test_saves_the_rest_when_some_musings_cannot_be_read(self) -> None:
+        """A partial copy still makes a readable backup, and nothing older is removed."""
+        folder: Path = self.root / "backups"
+        folder.mkdir()
+        for day in ("01", "02", "03"):
+            (folder / f"meshbot-2000-01-{day}_000000.tar.gz.gpg").write_text("old")
+        locked: Path = self.root / "musings" / "log"
+        locked.chmod(0o000)
+        self.addCleanup(locked.chmod, 0o700)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self._run("backup.sh")
+        self.assertEqual(len(list(folder.iterdir())), 4)
+        target: Path = self.root / "target"
+        target.mkdir()
+        self._run("restore.sh", str(max(folder.iterdir())), str(self.root / "secret.asc"),
+                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1")
+        self.assertEqual((target / "meshbot.config").read_text(), "secret = 1\n")
+
     def test_musings_can_be_turned_off(self) -> None:
         """An empty setting backs up everything else without complaint."""
         self._run("backup.sh", MUSINGS_DIR="")
