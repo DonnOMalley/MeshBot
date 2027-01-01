@@ -14,6 +14,7 @@ from common.constants import (
     _VIDEO_EXTENSIONS,
     _VIDEO_FFPROBE,
     _VIDEO_LOG_CONVERTING,
+    _VIDEO_LOG_DIR,
     _VIDEO_LOG_DONE,
     _VIDEO_LOG_FAILED,
     _VIDEO_LOG_NO_ROOM,
@@ -145,7 +146,7 @@ class VideoConverter:
         Raises:
             subprocess.SubprocessError: When it fails, with the end of that output as ``stderr``.
         """
-        with tempfile.TemporaryFile() as log:
+        with tempfile.TemporaryFile(dir=_VIDEO_LOG_DIR) as log:
             try:
                 subprocess.run(command, stdout=subprocess.DEVNULL, stderr=log, check=True,
                                timeout=_VIDEO_CONVERT_TIMEOUT_SECONDS)

@@ -1363,6 +1363,8 @@ _VIDEO_NO_PICTURE: str = "No picture to convert."
 _VIDEO_RETRY_SECONDS: float = 3600.0
 _VIDEO_PASSING_ERRORS: tuple[str, ...] = ("No space left on device", "Input/output error", "Cannot allocate memory")
 _VIDEO_STOPPED_EXIT_CODE: int = 255
+# ffmpeg's error output is held here while it runs; /tmp may be memory.
+_VIDEO_LOG_DIR: str = "/var/tmp"
 _VIDEO_LOG_FORMAT: str = "%(message)s"
 _VIDEO_LOG_NO_FFMPEG: str = "ffmpeg and ffprobe are needed: sudo apt install ffmpeg"
 _VIDEO_LOG_CONVERTING: str = "Converting {path}"
