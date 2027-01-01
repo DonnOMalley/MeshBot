@@ -215,7 +215,6 @@ from common.constants import (
     _PACKET_KEY_CLIENT_IP,
     _CHAT_PASSWORD_CONFIG_KEY,
     _CHAT_UNLOCK_DISABLED,
-    _CHAT_UNLOCK_LOCKED_OUT,
     _CHAT_UNLOCK_SESSION_KEY,
     _CHAT_UNLOCK_WRONG,
     _PASSWORD_LOCKED,
@@ -2436,7 +2435,7 @@ class WebServer:
                 correct: bool = hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8"))
                 wait: float = self._chat_limiter.attempt(self._client_ip(), correct)
                 if wait > 0:
-                    error, status = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1)), 429
+                    error, status = _PASSWORD_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
                 elif not correct:
                     error, status = _CHAT_UNLOCK_WRONG, 401
                 else:

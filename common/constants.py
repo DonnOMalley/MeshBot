@@ -638,6 +638,7 @@ _EVENTS_RECURRENCE_LABELS: dict[str, str] = {
 }
 _PASSWORD_MAX_FAILURES: int = 5
 _PASSWORD_WINDOW_SECONDS: float = 900.0
+_PASSWORD_LOCKED: str = "Too many wrong passwords. Try again in {minutes} minute(s)."
 _EVENTS_SIGN_IN_REQUIRED: str = "Sign in as a Selbtoria member to add or change events."
 _EVENTS_NOT_YOURS: str = "Only the member who added this event, or an admin, can do that."
 _EVENTS_ADMIN_ONLY: str = "Only an admin can approve events."
@@ -651,7 +652,6 @@ _EVENTS_ERR_NOT_FOUND = "Event not found."
 _EVENTS_REMINDER_TEXT: str = 'Check the new Selbtoria event "{name}", added by {who}.'
 _EVENTS_REMINDER_FAILED_LOG = "Could not add a reminder for a new event: %s"
 _EVENTS_REMINDER_UNKNOWN_MEMBER: str = "a member"
-_PASSWORD_LOCKED: str = "Too many wrong passwords. Try again in {minutes} minute(s)."
 # How often expired wrong-try records are cleared from memory.
 _LIMITER_PURGE_SECONDS: float = 60.0
 # Visitor addresses behind the Caddy and Cloudflare proxies (cloudflare.com/ips).
@@ -689,7 +689,6 @@ _CHAT_UNLOCK_SESSION_KEY: str = "chat_unlocked"
 _CHAT_LOCKED: str = "This channel is locked. Enter its password on the Chat page first."
 _CHAT_UNLOCK_DISABLED: str = "This channel can't be opened here because no ChatPassword is set."
 _CHAT_UNLOCK_WRONG: str = "That password is not right."
-_CHAT_UNLOCK_LOCKED_OUT: str = "Too many wrong passwords. Try again in {minutes} minute(s)."
 # Claude sessions page (/claude): read-only view of Claude Code sessions on this computer.
 _CLAUDE_HOME_DIR: str = "~/.claude"
 _CLAUDE_PINS_FILE: str = "claude_pins.json"

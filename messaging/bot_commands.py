@@ -6,7 +6,7 @@ from pubsub import pub
 from typing import Callable, Optional
 from common.constants import (
     _CHAT_PASSWORD_CONFIG_KEY,
-    _CHAT_UNLOCK_LOCKED_OUT,
+    _PASSWORD_LOCKED,
     _CHAT_UNLOCK_WRONG,
     _DEFAULT_CONFIG_FILE,
     _PASSWORD_MAX_FAILURES,
@@ -199,7 +199,7 @@ class BotCommands:
             correct: bool = hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8"))
             wait: float = self._password_limiter.attempt(client, correct)
             if wait > 0:
-                result = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1))
+                result = _PASSWORD_LOCKED.format(minutes=max(1, int(wait // 60) + 1))
             elif not correct:
                 result = _CHAT_UNLOCK_WRONG
         return result
