@@ -8,8 +8,9 @@ import time
 from common.constants import (
     _VIDEO_COPY_SUFFIX,
     _VIDEO_FAILED_SUFFIX,
-    _VIDEO_KEY_SAMPLE_BYTES,
+    _VIDEO_INDEX_SUFFIX,
     _VIDEO_NATIVE_SUFFIX,
+    _VIDEO_NEW_SUFFIX,
     _VIDEO_PART_STALE_SECONDS,
     _VIDEO_PART_SUFFIX,
     _VIDEO_STATE_CONVERTING,
@@ -23,16 +24,16 @@ from common.constants import (
 class VideoCopies:
     """Names each video's files in the copies folder and says how far its copy has got.
 
-    Files are named for the video's content and extension, not its path, so moving
-    a video or changing its name keeps its copy and two identical videos share
-    one. A changed extension is looked at afresh, because whether a browser plays
-    a file as it is depends on it. The converter writes them; the web page only
-    reads them.
+    Files are named for the video's whole content and extension, not its path, so
+    moving a video or changing its name keeps its copy and two identical videos
+    share one. A changed extension is looked at afresh, because whether a browser
+    plays a file as it is depends on it. The converter writes them, including an
+    index from each video to its name, so the web page only reads: hashing a long
+    video is too slow for a page request.
     """
 
     # region Protected Variables
     _folder: str
-    _keys: dict[tuple[str, int, int], str]
     # endregion Protected Variables
 
     # region Public Properties
@@ -50,39 +51,72 @@ class VideoCopies:
             folder: Where copies are kept. It does not have to exist yet.
         """
         self._folder = folder
-        self._keys = {}
     # endregion Constructor
 
     # region Protected Functions
-    def _hash(self, source: str, size: int) -> str:
-        """Names *source* from its size, both ends of its contents and its extension."""
-        digest: hashlib._Hash = hashlib.sha256(str(size).encode())
+    def _hash(self, source: str) -> str:
+        """Names *source* from all of its contents and its extension."""
         with open(source, "rb") as file:
-            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
-            file.seek(max(0, size - _VIDEO_KEY_SAMPLE_BYTES))
-            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
-        return digest.hexdigest() + os.path.splitext(source)[1].lower()
-    # endregion Protected Functions
+            digest: str = hashlib.file_digest(file, "sha256").hexdigest()
+        return digest + os.path.splitext(source)[1].lower()
 
-    # region Public Functions
-    def key(self, source: str) -> str:
-        """The name shared by every file kept for *source*.
-
-        Remembered until the video's size or modified time changes, since a
-        player asks again for every part of a video it fetches.
-
-        Args:
-            source: Absolute path of the video.
+    def _index_path(self, source: str) -> str:
+        """Where the name of *source*, as it is now, is recorded.
 
         Raises:
             OSError: When the video can't be read.
         """
         info: os.stat_result = os.stat(source)
-        seen: tuple[str, int, int] = (source, info.st_size, info.st_mtime_ns)
-        result: str | None = self._keys.get(seen)
-        if result is None:
-            result = self._hash(source, info.st_size)
-            self._keys[seen] = result
+        seen: tuple[str, int, int, int, int] = (
+            source, info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino
+        )
+        return os.path.join(self._folder, hashlib.sha256(repr(seen).encode()).hexdigest() + _VIDEO_INDEX_SUFFIX)
+
+    def _read(self, path: str) -> str:
+        """The text of an index file, or nothing when there is none."""
+        result: str = ""
+        try:
+            with open(path, encoding="utf-8") as file:
+                result = file.read()
+        except FileNotFoundError:
+            pass
+        return result
+    # endregion Protected Functions
+
+    # region Public Functions
+    def known_key(self, source: str) -> str:
+        """The name shared by every file kept for *source*, if it has been worked out.
+
+        Args:
+            source: Absolute path of the video.
+
+        Returns:
+            The name, or nothing when the converter has not looked at this video yet.
+
+        Raises:
+            OSError: When the video can't be read.
+        """
+        return self._read(self._index_path(source))
+
+    def key(self, source: str) -> str:
+        """Like ``known_key``, but works the name out, and records it, when it isn't known.
+
+        Reads the whole video the first time, so only the converter should ask.
+
+        Args:
+            source: Absolute path of the video.
+
+        Raises:
+            OSError: When the video can't be read or the name can't be recorded.
+        """
+        index: str = self._index_path(source)
+        result: str = self._read(index)
+        if not result:
+            result = self._hash(source)
+            os.makedirs(self._folder, exist_ok=True)
+            with open(index + _VIDEO_NEW_SUFFIX, "w", encoding="utf-8") as file:
+                file.write(result)
+            os.replace(index + _VIDEO_NEW_SUFFIX, index)
         return result
 
     def copy_path(self, key: str) -> str:
@@ -102,7 +136,7 @@ class VideoCopies:
         return os.path.join(self._folder, key + _VIDEO_FAILED_SUFFIX)
 
     def state(self, key: str) -> str:
-        """One of the ``_VIDEO_STATE_*`` values for the video named *key*."""
+        """One of the ``_VIDEO_STATE_*`` values for the video named *key* (waiting when not yet named)."""
         result: str = _VIDEO_STATE_WAITING
         part: str = self.part_path(key)
         if os.path.isfile(self.copy_path(key)):

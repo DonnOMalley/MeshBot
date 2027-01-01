@@ -2071,7 +2071,8 @@ class WebServer:
         """The copies' name for the video named by the request, if the signed-in browser may read it.
 
         Returns:
-            The key and None, or None and the reply that refuses the request.
+            The key (empty until the converter has named the video) and None, or None and
+            the reply that refuses the request.
         """
         key: str | None = None
         path: str | None
@@ -2080,7 +2081,7 @@ class WebServer:
         if path is not None:
             if os.path.splitext(path)[1].lower() in _VIDEO_EXTENSIONS:
                 try:
-                    key = self._videos.key(path)
+                    key = self._videos.known_key(path)
                 except OSError:
                     key = None
             if key is None:

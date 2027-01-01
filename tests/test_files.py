@@ -207,7 +207,7 @@ class FilesPageTests(unittest.TestCase):
         for route in ("/api/files/video", "/api/files/video/play"):
             for path in ("photo.png", "../secret/secret.mp4", "link_video.mp4", "nope.mp4"):
                 self.assertEqual(self.client.get(f"{route}?path={path}").status_code, 404, f"{route} {path}")
-            with patch.object(copies, "key", side_effect=OSError):
+            with patch.object(copies, "known_key", side_effect=OSError):
                 self.assertEqual(self.client.get(f"{route}?path=video.mp4").status_code, 404, route)
 
     def test_video_types_match_between_page_and_server(self) -> None:

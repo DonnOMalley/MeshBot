@@ -94,6 +94,20 @@ class VideoConverterTests(unittest.TestCase):
         os.rename(source, renamed)
         self.assertEqual(self.copies.state(self.copies.key(renamed)), "ready")
 
+    def test_videos_that_differ_only_in_the_middle_get_their_own_names(self) -> None:
+        paths: list[str] = [os.path.join(self.root, name) for name in ("a.mpg", "b.mpg")]
+        for path, middle in zip(paths, (b"a", b"b")):
+            with open(path, "wb") as file:
+                file.write(bytes(2 * 1024 * 1024) + middle + bytes(2 * 1024 * 1024))
+        self.assertNotEqual(self.copies.key(paths[0]), self.copies.key(paths[1]))
+
+    def test_a_video_is_only_named_by_the_converter(self) -> None:
+        source: str = self._clip("tape.mpg", "mpeg2video")
+        self.assertEqual(self.copies.known_key(source), "")
+        self.assertEqual(self.copies.state(""), "waiting")
+        self.converter.convert_next()
+        self.assertEqual(self.copies.known_key(source), self.copies.key(source))
+
     def test_playable_video_is_only_marked(self) -> None:
         source: str = self._clip("phone.mp4", "libx264")
         self.converter.convert_next()

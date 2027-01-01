@@ -1311,7 +1311,9 @@ _VIDEO_EXTENSIONS: frozenset[str] = frozenset(
     {".mp4", ".m4v", ".webm", ".mov", ".avi", ".mpg", ".mpeg", ".wmv", ".3gp", ".mkv"}
 )
 # A copy is named for the size plus this much from each end of its source, so renaming or moving a video keeps its copy.
-_VIDEO_KEY_SAMPLE_BYTES: int = 1024 * 1024
+# The index from a video to its name, and a file still being written.
+_VIDEO_INDEX_SUFFIX: str = ".key"
+_VIDEO_NEW_SUFFIX: str = ".new"
 _VIDEO_COPY_SUFFIX: str = ".mp4"
 _VIDEO_PART_SUFFIX: str = ".part.mp4"
 _VIDEO_NATIVE_SUFFIX: str = ".native"
