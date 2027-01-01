@@ -558,6 +558,14 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.120 — 2027-01-01
+
+**Home folders from Pocket ID**
+
+- A new Drive user's home folder comes from their Pocket ID custom claim `drive_home`, no longer from their username.
+- Without a usable claim they see a page saying their user isn't finished being configured and to contact the admin. `meshbot_admin` members get in without one.
+- Homes already set don't change.
+
 ### v0.13.119 — 2027-01-01
 
 **Events belong to Selbtoria members**
