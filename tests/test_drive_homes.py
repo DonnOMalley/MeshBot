@@ -70,10 +70,24 @@ def test_unknown_user_cannot_be_assigned(tmp_path: Path) -> None:
         DriveUserStore(str(tmp_path / "users.json")).set_home("nobody", "ann")
 
 
-@pytest.mark.parametrize("username", ["", "..", "a/b", "trailing."])
+@pytest.mark.parametrize("username", ["", "a/b", "what?"])
 def test_unusable_username_gets_no_home(tmp_path: Path, username: str) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
     assert store.record_sign_in("s1", username, "Ann")["home"] == ""
+
+
+def test_default_home_replaces_periods_and_at_signs(tmp_path: Path) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    assert store.record_sign_in("s1", "ann.lee@x.com", "Ann")["home"] == "ann_lee_x_com"
+
+
+def test_clashing_default_homes_are_numbered(tmp_path: Path) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    assert store.record_sign_in("s1", "a.b@x.com", "A")["home"] == "a_b_x_com"
+    store.set_home("s1", "family")
+    assert store.record_sign_in("s2", "A_b@x.com", "B")["home"] == "A_b_x_com_2"
+    assert store.record_sign_in("s3", "a_b.x.com", "C")["home"] == "a_b_x_com_3"
+    assert store.record_sign_in("s1", "a.b@x.com", "A")["home"] == "family"
 
 
 def test_damaged_user_file_is_not_overwritten(tmp_path: Path) -> None:

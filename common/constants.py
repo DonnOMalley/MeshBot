@@ -947,6 +947,9 @@ _DRIVE_USERS_TEMP_SUFFIX: str = ".tmp"
 # The user list, in the bot's data folder.
 _DRIVE_USERS_FILE: str = "drive_users.json"
 _DRIVE_USERNAME_CLAIM: str = "preferred_username"
+# Characters in a username that become underscores in its default home folder name.
+_DRIVE_HOME_NAME_REPLACED: str = ".@"
+_DRIVE_HOME_NAME_SUBSTITUTE: str = "_"
 _DRIVE_HOME_ERR_NONE: str = "You don't have a home folder yet. Ask the Drive admin to set one."
 _DRIVE_USERS_LOG_FAILED: str = "[DRIVE] User or home folder problem: {error}"
 # The Drive admin page, under the O'MalleyLand menu.

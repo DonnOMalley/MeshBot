@@ -8,6 +8,8 @@ import time
 from http import HTTPStatus
 
 from common.constants import (
+    _DRIVE_HOME_NAME_REPLACED,
+    _DRIVE_HOME_NAME_SUBSTITUTE,
     _DRIVE_HOME_ERR_UNKNOWN_USER,
     _DRIVE_USERS_ERR_UNREADABLE,
     _DRIVE_USERS_TEMP_SUFFIX,
@@ -61,13 +63,36 @@ class DriveUserStore:
         with open(temp, "w", encoding="utf-8") as file:
             json.dump(users, file, indent=2)
         os.replace(temp, self._path)
-    def _default_home(self, username: str) -> str:
-        """The username when it works as one folder name, otherwise "" (the admin must choose)."""
-        home: str = ""
+    def _folder_name(self, username: str) -> str:
+        """The username with periods and at signs replaced, or "" when that isn't a folder name."""
+        replaced: str = username.translate(
+            str.maketrans(dict.fromkeys(_DRIVE_HOME_NAME_REPLACED, _DRIVE_HOME_NAME_SUBSTITUTE))
+        )
+        name: str = ""
         try:
-            home = FileManager.clean_name(username)
+            name = FileManager.clean_name(replaced)
         except FileActionError:
-            home = ""
+            name = ""
+        return name
+
+    def _default_home(self, username: str, users: dict[str, dict]) -> str:
+        """A new user's home folder name, numbered if another user already has it.
+
+        Another user has a name when it is their home, or the one their username gives.
+
+        Returns:
+            The name, or "" when the username doesn't work as one (the admin must choose).
+        """
+        taken: set[str] = set()
+        for other in users.values():
+            taken.add(str(other["home"]).casefold())
+            taken.add(self._folder_name(str(other["username"])).casefold())
+        base: str = self._folder_name(username)
+        home: str = base
+        number: int = 1
+        while home and home.casefold() in taken:
+            number += 1
+            home = self._folder_name(f"{base}{_DRIVE_HOME_NAME_SUBSTITUTE}{number}")
         return home
     # endregion Protected Functions
 
@@ -77,7 +102,7 @@ class DriveUserStore:
 
         Args:
             subject: Pocket ID's permanent ID for the account.
-            username: The account's username, the home folder of a new user.
+            username: The account's username, which names a new user's home folder.
             name: The name shown to the admin.
 
         Returns:
@@ -85,7 +110,9 @@ class DriveUserStore:
         """
         with self._lock:
             users: dict[str, dict] = self._load()
-            user: dict = users.get(subject, {"home": self._default_home(username)})
+            user: dict | None = users.get(subject)
+            if user is None:
+                user = {"home": self._default_home(username, users)}
             user.update(username=username, name=name, last_sign_in=time.time())
             users[subject] = user
             self._save(users)
