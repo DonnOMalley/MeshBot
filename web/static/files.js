@@ -834,7 +834,8 @@ async function _flPreviewVideo(entry, originalUrl, body) {
   if (!body.contains(note)) return; // closed, or another file opened
   let url = "";
   if (state === "ready") url = "/api/files/video/play" + query;
-  else if (state && _FL_NATIVE_VIDEO_EXTS.has(_flExt(entry.name))) url = originalUrl;
+  // "converting" and "failed" mean the original is known not to play.
+  else if ((state === "native" || state === "waiting") && _FL_NATIVE_VIDEO_EXTS.has(_flExt(entry.name))) url = originalUrl;
   if (url) {
     open.href = url;
     open.hidden = false;
