@@ -33,7 +33,7 @@ not by MeshBot.
 
 ## How a request is checked
 
-Two checks run before every route, then the route checks again for what it needs.
+Two checks run before every route (and a third refuses event changes without the Events page's header), then the route checks again for what it needs.
 
 ```mermaid
 flowchart TD
