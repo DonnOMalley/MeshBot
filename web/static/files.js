@@ -51,10 +51,12 @@ const _FL_RETRY_DELAY_MS = 2000;
 const _FL_FOLDER_ERRORS_SHOWN = 20;
 // System clutter left by Windows and macOS; skipped in folder uploads.
 const _FL_SKIP_NAMES = new Set(["thumbs.db", "desktop.ini", ".ds_store"]);
-// Must match _FILES_INLINE_TYPES on the server: only these may open in the browser.
+// Only these open in the preview. Must match _FILES_INLINE_TYPES on the server, except the videos, which match
+// _VIDEO_EXTENSIONS: those the browser can't play are shown from a converted copy.
 const _FL_PREVIEW_KINDS = {
   jpg: "image", jpeg: "image", png: "image", gif: "image", webp: "image", bmp: "image",
   mp4: "video", m4v: "video", webm: "video", mov: "video",
+  avi: "video", mpg: "video", mpeg: "video", wmv: "video", "3gp": "video", mkv: "video",
   mp3: "audio", m4a: "audio", ogg: "audio", wav: "audio",
   pdf: "pdf",
   md: "markdown",
@@ -64,6 +66,14 @@ const _FL_PREVIEW_KINDS = {
 const _FL_EDIT_EXTS = new Set(["md", "txt", "csv", "log", "json"]);
 const _FL_EDIT_SAVED = "Saved.";
 const _FL_EDIT_DISCARD = "Discard your changes?";
+// Videos the browser may play from the original while no copy has been made.
+const _FL_NATIVE_VIDEO_EXTS = new Set(["mp4", "m4v", "webm", "mov"]);
+const _FL_VIDEO_MESSAGES = {
+  waiting: "Your browser can't play this video yet. Download it to watch in VLC.",
+  converting: "The copy your browser can play is being made now. Try again shortly, or download it to watch in VLC.",
+  failed: "This video couldn't be converted. Download it to watch in VLC.",
+};
+const _FL_VIDEO_CHECK_FAILED = "The video could not be checked.";
 // Toolbar buttons for Markdown: label, tooltip, text before, placeholder, text after, and whether it starts a line.
 const _FL_MD_TOOLS = [
   { label: "B", title: "Bold", before: "**", sample: "bold", after: "**" },
@@ -780,12 +790,10 @@ function _flOpenFile(entry) {
     img.src = inlineUrl;
     img.alt = entry.name;
     body.append(img);
-  } else if (kind === "video" || kind === "audio") {
-    const media = document.createElement(kind);
-    media.controls = true;
-    media.preload = "metadata";
-    media.src = inlineUrl;
-    body.append(media);
+  } else if (kind === "video") {
+    _flPreviewVideo(entry, inlineUrl, body);
+  } else if (kind === "audio") {
+    body.append(_flPlayer(kind, inlineUrl));
   } else if (kind === "pdf") {
     const frame = document.createElement("iframe");
     frame.src = inlineUrl;
@@ -799,10 +807,50 @@ function _flOpenFile(entry) {
   document.getElementById("fl-preview").showModal();
 }
 
+function _flPlayer(kind, url) {
+  const media = document.createElement(kind);
+  media.controls = true;
+  media.preload = "metadata";
+  media.src = url;
+  return media;
+}
+
+// Plays the converted copy when there is one, else the original if the browser can, else says why not.
+async function _flPreviewVideo(entry, originalUrl, body) {
+  const note = document.createElement("p");
+  note.className = "cl-muted";
+  note.textContent = "Loading…";
+  body.append(note);
+  const open = document.getElementById("fl-preview-open");
+  open.hidden = true;
+  const query = "?path=" + encodeURIComponent(entry.path);
+  let state = "";
+  try {
+    const res = await fetch("/api/files/video" + query);
+    if (res.ok) state = (await res.json()).state;
+  } catch (_) {
+    /* reported below */
+  }
+  if (!body.contains(note)) return; // closed, or another file opened
+  let url = "";
+  if (state === "ready") url = "/api/files/video/play" + query;
+  // "converting" and "failed" mean the original is known not to play.
+  else if ((state === "native" || state === "waiting") && _FL_NATIVE_VIDEO_EXTS.has(_flExt(entry.name))) url = originalUrl;
+  if (url) {
+    open.href = url;
+    open.hidden = false;
+    body.replaceChildren(_flPlayer("video", url));
+  } else {
+    note.textContent = _FL_VIDEO_MESSAGES[state] || _FL_VIDEO_CHECK_FAILED;
+  }
+}
+
 // Points the preview dialog's title and links at *entry* and returns its emptied body.
 function _flPrepareDialog(entry) {
   document.getElementById("fl-preview-title").textContent = entry.name;
-  document.getElementById("fl-preview-open").href = _flDownloadUrl(entry.path, true);
+  const open = document.getElementById("fl-preview-open");
+  open.href = _flDownloadUrl(entry.path, true);
+  open.hidden = false;
   document.getElementById("fl-preview-download").href = _flDownloadUrl(entry.path, false);
   const body = document.getElementById("fl-preview-body");
   body.replaceChildren();

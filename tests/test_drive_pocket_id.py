@@ -17,6 +17,7 @@ from meshtastic import channel_pb2
 
 from web.drive_homes import DriveHomes
 from web.file_browser import FileBrowser
+from web.video_copies import VideoCopies
 from web.web_server import WebServer
 
 DRIVE: str = "https://drive.omalleyland.com"
@@ -119,6 +120,26 @@ class DrivePocketIdTests(unittest.TestCase):
         self.assertEqual(self._write("/api/files/folder", {"path": "", "name": "mine"}).status_code, 200)
         self.assertTrue(os.path.isdir(os.path.join(self.dir, "donn", "mine")))
         self.assertTrue(os.path.isfile(os.path.join(self.dir, "bob", "secret.txt")))
+
+    def test_user_cannot_play_videos_outside_their_home_folder(self) -> None:
+        copies: VideoCopies = VideoCopies(os.path.join(self.dir, ".files-playable"))
+        self.server._videos = copies
+        for folder in ("donn", "bob", "musings"):
+            os.makedirs(os.path.join(self.dir, folder))
+            source: str = os.path.join(self.dir, folder, "video.mp4")
+            with open(source, "wb") as f:
+                f.write(folder.encode())
+            os.makedirs(copies.folder, exist_ok=True)
+            with open(copies.copy_path(copies.key(source)), "wb") as f:
+                f.write(b"converted copy")
+        self._finish()
+        for route in ("/api/files/video", "/api/files/video/play"):
+            with self.client.get(f"{route}?path=video.mp4", base_url=DRIVE) as reply:
+                self.assertEqual(reply.status_code, 200, route)
+            for path in ("../bob/video.mp4", "bob/video.mp4", "../musings/video.mp4", "musings/video.mp4"):
+                self.assertEqual(
+                    self.client.get(f"{route}?path={path}", base_url=DRIVE).status_code, 404, f"{route} {path}"
+                )
 
     def test_admin_group_sees_everything_and_changes_homes(self) -> None:
         self._other_users_file()

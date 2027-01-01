@@ -297,6 +297,9 @@ from common.constants import (
     _FILES_ROOT_SUBDIR,
     _FILES_SANDBOX_CSP,
     _FILES_ZIP_DISPOSITION,
+    _VIDEO_COPIES_SUBDIR,
+    _VIDEO_EXTENSIONS,
+    _VIDEO_STATE_READY,
     _FILES_ZIP_MIME,
     _FILES_SEARCH_MIN_CHARS,
     _FILES_SEARCH_TOO_SHORT,
@@ -417,6 +420,10 @@ from web.claude_runner import ClaudeRunner  # noqa: E402  (after the reload on p
 from web.storage_scanner import StorageScanner, drive_mount_path  # noqa: E402  (after the reload on purpose)
 from web.drive_storage import DriveStorage  # noqa: E402
 from web.file_browser import FileBrowser  # noqa: E402  (after the reload on purpose)
+import web.video_copies as _video_copies_module  # noqa: E402
+
+importlib.reload(_video_copies_module)
+from web.video_copies import VideoCopies  # noqa: E402  (after the reload on purpose)
 from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
 from web.reminder_store import ReminderStore  # noqa: E402  (after the reload on purpose)
 from web.musings_agent_client import MusingsAgentClient  # noqa: E402  (after the reload on purpose)
@@ -738,6 +745,7 @@ class WebServer:
         self._file_manager = FileManager(
             self._files, os.path.join(files_drive, _FILES_TRASH_SUBDIR), os.path.join(files_drive, _FILES_UPLOADS_SUBDIR)
         )
+        self._videos = VideoCopies(os.path.join(files_drive, _VIDEO_COPIES_SUBDIR))
         self._drive_users = DriveUserStore(os.path.join(data_dir, _DRIVE_USERS_FILE))
         self._drive_homes = DriveHomes(
             self._files, os.path.join(files_drive, _FILES_TRASH_SUBDIR), os.path.join(files_drive, _FILES_UPLOADS_SUBDIR)
@@ -2040,6 +2048,46 @@ class WebServer:
         response.headers["X-Content-Type-Options"] = _FILES_NOSNIFF
         return response
 
+    def _open_drive_file(self) -> tuple[str | None, tuple[Response, int] | None]:
+        """The file named by the request's ``path``, if the signed-in browser may read it.
+
+        Returns:
+            Its absolute path and None, or None and the reply that refuses the request.
+        """
+        path: str | None = None
+        space: DriveHomeSpace | None = None
+        refusal: tuple[Response, int] | None = None
+        if not self._has_file_access():
+            refusal = self._file_access_auth_error()
+        else:
+            space, refusal = self._open_drive()
+        if space is not None:
+            path = space.browser.file_path(request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings())
+            if path is None:
+                refusal = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
+        return path, refusal
+
+    def _open_drive_video(self) -> tuple[str | None, tuple[Response, int] | None]:
+        """The copies' name for the video named by the request, if the signed-in browser may read it.
+
+        Returns:
+            The key (empty until the converter has named the video) and None, or None and
+            the reply that refuses the request.
+        """
+        key: str | None = None
+        path: str | None
+        refusal: tuple[Response, int] | None
+        path, refusal = self._open_drive_file()
+        if path is not None:
+            if os.path.splitext(path)[1].lower() in _VIDEO_EXTENSIONS:
+                try:
+                    key = self._videos.known_key(path)
+                except OSError:
+                    key = None
+            if key is None:
+                refusal = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
+        return key, refusal
+
     def _open_drive_for_change(self) -> tuple[DriveHomeSpace | None, tuple[Response, int] | None]:
         """Like ``_open_drive``, for a change on the Files page.
 
@@ -3012,20 +3060,32 @@ class WebServer:
 
         @self._app.route("/api/files/download", methods=["GET"])
         def api_files_download() -> Response | tuple[Response, int]:
-            space: DriveHomeSpace | None = None
-            result: Response | tuple[Response, int] | None = None
-            if not self._has_file_access():
-                result = self._file_access_auth_error()
-            else:
-                space, result = self._open_drive()
-            if space is not None:
-                path: str | None = space.browser.file_path(
-                    request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings()
-                )
-                if path is None:
+            path: str | None
+            result: Response | tuple[Response, int] | None
+            path, result = self._open_drive_file()
+            if path is not None:
+                result = self._file_response(path, request.args.get(_FILES_QUERY_INLINE) == _FILES_QUERY_TRUE)
+            return result
+
+        @self._app.route("/api/files/video", methods=["GET"])
+        def api_files_video() -> Response | tuple[Response, int]:
+            key: str | None
+            result: Response | tuple[Response, int] | None
+            key, result = self._open_drive_video()
+            if key is not None:
+                result = self._no_store(jsonify({"state": self._videos.state(key)}))
+            return result
+
+        @self._app.route("/api/files/video/play", methods=["GET"])
+        def api_files_video_play() -> Response | tuple[Response, int]:
+            key: str | None
+            result: Response | tuple[Response, int] | None
+            key, result = self._open_drive_video()
+            if key is not None:
+                if self._videos.state(key) != _VIDEO_STATE_READY:
                     result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
                 else:
-                    result = self._file_response(path, request.args.get(_FILES_QUERY_INLINE) == _FILES_QUERY_TRUE)
+                    result = self._file_response(self._videos.copy_path(key), True)
             return result
 
         @self._app.route("/api/files/zip", methods=["GET"])

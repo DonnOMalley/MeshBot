@@ -915,6 +915,7 @@ _MUSING_WIDGET_STARTED: str = "[WIP] "
 # Musings shown; the key to the symbols takes one more line.
 _MUSING_WIDGET_LINES: int = 7
 _MUSING_WIDGET_EMPTY: str = "No open musings."
+_MUSING_WIDGET_TITLE: str = "OL Musings"
 # endregion App API
 
 # region Speech to text
@@ -1301,6 +1302,86 @@ _FILES_ERR_NOT_EDITABLE: str = "That kind of file can't be edited here."
 _FILES_ERR_EDIT_TOO_BIG: str = "That file is too big to edit here."
 _FILES_ERR_NOT_FILE: str = "That is not a file."
 # endregion Files
+
+# region Video playback
+# Browser-friendly copies of videos, kept outside Files/ and safe to delete (they are made again).
+_VIDEO_COPIES_SUBDIR: str = f"{_DRIVE_CONTENT_SUBDIR}/.files-playable"
+# Keep in step with the "video" entries of _FL_PREVIEW_KINDS in files.js.
+_VIDEO_EXTENSIONS: frozenset[str] = frozenset(
+    {".mp4", ".m4v", ".webm", ".mov", ".avi", ".mpg", ".mpeg", ".wmv", ".3gp", ".mkv"}
+)
+# A copy is named for the size plus this much from each end of its source, so renaming or moving a video keeps its copy.
+# The index from a video to its name, and a file still being written.
+_VIDEO_INDEX_SUFFIX: str = ".key"
+_VIDEO_NEW_SUFFIX: str = ".new"
+_VIDEO_COPY_SUFFIX: str = ".mp4"
+_VIDEO_PART_SUFFIX: str = ".part.mp4"
+_VIDEO_NATIVE_SUFFIX: str = ".native"
+_VIDEO_FAILED_SUFFIX: str = ".failed"
+# A part file untouched for this long was left by a conversion that stopped.
+_VIDEO_PART_STALE_SECONDS: float = 300.0
+_VIDEO_STATE_READY: str = "ready"
+_VIDEO_STATE_NATIVE: str = "native"
+_VIDEO_STATE_CONVERTING: str = "converting"
+_VIDEO_STATE_FAILED: str = "failed"
+_VIDEO_STATE_WAITING: str = "waiting"
+
+# What browsers play as it is, by file extension.
+_VIDEO_NATIVE_CONTAINERS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    ".mp4": (frozenset({"h264", "vp9", "av1"}), frozenset({"aac", "mp3", "opus"})),
+    ".m4v": (frozenset({"h264"}), frozenset({"aac", "mp3"})),
+    ".mov": (frozenset({"h264"}), frozenset({"aac", "mp3"})),
+    ".webm": (frozenset({"vp8", "vp9", "av1"}), frozenset({"opus", "vorbis"})),
+}
+_VIDEO_PIXEL_FORMATS: frozenset[str] = frozenset({"yuv420p", "yuvj420p"})
+_VIDEO_COPYABLE_VIDEO: str = "h264"
+_VIDEO_COPYABLE_AUDIO: frozenset[str] = frozenset({"aac", "mp3"})
+# Uploads are untrusted: ffmpeg may only read local files, in real video containers (no playlists).
+_VIDEO_INPUT_LIMITS: tuple[str, ...] = (
+    "-protocol_whitelist", "file", "-format_whitelist", "mov,avi,mpeg,mpegvideo,asf,matroska",
+)
+_VIDEO_FFPROBE: str = "ffprobe"
+_VIDEO_FFMPEG: str = "ffmpeg"
+_VIDEO_PROBE_ARGS: tuple[str, ...] = ("-v", "error", "-show_streams", "-of", "json")
+_VIDEO_FFMPEG_ARGS: tuple[str, ...] = ("-hide_banner", "-v", "error", "-nostdin", "-y", "-fflags", "+genpts")
+# Deinterlaces only frames marked interlaced (camcorder tapes) and makes both sides even.
+_VIDEO_FILTER: str = "bwdif=mode=send_frame:deint=interlaced,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p"
+_VIDEO_ENCODE_ARGS: tuple[str, ...] = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "23")
+# Bitrate caps: tape noise compresses badly, so standard definition is held near 1 GB an hour.
+_VIDEO_SD_MAX_HEIGHT: int = 576
+_VIDEO_SD_RATE_ARGS: tuple[str, ...] = ("-maxrate", "2500k", "-bufsize", "5000k")
+_VIDEO_HD_RATE_ARGS: tuple[str, ...] = ("-maxrate", "8000k", "-bufsize", "16000k")
+_VIDEO_AUDIO_ARGS: tuple[str, ...] = ("-c:a", "aac", "-b:a", "160k")
+_VIDEO_OUTPUT_ARGS: tuple[str, ...] = ("-movflags", "+faststart")
+_VIDEO_PROBE_TIMEOUT_SECONDS: float = 120.0
+_VIDEO_CONVERT_TIMEOUT_SECONDS: float = 12 * 3600.0
+# Conversion stops while the drive has less free space than this.
+_VIDEO_MIN_FREE_BYTES: int = 10 * 1000 ** 3
+# A file changed more recently than this may still be arriving.
+_VIDEO_SETTLE_SECONDS: float = 60.0
+_VIDEO_SCAN_SECONDS: float = 60.0
+_VIDEO_ERROR_KEEP_CHARS: int = 2000
+# How often the free space is looked at while ffmpeg runs.
+_VIDEO_WATCH_SECONDS: float = 5.0
+_VIDEO_NO_PICTURE: str = "No picture to convert."
+# Failures that say nothing about the video, which is tried again after this long.
+_VIDEO_RETRY_SECONDS: float = 3600.0
+# The wait doubles with each failure, up to this.
+_VIDEO_RETRY_MAX_SECONDS: float = 24 * 3600.0
+_VIDEO_NO_SPACE_ERROR: str = "No space left on device"
+_VIDEO_PASSING_ERRORS: tuple[str, ...] = (_VIDEO_NO_SPACE_ERROR, "Input/output error", "Cannot allocate memory")
+# A video whose copy filled the drive waits until there is this much more room than it had.
+_VIDEO_MORE_SPACE_BYTES: int = 1000 ** 3
+_VIDEO_STOPPED_EXIT_CODE: int = 255
+_VIDEO_LOG_FORMAT: str = "%(message)s"
+_VIDEO_LOG_NO_FFMPEG: str = "ffmpeg and ffprobe are needed: sudo apt install ffmpeg"
+_VIDEO_LOG_CONVERTING: str = "Converting {path}"
+_VIDEO_LOG_DONE: str = "Converted {path} in {seconds:.0f}s"
+_VIDEO_LOG_FAILED: str = "Could not convert {path}: {error}"
+_VIDEO_LOG_NO_ROOM: str = "Not enough free space to convert {path} yet"
+_VIDEO_LOG_SPACE: str = "Not converting: the drive has less than {gigabytes} GB free."
+_VIDEO_LOG_ERROR: str = "Video scan failed: {error}"
+# endregion Video playback
 
 # region Survival Tips
 _SURVIVAL_TIPS_FILE: str = "survival/tips.json"

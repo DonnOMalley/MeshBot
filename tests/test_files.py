@@ -18,9 +18,11 @@ from flask.testing import FlaskClient
 from meshtastic import channel_pb2
 
 from web.web_server import WebServer  # first: it reloads web.file_browser on import
+from common.constants import _VIDEO_EXTENSIONS
 from web.file_action_error import FileActionError
 from web.file_browser import FileBrowser
 from web.file_manager import FileManager
+from web.video_copies import VideoCopies
 
 USERNAME: str = "donn"
 PASSWORD: str = "admin only"
@@ -179,6 +181,40 @@ class FilesPageTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/files?path=../secret").status_code, 404)
         self.assertEqual(self.client.get("/api/files/search?q=roster").get_json()["total"], 1)
         self.assertEqual(self.client.get("/api/files/search?q=r").status_code, 400)
+
+    def test_video_plays_from_its_copy_once_there_is_one(self) -> None:
+        copies: VideoCopies = VideoCopies(os.path.join(self.dir, ".files-playable"))
+        self.server._videos = copies
+        for url in ("/api/files/video?path=video.mp4", "/api/files/video/play?path=video.mp4"):
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        self._sign_in()
+        _member_sign_in(self.server, self.client, self.config_path, full_access=True)
+        self.assertEqual(self.client.get("/api/files/video?path=video.mp4").get_json(), {"state": "waiting"})
+        self.assertEqual(self.client.get("/api/files/video/play?path=video.mp4").status_code, 404)
+        _write(copies.copy_path(copies.key(os.path.join(self.root, "video.mp4"))), b"converted copy")
+        self.assertEqual(self.client.get("/api/files/video?path=video.mp4").get_json(), {"state": "ready"})
+        res = self.client.get("/api/files/video/play?path=video.mp4", headers={"Range": "bytes=0-8"})
+        self.assertEqual((res.status_code, res.data), (206, b"converted"))
+        self.assertEqual(res.headers["Content-Type"], "video/mp4")
+        self.assertEqual(res.headers["Cache-Control"], "private, no-store")
+        res.close()
+        # Each refused file exists and has a ready copy, so only the check under test can refuse it.
+        outside: str = os.path.join(self.dir, "secret", "secret.mp4")
+        _write(outside, b"outside video")
+        os.symlink(outside, os.path.join(self.root, "link_video.mp4"))
+        for source in (outside, os.path.join(self.root, "photo.png")):
+            _write(copies.copy_path(copies.key(source)), b"converted copy")
+        for route in ("/api/files/video", "/api/files/video/play"):
+            for path in ("photo.png", "../secret/secret.mp4", "link_video.mp4", "nope.mp4"):
+                self.assertEqual(self.client.get(f"{route}?path={path}").status_code, 404, f"{route} {path}")
+            with patch.object(copies, "known_key", side_effect=OSError):
+                self.assertEqual(self.client.get(f"{route}?path=video.mp4").status_code, 404, route)
+
+    def test_video_types_match_between_page_and_server(self) -> None:
+        script: str = self.client.get("/static/files.js").get_data(as_text=True)
+        kinds: str = script[script.index("const _FL_PREVIEW_KINDS"):script.index("const _FL_EDIT_EXTS")]
+        listed: set[str] = {"." + e for e in re.findall(r'"?(\w+)"?: "video"', kinds)}
+        self.assertEqual(listed, set(_VIDEO_EXTENSIONS))
 
     def test_download_headers(self) -> None:
         self._sign_in()
