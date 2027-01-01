@@ -39,7 +39,7 @@ class ChatLockTests(unittest.TestCase):
 
     def _set_password(self, password: str) -> None:
         with open(self.config_path, "w", encoding="utf-8") as f:
-            f.write(f"[meshbot]\nChatPassword = {password}\nEventsPasscode = events-code\n"
+            f.write(f"[meshbot]\nChatPassword = {password}\n"
                     "AdminUsername = boss\nAdminPassword = admin-code\n")
 
     def _unlock(self, password: str = PASSWORD):
@@ -97,7 +97,6 @@ class ChatLockTests(unittest.TestCase):
     def test_lockouts_are_per_visitor_address(self) -> None:
         tries = (
             ("/api/chat-unlock", {"json": {"password": "nope"}}, {"json": {"password": PASSWORD}}, 200),
-            ("/api/events/auth", {"json": {"passcode": "nope"}}, {"json": {"passcode": "events-code"}}, 200),
             ("/admin/login", {"data": {"username": "boss", "password": "nope"}},
              {"data": {"username": "boss", "password": "admin-code"}}, 302),
         )

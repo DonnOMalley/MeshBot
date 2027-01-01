@@ -636,14 +636,23 @@ _EVENTS_RECURRENCE_LABELS: dict[str, str] = {
     "monthly": "Monthly",
     "yearly": "Yearly",
 }
-_EVENTS_PASSCODE_CONFIG_KEY: str = "EventsPasscode"
-_EVENTS_SESSION_EDITOR_KEY: str = "events_editor"
-_EVENTS_AUTH_MAX_FAILURES: int = 5
-_EVENTS_AUTH_WINDOW_SECONDS: float = 900.0
-_EVENTS_AUTH_REQUIRED: str = "Organizer sign-in required to add, edit or delete events."
-_EVENTS_AUTH_DISABLED: str = "Event editing is turned off. Set EventsPasscode in meshbot.config to turn it on."
-_EVENTS_AUTH_WRONG: str = "That passcode is not right."
-_EVENTS_AUTH_LOCKED: str = "Too many wrong passcodes. Try again in {minutes} minute(s)."
+_PASSWORD_MAX_FAILURES: int = 5
+_PASSWORD_WINDOW_SECONDS: float = 900.0
+_PASSWORD_LOCKED: str = "Too many wrong passwords. Try again in {minutes} minute(s)."
+_EVENTS_SIGN_IN_REQUIRED: str = "Sign in as a Selbtoria member to add or change events."
+_EVENTS_NOT_YOURS: str = "Only the member who added this event, or an admin, can do that."
+_EVENTS_ADMIN_ONLY: str = "Only an admin can approve events."
+# Sent by the Events page with every change. Another site, subdomains included, cannot send it.
+_EVENTS_API_PREFIX: str = "/api/events"
+_EVENTS_WRITE_HEADER: str = "X-MeshBot-Events"
+_EVENTS_WRITE_HEADER_VALUE: str = "1"
+_EVENTS_ERR_WRITE_HEADER: str = "This change must come from the Events page."
+_READ_ONLY_METHODS: tuple[str, ...] = ("GET", "HEAD", "OPTIONS")
+_EVENTS_ERR_NOT_FOUND: str = "Event not found."
+# Reminder left for the admin when a member adds an event, so it can be moderated.
+_EVENTS_REMINDER_TEXT: str = 'Check the new Selbtoria event "{name}", added by {who}.'
+_EVENTS_REMINDER_FAILED_LOG: str = "Could not add a reminder for a new event: %s"
+_EVENTS_REMINDER_UNKNOWN_MEMBER: str = "a member"
 # How often expired wrong-try records are cleared from memory.
 _LIMITER_PURGE_SECONDS: float = 60.0
 # Visitor addresses behind the Caddy and Cloudflare proxies (cloudflare.com/ips).
@@ -681,7 +690,6 @@ _CHAT_UNLOCK_SESSION_KEY: str = "chat_unlocked"
 _CHAT_LOCKED: str = "This channel is locked. Enter its password on the Chat page first."
 _CHAT_UNLOCK_DISABLED: str = "This channel can't be opened here because no ChatPassword is set."
 _CHAT_UNLOCK_WRONG: str = "That password is not right."
-_CHAT_UNLOCK_LOCKED_OUT: str = "Too many wrong passwords. Try again in {minutes} minute(s)."
 # Claude sessions page (/claude): read-only view of Claude Code sessions on this computer.
 _CLAUDE_HOME_DIR: str = "~/.claude"
 _CLAUDE_PINS_FILE: str = "claude_pins.json"
@@ -1176,13 +1184,8 @@ _CLAUDE_USAGE_TIMEOUT_SECONDS: float = 10.0
 _CLAUDE_USAGE_ERR_NO_LOGIN: str = "Claude Code is not signed in on this computer."
 _CLAUDE_USAGE_ERR_EXPIRED: str = "The Claude sign-in has expired. Run claude once to refresh it."
 _CLAUDE_USAGE_ERR_FETCH: str = "Claude usage could not be read right now."
-_EVENTS_SUBMIT_MAX_PER_WINDOW: int = 5
-_EVENTS_SUBMIT_WINDOW_SECONDS: float = 3600.0
-_EVENTS_SUBMIT_LIMITED: str = "Too many event submissions from this connection. Try again in {minutes} minute(s)."
-_EVENTS_SUBMIT_DISABLED: str = "Event submissions are turned off right now."
-_EVENTS_SUBMIT_ENDED: str = "This event has already ended. Only upcoming or current events can be submitted."
 _EVENTS_NOT_APPROVED: str = "This event has not been approved yet."
-_EVENTS_PHOTOS_CLOSED: str = "Photos can only be added while the event is happening (organizers can also add them afterwards)."
+_EVENTS_PHOTOS_CLOSED: str = "Photos can only be added while the event is happening (the member who added the event, or an admin, can also add them afterwards)."
 _EVENTS_DECRYPTION_ERROR: str = (
     "[EVENTS] Failed to decrypt {file}. "
     "Verify that --EncryptionKey matches the value used when the file was created."

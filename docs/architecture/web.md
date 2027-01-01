@@ -42,7 +42,7 @@ mini-map. The full node table is only on `/nodes`.
 | Sign-in and profile | `/profile` | `/oidc/login`, `/oidc/callback`, `/oidc/logout`, `/admin/login`, `/admin/logout` | Nothing to start; profile needs a sign-in |
 | Mesh | `/mesh`, `/nodes`, `/map`, `/settings` | `/api/nodes`, `/api/map-nodes`, `/api/favorites`, `/api/trace`, `/api/settings`, `/api/channel*`, `/tiles` | Mesh access |
 | Chat | `/chat`, `/dm` | `/api/history/<channel>`, `/api/chat-*`, `/api/send`, `/api/dm`, `/api/web-user` | Mesh access; the bot channel also needs the chat password |
-| Events | `/events` | `/api/events*`, `/events/<id>/...` | Mesh access; publish and edit also need the organizer passcode |
+| Events | `/events` | `/api/events*`, `/events/<id>/...` | Mesh access; adding needs a Selbtoria or admin sign-in, changing needs the creator or an admin |
 | Mesh admin | `/mesh-admin/login`, Purge on `/nodes` | `/mesh-admin/logout`, `/api/mesh-admin/*` | Mesh access, plus the mesh admin login or site admin |
 | Drive | `/files` | `/api/files*`, `/drive/login`, `/drive/logout`, `/drive/oidc/*`, `/drive/signed-out` | Drive sign-in or site admin |
 | Administration | `/admin`, `/console`, `/storage` | `/api/console`, `/api/storage*`, `/api/pihole` | Site admin |

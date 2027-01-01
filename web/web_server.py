@@ -209,30 +209,31 @@ from common.constants import (
     _LOG_DIR,
     _CONFIG_SECTION,
     _DEFAULT_CONFIG_FILE,
-    _EVENTS_AUTH_DISABLED,
     _CHAT_LOCKED,
     _HEADER_CLOUDFLARE_IP,
     _HEADER_FORWARDED_FOR,
     _PACKET_KEY_CLIENT_IP,
     _CHAT_PASSWORD_CONFIG_KEY,
     _CHAT_UNLOCK_DISABLED,
-    _CHAT_UNLOCK_LOCKED_OUT,
     _CHAT_UNLOCK_SESSION_KEY,
     _CHAT_UNLOCK_WRONG,
-    _EVENTS_AUTH_LOCKED,
-    _EVENTS_AUTH_MAX_FAILURES,
-    _EVENTS_AUTH_REQUIRED,
-    _EVENTS_AUTH_WINDOW_SECONDS,
-    _EVENTS_AUTH_WRONG,
-    _EVENTS_PASSCODE_CONFIG_KEY,
-    _EVENTS_SESSION_EDITOR_KEY,
+    _PASSWORD_LOCKED,
+    _PASSWORD_MAX_FAILURES,
+    _PASSWORD_WINDOW_SECONDS,
+    _READ_ONLY_METHODS,
     _EVENTS_NOT_APPROVED,
+    _EVENTS_ADMIN_ONLY,
+    _EVENTS_API_PREFIX,
+    _EVENTS_ERR_WRITE_HEADER,
+    _EVENTS_ERR_NOT_FOUND,
+    _EVENTS_WRITE_HEADER,
+    _EVENTS_WRITE_HEADER_VALUE,
+    _EVENTS_NOT_YOURS,
     _EVENTS_PHOTOS_CLOSED,
-    _EVENTS_SUBMIT_DISABLED,
-    _EVENTS_SUBMIT_ENDED,
-    _EVENTS_SUBMIT_LIMITED,
-    _EVENTS_SUBMIT_MAX_PER_WINDOW,
-    _EVENTS_SUBMIT_WINDOW_SECONDS,
+    _EVENTS_REMINDER_TEXT,
+    _EVENTS_REMINDER_FAILED_LOG,
+    _EVENTS_REMINDER_UNKNOWN_MEMBER,
+    _EVENTS_SIGN_IN_REQUIRED,
     _EVENTS_IMAGE_EXTENSIONS,
     _EVENTS_MEDIA_DRIVE_LABEL,
     _EVENTS_MEDIA_EVENTS_SUBDIR,
@@ -243,7 +244,6 @@ from common.constants import (
     _EVENTS_MAX_PHOTOS_PER_UPLOAD,
     _EVENTS_MAX_UPLOAD_BYTES,
     _EVENTS_STATUS_ACTIVE,
-    _EVENTS_STATUS_PAST,
     _EVENTS_SUBDIR,
     _EVENTS_UPLOADER_MAX_LEN,
 )
@@ -429,6 +429,7 @@ importlib.reload(_video_copies_module)
 from web.video_copies import VideoCopies  # noqa: E402  (after the reload on purpose)
 from web.musings_reader import MusingsReader  # noqa: E402  (after the reload on purpose)
 from web.reminder_store import ReminderStore  # noqa: E402  (after the reload on purpose)
+from web.reminder_store_error import ReminderStoreError  # noqa: E402
 from web.musings_agent_client import MusingsAgentClient  # noqa: E402  (after the reload on purpose)
 from web.musings_api import MusingsApi  # noqa: E402  (after the reload on purpose)
 from web.app_api import AppApi  # noqa: E402  (after the reload on purpose)
@@ -598,8 +599,8 @@ class WebServer:
     _fernet_key: bytes | None
     _favorites: set[str]
     _event_store: EventStore
+    _reminders: ReminderStore
     _config_file: str
-    _events_limiter: AttemptLimiter
     _login_limiter: AttemptLimiter
     _chat_limiter: AttemptLimiter
     _mfa_limiter: AttemptLimiter
@@ -616,7 +617,6 @@ class WebServer:
     _pihole: PiholeClient
     _files: FileBrowser
     _file_manager: FileManager
-    _submission_limiter: AttemptLimiter
     _pending_web_traces: dict[str, tuple[dict, float]]
     _port: int
     _tile_cache: TileCache
@@ -678,8 +678,8 @@ class WebServer:
                             endpoint serve live bot console output.
             hide_secondary_channels: When True, secondary channels are hidden from
                                      the chat, dashboard, and settings pages.
-            config_file: The bot's config file. ``EventsPasscode`` is read from it
-                         on each check, so changing it needs no restart.
+            config_file: The bot's config file. Web passwords and sign-in clients are
+                         read from it on each check, so changing one needs no restart.
         """
         self._bot_name = bot_name
         self._bot_description = bot_description
@@ -713,9 +713,10 @@ class WebServer:
             extra_dirs=extra_dirs,
         )
         self._config_file = config_file
+        self._reminders = ReminderStore(os.path.join(data_dir, _REMINDERS_SUBDIR), self._fernet_key)
         self._app_api = AppApi(
             lambda: self._config_passcode(_APP_API_TOKEN_CONFIG_KEY),
-            ReminderStore(os.path.join(data_dir, _REMINDERS_SUBDIR), self._fernet_key),
+            self._reminders,
             Transcriber(lambda: self._config_passcode(_SPEECH_PYTHON_CONFIG_KEY)),
             MusingsApi(
                 lambda: self._config_passcode(_MUSINGS_FOLDER_CONFIG_KEY),
@@ -724,9 +725,8 @@ class WebServer:
                 ),
             ),
         )
-        self._events_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
-        self._login_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
-        self._chat_limiter = AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+        self._login_limiter = AttemptLimiter(_PASSWORD_MAX_FAILURES, _PASSWORD_WINDOW_SECONDS)
+        self._chat_limiter = AttemptLimiter(_PASSWORD_MAX_FAILURES, _PASSWORD_WINDOW_SECONDS)
         self._mfa_limiter = AttemptLimiter(_MFA_SUBMIT_MAX_PER_WINDOW, _MFA_SUBMIT_WINDOW_SECONDS)
         self._mfa_sessions = MfaSessions()
         self._claude_reader = ClaudeSessionReader(_CLAUDE_HOME_DIR)
@@ -754,7 +754,6 @@ class WebServer:
             self._files, os.path.join(files_drive, _FILES_TRASH_SUBDIR), os.path.join(files_drive, _FILES_UPLOADS_SUBDIR)
         )
         self._pihole = PiholeClient()
-        self._submission_limiter = AttemptLimiter(_EVENTS_SUBMIT_MAX_PER_WINDOW, _EVENTS_SUBMIT_WINDOW_SECONDS)
         self._pending_web_traces = {}
         self._chat_history = chat_history
         self._console_logger = console_logger
@@ -1127,10 +1126,6 @@ class WebServer:
         """Reads passcode *key* from the config file; None when unset or unreadable."""
         return ConfigReader.value(self._config_file, key)
 
-    def _events_passcode(self) -> str | None:
-        """Reads ``EventsPasscode`` from the config file; None when unset or unreadable."""
-        return self._config_passcode(_EVENTS_PASSCODE_CONFIG_KEY)
-
     def _admin_login(self) -> tuple[str, str] | None:
         """Reads ``AdminUsername``/``AdminPassword`` from the config file; None unless both are set."""
         username: str | None = self._config_passcode(_ADMIN_USERNAME_CONFIG_KEY)
@@ -1239,15 +1234,16 @@ class WebServer:
         """True when this browser session signed in to MeshBot as a member of the O'MalleyLand group."""
         return self._has_pocket_id_session(self._meshbot_app) and bool(session[self._meshbot_app.session_key].get("omalley_land"))
 
+    def _is_selbtoria_member(self) -> bool:
+        """True when this browser session signed in to MeshBot as a member of the Selbtoria group."""
+        return self._has_pocket_id_session(self._meshbot_app) and bool(session[self._meshbot_app.session_key].get("selbtoria"))
+
     def _has_mesh_events_access(self) -> bool:
         """True when this browser session may use the Mesh and Events menus.
 
         Members of the Selbtoria group may, and so may anyone with the full view.
         """
-        return self._has_full_view() or (
-            self._has_pocket_id_session(self._meshbot_app)
-            and bool(session[self._meshbot_app.session_key].get("selbtoria"))
-        )
+        return self._has_full_view() or self._is_selbtoria_member()
 
     def _has_full_view(self) -> bool:
         """True when this browser session may see every page of the main site.
@@ -1382,6 +1378,7 @@ class WebServer:
                 "selbtoria": isinstance(groups, list) and _SELBTORIA_GROUP in [str(g).casefold() for g in groups],
             }
             if app.session_key == _MESHBOT_SESSION_KEY:
+                session[app.session_key]["subject"] = str(claims.get("sub") or "")
                 session[app.session_key]["profile"] = {
                     **{key: str(claims[key]) for key in _MESHBOT_PROFILE_CLAIMS if claims.get(key)},
                     "groups": sorted(str(g) for g in groups) if isinstance(groups, list) else [],
@@ -1591,7 +1588,7 @@ class WebServer:
             pass_ok: bool = hmac.compare_digest(password.encode("utf-8"), login[1].encode("utf-8"))
             wait: float = limiter.attempt(self._client_ip(), user_ok and pass_ok)
             if wait > 0:
-                error, status = _EVENTS_AUTH_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
+                error, status = _PASSWORD_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
             elif user_ok and pass_ok:
                 on_success(login)
                 result = redirect(target)
@@ -1856,7 +1853,7 @@ class WebServer:
         return response
 
     @staticmethod
-    def _passcode_fingerprint(passcode: str, purpose: str = "meshbot-events:") -> str:
+    def _passcode_fingerprint(passcode: str, purpose: str) -> str:
         """Value kept in the session cookie; changes when the passcode changes."""
         return hashlib.sha256((purpose + passcode).encode("utf-8")).hexdigest()[:32]
 
@@ -1894,27 +1891,54 @@ class WebServer:
         opened: bool = unlocked and channel_name.lower() == self._channel_name.lower()
         return channel_name.lower() != CHANNEL_NAME_PRIMARY and not opened
 
-    def _is_events_editor(self) -> bool:
-        """True when this browser session signed in with the current passcode."""
-        passcode: str | None = self._events_passcode()
-        stored: str = str(session.get(_EVENTS_SESSION_EDITOR_KEY, ""))
-        return passcode is not None and bool(stored) and hmac.compare_digest(stored, self._passcode_fingerprint(passcode))
+    def _member_subject(self) -> str:
+        """Pocket ID user ID of the signed-in Selbtoria member; "" for anyone else."""
+        subject: str = ""
+        if self._is_selbtoria_member():
+            subject = str(session[self._meshbot_app.session_key].get("subject", ""))
+        return subject
+
+    def _can_create_events(self) -> bool:
+        """True for an admin or a signed-in Selbtoria member."""
+        return self._is_admin() or bool(self._member_subject())
+
+    def _can_manage_event(self, event: dict) -> bool:
+        """True when this session may change *event*: an admin, or the member who added it."""
+        subject: str = self._member_subject()
+        return self._is_admin() or (bool(subject) and event.get("creator") == subject)
+
+    def _event_for_client(self, event: dict) -> dict:
+        """*event* as sent to the browser: ``can_edit`` in place of the creator's user ID."""
+        result: dict = {key: value for key, value in event.items() if key != "creator"}
+        result["can_edit"] = self._can_manage_event(event)
+        return result
 
     def _visible_event(self, event_id: str) -> dict | None:
-        """The event if it exists and this session may see it (approved, or an organizer).
+        """The event if it exists and this session may see it (approved, or an admin).
 
         Raises:
             EventStoreError: When the event files cannot be read.
         """
         event: dict | None = self._event_store.get(event_id) if EventStore.is_valid_id(event_id) else None
-        if event is not None and not EventStore.is_approved(event) and not self._is_events_editor():
+        if event is not None and not EventStore.is_approved(event) and not self._is_admin():
             event = None
         return event
 
-    def _events_auth_error(self):
-        """The 403 returned when an organizer-only request is not signed in."""
-        message: str = _EVENTS_AUTH_REQUIRED if self._events_passcode() else _EVENTS_AUTH_DISABLED
-        return jsonify({"error": message, "auth_required": True}), 403
+    def _event_change_refusal(self, event_id: str) -> tuple[Response, int] | None:
+        """Why this session may not manage the event, as an error response; None when it may."""
+        refusal: tuple[Response, int] | None = None
+        if not self._can_create_events():
+            refusal = jsonify({"error": _EVENTS_SIGN_IN_REQUIRED}), 403
+        else:
+            try:
+                event: dict | None = self._visible_event(event_id)
+                if event is None:
+                    refusal = jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
+                elif not self._can_manage_event(event):
+                    refusal = jsonify({"error": _EVENTS_NOT_YOURS}), 403
+            except EventStoreError as exc:
+                refusal = jsonify({"error": str(exc)}), 503
+        return refusal
 
     @staticmethod
     def _filename_part(text: str, fallback: str, max_len: int = 60) -> str:
@@ -1951,7 +1975,19 @@ class WebServer:
                 data = raw
         return data, error
 
-    def _save_event_from_request(self, event_id: str | None, approved: bool = True):
+    def _remind_of_new_event(self, event: dict) -> None:
+        """Leaves a reminder naming a member's new *event* and who added it.
+
+        A reminder that cannot be saved is logged; the event stays.
+        """
+        member: dict = session[self._meshbot_app.session_key]
+        who: str = str(member.get("name") or _EVENTS_REMINDER_UNKNOWN_MEMBER)
+        try:
+            self._reminders.add(_EVENTS_REMINDER_TEXT.format(name=event["name"], who=who))
+        except (ReminderStoreError, OSError) as exc:
+            logging.warning(_EVENTS_REMINDER_FAILED_LOG, exc)
+
+    def _save_event_from_request(self, event_id: str | None) -> tuple[Response, int]:
         """Creates (event_id None) or updates an event from a multipart form post.
 
         The form carries the event fields plus optional ``image`` and
@@ -1974,7 +2010,9 @@ class WebServer:
             try:
                 event: dict | None
                 if event_id is None:
-                    event = self._event_store.create(clean, has_image=image is not None, approved=approved)
+                    event = self._event_store.create(clean, has_image=image is not None, creator=self._member_subject())
+                    if not self._is_admin():
+                        self._remind_of_new_event(event)
                 elif image is not None:
                     event = self._event_store.update(event_id, clean, has_image=True)
                 elif remove_image:
@@ -1982,13 +2020,13 @@ class WebServer:
                 else:
                     event = self._event_store.update(event_id, clean)
                 if event is None:
-                    response = (jsonify({"error": "Event not found."}), 404)
+                    response = (jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404)
                 else:
                     if image is not None and thumb is not None:
                         self._event_store.save_cover(event["id"], image, thumb)
                     elif remove_image:
                         self._event_store.remove_cover(event["id"])
-                    response = (jsonify(event), 201 if event_id is None else 200)
+                    response = (jsonify(self._event_for_client(event)), 201 if event_id is None else 200)
             except EventStoreError as exc:
                 response = (jsonify({"error": str(exc)}), 503)
         return response
@@ -2161,10 +2199,23 @@ class WebServer:
                 result = self._no_store(jsonify(error)), exc.status
         return result
 
+    def _require_events_header(self) -> tuple[Response, int] | None:
+        """Refuses a change to events that the Events page did not send.
+
+        The session cookie goes along with requests from sibling subdomains, but
+        they cannot add a custom header without the server's permission.
+        """
+        refusal: tuple[Response, int] | None = None
+        changes: bool = request.method not in _READ_ONLY_METHODS
+        if changes and request.path.startswith(_EVENTS_API_PREFIX) and request.headers.get(_EVENTS_WRITE_HEADER) != _EVENTS_WRITE_HEADER_VALUE:
+            refusal = jsonify({"error": _EVENTS_ERR_WRITE_HEADER}), 403
+        return refusal
+
     def _register_routes(self) -> None:
         """Registers all URL routes on the Flask application."""
         self._app.before_request(self._limit_drive_host)
         self._app.before_request(self._limit_view)
+        self._app.before_request(self._require_events_header)
         self._app_api.register(self._app)
 
         @self._app.route("/")
@@ -2385,7 +2436,7 @@ class WebServer:
                 correct: bool = hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8"))
                 wait: float = self._chat_limiter.attempt(self._client_ip(), correct)
                 if wait > 0:
-                    error, status = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1)), 429
+                    error, status = _PASSWORD_LOCKED.format(minutes=max(1, int(wait // 60) + 1)), 429
                 elif not correct:
                     error, status = _CHAT_UNLOCK_WRONG, 401
                 else:
@@ -3188,39 +3239,14 @@ class WebServer:
                     result = self._no_store(jsonify({"error": str(exc)})), exc.status
             return result
 
-        @self._app.route("/api/events/auth", methods=["GET"])
-        def api_events_auth_status():
-            return jsonify({"enabled": self._events_passcode() is not None, "editor": self._is_events_editor()})
-
-        @self._app.route("/api/events/auth", methods=["POST"])
-        def api_events_sign_in():
-            passcode: str | None = self._events_passcode()
-            if passcode is None:
-                return jsonify({"error": _EVENTS_AUTH_DISABLED}), 503
-            body: dict = request.get_json(force=True, silent=True) or {}
-            attempt: str = str(body.get("passcode", "")).strip()
-            correct: bool = hmac.compare_digest(attempt.encode("utf-8"), passcode.encode("utf-8"))
-            wait: float = self._events_limiter.attempt(self._client_ip(), correct)
-            if wait > 0:
-                minutes: int = max(1, int(wait // 60) + 1)
-                return jsonify({"error": _EVENTS_AUTH_LOCKED.format(minutes=minutes)}), 429
-            if not correct:
-                return jsonify({"error": _EVENTS_AUTH_WRONG}), 401
-            session[_EVENTS_SESSION_EDITOR_KEY] = self._passcode_fingerprint(passcode)
-            return jsonify({"enabled": True, "editor": True})
-
-        @self._app.route("/api/events/auth", methods=["DELETE"])
-        def api_events_sign_out():
-            session.pop(_EVENTS_SESSION_EDITOR_KEY, None)
-            return jsonify({"enabled": self._events_passcode() is not None, "editor": False})
-
         @self._app.route("/api/events", methods=["GET"])
         def api_events_list():
             try:
                 events: list[dict] = self._event_store.list_events()
-                if not self._is_events_editor():
+                if not self._is_admin():
                     events = [e for e in events if EventStore.is_approved(e)]
-                return jsonify({"events": events, "media_available": self._event_store.media_available(), "media_message": _EVENTS_MEDIA_OFFLINE})
+                shown: list[dict] = [self._event_for_client(e) for e in events]
+                return jsonify({"events": shown, "can_create": self._can_create_events(), "media_available": self._event_store.media_available(), "media_message": _EVENTS_MEDIA_OFFLINE})
             except EventStoreError as exc:
                 return jsonify({"error": str(exc), "events": []}), 503
 
@@ -3240,26 +3266,10 @@ class WebServer:
 
         @self._app.route("/api/events", methods=["POST"])
         def api_events_create():
-            # Organizers publish directly; anyone else submits an event for review.
-            if self._is_events_editor():
-                return self._save_event_from_request(None)
-            if self._events_passcode() is None:
-                return jsonify({"error": _EVENTS_SUBMIT_DISABLED}), 403
-            client: str = self._client_ip()
-            wait: float = self._submission_limiter.wait_seconds(client)
-            if wait > 0:
-                return jsonify({"error": _EVENTS_SUBMIT_LIMITED.format(minutes=max(1, int(wait // 60) + 1))}), 429
-            # Only events with a date still to come (a repeat counts) may be submitted.
-            submitted, submit_errors = EventStore.validate(request.form.to_dict())
-            if not submit_errors and EventStore.status_of(submitted) == _EVENTS_STATUS_PAST:
-                return jsonify({"error": _EVENTS_SUBMIT_ENDED, "fields": {"end": _EVENTS_SUBMIT_ENDED}}), 400
-            body, status_code = self._save_event_from_request(None, approved=False)
-            if status_code == 201:
-                self._submission_limiter.record(client)
-                event: dict = body.get_json()
-                # Submitters only learn it was received; the event stays hidden until approved.
-                body, status_code = jsonify({"pending": True, "name": event.get("name", "")}), 202
-            return body, status_code
+            # Admins and Selbtoria members publish directly.
+            if not self._can_create_events():
+                return jsonify({"error": _EVENTS_SIGN_IN_REQUIRED}), 403
+            return self._save_event_from_request(None)
 
         @self._app.route("/api/events/<event_id>", methods=["GET"])
         def api_event_get(event_id: str):
@@ -3268,25 +3278,26 @@ class WebServer:
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if event is None:
-                return jsonify({"error": "Event not found."}), 404
-            return jsonify(event)
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
+            return jsonify(self._event_for_client(event))
 
         def skip_date_response(event_id: str, day_text: str, skipped: bool):
-            """Organizer-only: remove (skipped=True) or restore one date of a repeating event."""
-            if not self._is_events_editor():
-                return self._events_auth_error()
+            """Remove (skipped=True) or restore one date of a repeating event: its creator or an admin."""
+            refusal: tuple[Response, int] | None = self._event_change_refusal(event_id)
+            if refusal is not None:
+                return refusal
             day = EventStore.parse_day(day_text)
             if day is None:
                 return jsonify({"error": "Use a date like 2026-12-17."}), 400
             try:
-                event: dict | None = self._event_store.set_skip(event_id, day, skipped) if EventStore.is_valid_id(event_id) else None
+                event: dict | None = self._event_store.set_skip(event_id, day, skipped)
             except ValueError as exc:
                 return jsonify({"error": str(exc)}), 400
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if event is None:
-                return jsonify({"error": "Event not found."}), 404
-            return jsonify(event)
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
+            return jsonify(self._event_for_client(event))
 
         @self._app.route("/api/events/<event_id>/skip", methods=["POST"])
         def api_event_skip_date(event_id: str):
@@ -3299,34 +3310,34 @@ class WebServer:
 
         @self._app.route("/api/events/<event_id>/approve", methods=["POST"])
         def api_event_approve(event_id: str):
-            if not self._is_events_editor():
-                return self._events_auth_error()
+            if not self._is_admin():
+                return jsonify({"error": _EVENTS_ADMIN_ONLY}), 403
             try:
                 event: dict | None = self._event_store.set_approved(event_id, True) if EventStore.is_valid_id(event_id) else None
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if event is None:
-                return jsonify({"error": "Event not found."}), 404
-            return jsonify(event)
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
+            return jsonify(self._event_for_client(event))
 
         @self._app.route("/api/events/<event_id>", methods=["PUT"])
         def api_event_update(event_id: str):
-            if not self._is_events_editor():
-                return self._events_auth_error()
-            if not EventStore.is_valid_id(event_id):
-                return jsonify({"error": "Event not found."}), 404
+            refusal: tuple[Response, int] | None = self._event_change_refusal(event_id)
+            if refusal is not None:
+                return refusal
             return self._save_event_from_request(event_id)
 
         @self._app.route("/api/events/<event_id>", methods=["DELETE"])
         def api_event_delete(event_id: str):
-            if not self._is_events_editor():
-                return self._events_auth_error()
+            refusal: tuple[Response, int] | None = self._event_change_refusal(event_id)
+            if refusal is not None:
+                return refusal
             try:
-                found: bool = EventStore.is_valid_id(event_id) and self._event_store.delete(event_id)
+                found: bool = self._event_store.delete(event_id)
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if not found:
-                return jsonify({"error": "Event not found."}), 404
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
             return jsonify({"ok": True})
 
         @self._app.route("/api/events/<event_id>/photos", methods=["POST"])
@@ -3336,11 +3347,11 @@ class WebServer:
             except EventStoreError as exc:
                 return jsonify({"error": str(exc)}), 503
             if event is None:
-                return jsonify({"error": "Event not found."}), 404
+                return jsonify({"error": _EVENTS_ERR_NOT_FOUND}), 404
             if not EventStore.is_approved(event):
                 return jsonify({"error": _EVENTS_NOT_APPROVED}), 409
-            # Anyone during the event; only organizers once a date of it has ended.
-            late_upload: bool = bool(event.get("last_ended_end")) and self._is_events_editor()
+            # Anyone during the event; only its creator or an admin once a date of it has ended.
+            late_upload: bool = bool(event.get("last_ended_end")) and self._can_manage_event(event)
             if event.get("status") != _EVENTS_STATUS_ACTIVE and not late_upload:
                 return jsonify({"error": _EVENTS_PHOTOS_CLOSED}), 409
             photos = request.files.getlist("photo")
@@ -3404,10 +3415,11 @@ class WebServer:
 
         @self._app.route("/events/<event_id>/photos/<photo_id>/download")
         def event_photo_download(event_id: str, photo_id: str):
-            """One participant photo, full size, as a file download. Organizers only."""
-            if not self._is_events_editor():
-                return self._events_auth_error()
-            if not (EventStore.is_valid_id(event_id) and EventStore.is_valid_id(photo_id)):
+            """One participant photo, full size, as a file download. The event's creator or an admin."""
+            refusal: tuple[Response, int] | None = self._event_change_refusal(event_id)
+            if refusal is not None:
+                return refusal
+            if not EventStore.is_valid_id(photo_id):
                 abort(404)
             try:
                 event: dict | None = self._visible_event(event_id)
@@ -3431,11 +3443,10 @@ class WebServer:
 
         @self._app.route("/events/<event_id>/photos.zip")
         def event_photos_zip(event_id: str):
-            """Every participant photo of an event, full size, in one ZIP file. Organizers only."""
-            if not self._is_events_editor():
-                return self._events_auth_error()
-            if not EventStore.is_valid_id(event_id):
-                abort(404)
+            """Every participant photo of an event, full size, in one ZIP file. The event's creator or an admin."""
+            refusal: tuple[Response, int] | None = self._event_change_refusal(event_id)
+            if refusal is not None:
+                return refusal
             try:
                 event: dict | None = self._visible_event(event_id)
             except EventStoreError as exc:

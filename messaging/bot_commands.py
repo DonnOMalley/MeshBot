@@ -6,11 +6,11 @@ from pubsub import pub
 from typing import Callable, Optional
 from common.constants import (
     _CHAT_PASSWORD_CONFIG_KEY,
-    _CHAT_UNLOCK_LOCKED_OUT,
+    _PASSWORD_LOCKED,
     _CHAT_UNLOCK_WRONG,
     _DEFAULT_CONFIG_FILE,
-    _EVENTS_AUTH_MAX_FAILURES,
-    _EVENTS_AUTH_WINDOW_SECONDS,
+    _PASSWORD_MAX_FAILURES,
+    _PASSWORD_WINDOW_SECONDS,
     _MSG_LAST_CHANNEL_ONLY,
     _PACKET_KEY_CLIENT_IP,
     CHANNEL_NAME_PRIMARY,
@@ -96,7 +96,7 @@ class BotCommands:
         self._channel = channel
         self._verbose = verbose
         self._config_file = config_file
-        self._password_limiter = password_limiter or AttemptLimiter(_EVENTS_AUTH_MAX_FAILURES, _EVENTS_AUTH_WINDOW_SECONDS)
+        self._password_limiter = password_limiter or AttemptLimiter(_PASSWORD_MAX_FAILURES, _PASSWORD_WINDOW_SECONDS)
         self._passphrase = passphrase
         self._data_dir = data_dir
         self._chat_history = chat_history
@@ -199,7 +199,7 @@ class BotCommands:
             correct: bool = hmac.compare_digest(attempt.encode("utf-8"), password.encode("utf-8"))
             wait: float = self._password_limiter.attempt(client, correct)
             if wait > 0:
-                result = _CHAT_UNLOCK_LOCKED_OUT.format(minutes=max(1, int(wait // 60) + 1))
+                result = _PASSWORD_LOCKED.format(minutes=max(1, int(wait // 60) + 1))
             elif not correct:
                 result = _CHAT_UNLOCK_WRONG
         return result

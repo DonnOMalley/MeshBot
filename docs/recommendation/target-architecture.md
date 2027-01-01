@@ -15,7 +15,7 @@ started; the sign-in and access pieces it depends on have.
 
 | Goal or piece | Today | Still missing |
 |---|---|---|
-| Single sign-on | Pocket ID for the site and the Drive | Mesh admin, organizers and the chat password are still shared secrets |
+| Single sign-on | Pocket ID for the site and the Drive | Mesh admin and the chat password are still shared secrets |
 | Authorization | Three groups, default-deny path lists | Rules live apart from routes, in one process |
 | Drive isolation | Own host name, own client, Drive paths only | Same process, user and port as everything else |
 | Private features | Passkey and group protect Administration and Claude | Still served by the public process |
@@ -174,7 +174,7 @@ separate and the private features are out of the public process, which is most o
 | Question | Recommendation |
 |---|---|
 | Does the Claude page move to a private network? | Yes |
-| Do organizers and mesh admins become Pocket ID groups? | Yes, and drop those passwords |
+| Do mesh admins become a Pocket ID group? | Yes, and drop that password |
 | Should a blank sign-in client open the site, as decision 6 does? | Make "open" an explicit setting when the code moves to `core` |
 | Do further features wait for the split? | Let step 2 go first; add new areas as separate blueprints |
 
