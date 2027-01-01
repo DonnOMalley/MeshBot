@@ -544,7 +544,7 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ### v0.13.113 — 2026-12-31
 
-- The nightly backup includes the musings, which now live outside the Drive's files. Needs musings-agent 0.1.10; set `MusingsFolder` to `1TB_1-copy/musings-data`.
+- The nightly backup includes the musings, which now live outside the Drive's files. Needs musings-agent 0.1.10; set `MusingsFolder` to the full path of `musings-data`, such as `/run/media/me/500GB_M2_1/1TB_1-copy/musings-data`.
 
 ### v0.13.112 — 2026-12-31
 

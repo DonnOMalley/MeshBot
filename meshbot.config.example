@@ -128,8 +128,8 @@ HideSecondaryChannels = false
 
 ; Folder of musings written by the musings-agent, shown on the Musings page
 ; (Administration). MeshBot only reads it. Blank leaves the page empty. Use the
-; agent's own folder (1TB_1-copy/musings-data), not the read-only copy it keeps
-; in the Drive's "musings" folder.
+; full path of the agent's own folder (<drive>/1TB_1-copy/musings-data), not the
+; read-only copy it keeps in the Drive's "musings" folder.
 MusingsFolder    =
 
 ; Token for the /api/v1/ API used by the O'MalleyLand Reminders app and agents.
