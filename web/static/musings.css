@@ -4,7 +4,7 @@
 .mu-tools input, .mu-tools select { padding: 6px 8px; }
 /* Rounded, themed controls on the Musings page. Drive admin shares .mu-tools, so these have their own class. */
 .mu-filters input, .mu-filters select, .mu-prompt {
-  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 14px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 14px;
 }
 .mu-filters input, .mu-filters select { padding: 8px 12px; }
 .mu-filters select { cursor: pointer; }
@@ -22,9 +22,9 @@
 .mu-topic summary { cursor: pointer; }
 .mu-copy {
   display: block; margin: 12px 0; padding: 8px 16px; cursor: pointer; font-size: 14px;
-  background: var(--accent-dim); border: 1px solid var(--accent); border-radius: 8px; color: var(--accent);
+  background: transparent; border: 1px solid var(--border); border-radius: 4px; color: var(--accent);
 }
-.mu-copy:hover { background: var(--accent); color: var(--bg); }
+.mu-copy:hover { background: var(--accent-dim); }
 .mu-prompt { display: block; box-sizing: border-box; width: 100%; height: 240px; margin: 12px 0; padding: 10px 12px; font-family: var(--mono); font-size: 12px; }
 .mu-id { color: var(--muted); font-family: var(--mono); }
 .mu-badge { border: 1px solid var(--accent); border-radius: 4px; padding: 1px 6px; font-size: 12px; white-space: nowrap; }
@@ -37,7 +37,12 @@
 .mu-started { border-color: #3fb950; background: #3fb950; color: #0d1117; font-weight: 600; }
 .mu-done .mu-abstract { color: var(--muted); }
 
-/* Drive admin's home folder picker. */
+/* Drive admin: one row per user, and its home folder picker. */
+.da-note { margin: 12px; }
+.da-user { align-items: center; border-top: 1px solid var(--border); }
+.da-user > span:first-child { flex: 1 0 100%; }
+.da-user .da-remove { border-color: var(--error); color: var(--error); }
+.da-user .da-remove:hover { background: rgba(248, 81, 73, 0.12); }
 .da-picker {
   width: min(520px, 92vw); margin: auto; padding: 16px; background: var(--bg); color: var(--text);
   border: 1px solid var(--border); border-radius: 8px;

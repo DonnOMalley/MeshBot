@@ -1,3 +1,10 @@
+// Shows a result in a row's status line. `kind` is 'status-ok', 'status-err' or,
+// for a message that is neither, 'cl-muted'.
+function setStatus(status, text, kind = 'cl-muted') {
+  status.textContent = text;
+  status.className = kind;
+}
+
 // Sends a Drive admin change. Returns the server's reply when it is accepted;
 // otherwise shows why in `status` and returns null.
 async function adminPost(path, body, status) {
@@ -10,9 +17,9 @@ async function adminPost(path, body, status) {
     });
     const reply = await response.json();
     if (response.ok) accepted = reply;
-    else status.textContent = reply.error;
+    else setStatus(status, reply.error, 'status-err');
   } catch (error) {
-    status.textContent = 'Could not reach the server.';
+    setStatus(status, 'Could not reach the server.', 'status-err');
   }
   return accepted;
 }
@@ -22,12 +29,12 @@ document.querySelectorAll('.da-user').forEach((form) => {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const status = form.querySelector('[role="status"]');
-    status.textContent = 'Saving…';
+    setStatus(status, 'Saving…');
     const reply = await adminPost(
       '/drive/admin/home', { subject: form.dataset.subject, home: form.elements.home.value }, status);
     if (reply) {
       form.elements.home.value = reply.home;
-      status.textContent = 'Saved';
+      setStatus(status, 'Saved', 'status-ok');
     }
   });
 });
@@ -38,7 +45,7 @@ document.querySelectorAll('.da-remove').forEach((button) => {
     const form = button.closest('form');
     const status = form.querySelector('[role="status"]');
     if (!window.confirm('Remove ' + button.dataset.name + ' from the Drive? Their files stay.')) return;
-    status.textContent = 'Removing…';
+    setStatus(status, 'Removing…');
     const reply = await adminPost('/drive/admin/remove', { subject: form.dataset.subject }, status);
     if (reply) form.remove();
   });
@@ -108,7 +115,7 @@ document.querySelectorAll('.da-choose').forEach((button) => {
 pickerUp.addEventListener('click', () => showFolder(pickerPath.split('/').slice(0, -1).join('/')));
 pickerUse.addEventListener('click', () => {
   pickerForm.elements.home.value = pickerPath || '/';
-  pickerForm.querySelector('[role="status"]').textContent = 'Not saved yet';
+  setStatus(pickerForm.querySelector('[role="status"]'), 'Not saved yet');
   picker.close();
 });
 document.getElementById('da-picker-cancel').addEventListener('click', () => picker.close());
