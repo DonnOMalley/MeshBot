@@ -59,8 +59,8 @@ async function showFolder(path) {
     const reply = await response.json();
     if (response.ok) listing = reply;
     else error = reply.error;
-  } catch (failure) {
-    listing = null;
+  } catch (_) {
+    // The default error stands.
   }
   if (request !== pickerRequest) return; // another folder was opened since
   pickerPath = listing ? listing.path : path;
