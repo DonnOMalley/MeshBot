@@ -393,7 +393,7 @@ The **Claude** page (`/claude`, in the **Administration** menu) shows the Claude
 - **Pinned sessions:** click the star beside a session to pin it. Pinned sessions sort to the top, and **All**, **Pinned only** and **Hide pinned** choose which ones are listed (your browser remembers the choice). Pins are kept on the server in `data/claude_pins.json`. Pinning does not stop Claude Code from deleting old transcripts.
 - **Delete session:** permanently erases the picked session from the computer: its conversation and subagent logs, file checkpoints, session folders, cached log lines and your prompts from it. Files Claude created or changed and memory notes it saved are kept, and Anthropic's own records are not affected. A running session cannot be deleted, and as a safety buffer neither can one that was active in the last 15 minutes.
 - **Conversation:** click a session to read your prompts, Claude's replies and a one-line summary of each tool call (hide them with **Show tool calls**). Tool *results* (command output, file contents) and Claude's thinking are never sent to the browser, since that is where secrets are most likely to appear. Very long sessions show their newest 1,500 entries.
-- **Plan usage:** how much of the Claude plan's session and weekly limits is used and when each resets, also on the admin dashboard.
+- **Plan usage:** how much of the Claude plan's session and weekly limits is used and when each resets, also on the admin dashboard. On the Claude page, a mark on each bar shows where usage would be if it were spread evenly until the reset (10% into the session, the mark is at 10%), with how many points you are over or under.
 - **Ask Claude** (top of the page): type a request (it runs in `~/claude`) and pick the **Permissions**, then **Send** (or Ctrl+Enter). The server runs `claude -p` as the bot's user and streams everything back: replies, tool calls with their input, tool results (collapsed), and a final summary with cost, time, turns, tokens and denied tools. **Stop** ends the request and the commands it started. Recent requests are listed as chips, and reloading the page reattaches to one still running.
   - **Read only** (default) lets Claude read and search, and denies edits and shell commands. **Plan** only investigates and proposes. **Allow file edits** lets it edit files but not run commands. **Allow everything** (any command, no questions) appears only with `ClaudeAllowBypassPermissions = yes` in `meshbot.config`.
   - **Continue this session** (on a conversation) sends the next request into that session, in its folder. After a request finishes, the next one continues it until you click **New session**.
@@ -541,6 +541,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.112 — 2026-12-31
+
+- **Claude page**: each **Plan usage** bar now marks where usage would be if it were spread evenly until the reset, and says how many points over or under that you are.
 
 ### v0.13.111 — 2026-12-31
 
