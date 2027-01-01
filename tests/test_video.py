@@ -135,6 +135,35 @@ class VideoConverterTests(unittest.TestCase):
         self.assertTrue(note.endswith("boom\n"))
         self.assertLessEqual(len(note), 2000)
 
+    def test_trouble_with_the_machine_is_retried_later(self) -> None:
+        source: str = self._clip("tape.mpg", "mpeg2video")
+        key: str = self.copies.key(source)
+        for script in ("echo 'No space left on device' >&2; exit 1", "exit 255", "kill -9 $$"):
+            converter: VideoConverter = VideoConverter(self.root, self.copies)
+            with patch.object(VideoPlan, "command", return_value=["sh", "-c", script]):
+                self.assertTrue(converter.convert_next(), script)
+            self.assertEqual(self.copies.state(key), "waiting", script)
+            self.assertFalse(converter.convert_next(), script)
+        with patch("media.video_converter._VIDEO_RETRY_SECONDS", -1.0):
+            converter = VideoConverter(self.root, self.copies)
+            with patch.object(VideoPlan, "command", return_value=["sh", "-c", "exit 255"]):
+                converter.convert_next()
+            self.assertTrue(converter.convert_next())
+        self.assertEqual(self.copies.state(key), "ready")
+
+    def test_video_too_big_for_the_space_is_passed_over(self) -> None:
+        small: str = self._clip("small.mpg", "mpeg2video")
+        big: str = os.path.join(self.root, "big.mpg")
+        with open(big, "wb") as file:
+            file.truncate(10 * 1000 ** 2)
+        self._age(big)
+        usage = shutil.disk_usage(self.dir)._replace(free=5 * 1000 ** 2)
+        with patch("media.video_converter.shutil.disk_usage", return_value=usage):
+            self.assertTrue(self.converter.convert_next())
+            self.assertFalse(self.converter.convert_next())
+        self.assertEqual(self.copies.state(self.copies.key(small)), "ready")
+        self.assertEqual(self.copies.state(self.copies.key(big)), "waiting")
+
     def test_waits_while_the_drive_is_nearly_full(self) -> None:
         source: str = self._clip("tape.mpg", "mpeg2video")
         with patch("media.video_converter._VIDEO_MIN_FREE_BYTES", shutil.disk_usage(self.dir).total + 1):

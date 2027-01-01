@@ -1359,11 +1359,16 @@ _VIDEO_SETTLE_SECONDS: float = 60.0
 _VIDEO_SCAN_SECONDS: float = 60.0
 _VIDEO_ERROR_KEEP_CHARS: int = 2000
 _VIDEO_NO_PICTURE: str = "No picture to convert."
+# Failures that say nothing about the video, which is tried again after this long.
+_VIDEO_RETRY_SECONDS: float = 3600.0
+_VIDEO_PASSING_ERRORS: tuple[str, ...] = ("No space left on device", "Input/output error", "Cannot allocate memory")
+_VIDEO_STOPPED_EXIT_CODE: int = 255
 _VIDEO_LOG_FORMAT: str = "%(message)s"
 _VIDEO_LOG_NO_FFMPEG: str = "ffmpeg and ffprobe are needed: sudo apt install ffmpeg"
 _VIDEO_LOG_CONVERTING: str = "Converting {path}"
 _VIDEO_LOG_DONE: str = "Converted {path} in {seconds:.0f}s"
 _VIDEO_LOG_FAILED: str = "Could not convert {path}: {error}"
+_VIDEO_LOG_NO_ROOM: str = "Not enough free space to convert {path} yet"
 _VIDEO_LOG_SPACE: str = "Not converting: the drive has less than {gigabytes} GB free."
 _VIDEO_LOG_ERROR: str = "Video scan failed: {error}"
 # endregion Video playback

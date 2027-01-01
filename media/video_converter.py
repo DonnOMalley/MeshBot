@@ -12,16 +12,21 @@ from common.constants import (
     _VIDEO_CONVERT_TIMEOUT_SECONDS,
     _VIDEO_ERROR_KEEP_CHARS,
     _VIDEO_EXTENSIONS,
+    _VIDEO_FFPROBE,
     _VIDEO_LOG_CONVERTING,
     _VIDEO_LOG_DONE,
     _VIDEO_LOG_FAILED,
+    _VIDEO_LOG_NO_ROOM,
     _VIDEO_LOG_SPACE,
     _VIDEO_MIN_FREE_BYTES,
     _VIDEO_NATIVE_CONTAINERS,
     _VIDEO_NO_PICTURE,
+    _VIDEO_PASSING_ERRORS,
+    _VIDEO_RETRY_SECONDS,
     _VIDEO_SETTLE_SECONDS,
     _VIDEO_STATE_CONVERTING,
     _VIDEO_STATE_WAITING,
+    _VIDEO_STOPPED_EXIT_CODE,
 )
 from media.video_plan import VideoPlan
 from web.video_copies import VideoCopies
@@ -37,6 +42,7 @@ class VideoConverter:
     # region Protected Variables
     _root: str
     _copies: VideoCopies
+    _retry_at: dict[str, float]
     # endregion Protected Variables
 
     # region Constructor
@@ -49,6 +55,7 @@ class VideoConverter:
         """
         self._root = root
         self._copies = copies
+        self._retry_at = {}
     # endregion Constructor
 
     # region Protected Functions
@@ -72,16 +79,37 @@ class VideoConverter:
     def _next(self) -> tuple[str, str] | None:
         """(path, key) of the first video still waiting for its copy."""
         result: tuple[str, str] | None = None
-        for _, path in self._videos():
+        free: int = shutil.disk_usage(self._copies.folder).free
+        for size, path in self._videos():
             try:
                 key: str = self._copies.key(path)
             except OSError:
                 continue
             # "Converting" here is a part file this only converter left when it was stopped.
-            if self._copies.state(key) in (_VIDEO_STATE_WAITING, _VIDEO_STATE_CONVERTING):
-                result = (path, key)
-                break
+            waiting: bool = self._copies.state(key) in (_VIDEO_STATE_WAITING, _VIDEO_STATE_CONVERTING)
+            if not waiting or self._retry_at.get(key, 0.0) > time.monotonic():
+                continue
+            # A copy can be as big as its video, and must still leave the reserve free.
+            if size + _VIDEO_MIN_FREE_BYTES > free:
+                logging.warning(_VIDEO_LOG_NO_ROOM.format(path=path))
+                self._put_off(key)
+                continue
+            result = (path, key)
+            break
         return result
+
+    def _put_off(self, key: str) -> None:
+        """Leaves a video alone for a while, so the others get their turn."""
+        self._retry_at[key] = time.monotonic() + _VIDEO_RETRY_SECONDS
+
+    def _passing(self, exc: Exception, error: str) -> bool:
+        """True when the machine, not the video, stopped the work, so it is worth trying again."""
+        # ffmpeg exits with 255 when it is told to stop; a negative code means it was killed.
+        stopped: bool = isinstance(exc, subprocess.CalledProcessError) and (
+            exc.returncode < 0 or exc.returncode == _VIDEO_STOPPED_EXIT_CODE
+        )
+        slow_probe: bool = isinstance(exc, subprocess.TimeoutExpired) and exc.cmd[0] == _VIDEO_FFPROBE
+        return stopped or slow_probe or any(text in error for text in _VIDEO_PASSING_ERRORS)
 
     def _convert(self, path: str, key: str) -> None:
         """Makes the copy of one video, or notes why it needs none or could not be made."""
@@ -105,8 +133,10 @@ class VideoConverter:
             logging.warning(_VIDEO_LOG_FAILED.format(path=path, error=error))
             if os.path.isfile(part):
                 os.remove(part)
-            # A drive pulled out mid-way is not the video's fault.
-            if os.path.isfile(path):
+            # Nor is a drive pulled out mid-way the video's fault.
+            if self._passing(exc, error):
+                self._put_off(key)
+            elif os.path.isfile(path):
                 self._note(self._copies.failed_path(key), error)
 
     def _run(self, command: list[str]) -> None:
