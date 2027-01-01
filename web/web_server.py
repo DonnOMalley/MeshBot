@@ -3417,7 +3417,7 @@ class WebServer:
             refusal: tuple[Response, int] | None = self._event_change_refusal(event_id)
             if refusal is not None:
                 return refusal
-            if not (EventStore.is_valid_id(event_id) and EventStore.is_valid_id(photo_id)):
+            if not EventStore.is_valid_id(photo_id):
                 abort(404)
             try:
                 event: dict | None = self._visible_event(event_id)
@@ -3445,8 +3445,6 @@ class WebServer:
             refusal: tuple[Response, int] | None = self._event_change_refusal(event_id)
             if refusal is not None:
                 return refusal
-            if not EventStore.is_valid_id(event_id):
-                abort(404)
             try:
                 event: dict | None = self._visible_event(event_id)
             except EventStoreError as exc:
