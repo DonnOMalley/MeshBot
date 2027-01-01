@@ -67,10 +67,16 @@ every secret, so don't put it on the Drive.
 | `data/`, including `data/salt.bin` | `data/tiles`, a map download cache |
 | Pocket ID's databases, uploads and settings | |
 | The web server's `Caddyfile` | |
+| The musings folder (`1TB_1-copy/musings-data`) | |
 | Claude instructions, settings, skills, agents, hooks and memory | Claude and GitHub sign-ins |
 
 The backups sit on the same computer's external drive. If that drive is lost with the computer, only
 a copy you downloaded elsewhere survives.
+
+If the musings folder is missing or only partly copied, the backup is still saved, but the run is
+marked failed and no older backup is deleted. On a computer without musings-agent, set `MUSINGS_DIR`
+to nothing (`Environment=MUSINGS_DIR=` in `systemctl --user edit meshbot-backup`), or every night's
+run will fail.
 
 | Question | Command |
 |---|---|

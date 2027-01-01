@@ -12,6 +12,8 @@ PUBLIC_KEY="${PUBLIC_KEY:-$HOME/.config/meshbot-backup/public.asc}"
 POCKET_ID_HOME="${POCKET_ID_HOME:-$HOME/pocket-id}"
 CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
 KEEP="${KEEP:-14}"
+# Set it to nothing where there is no musings-agent.
+MUSINGS_DIR="${MUSINGS_DIR-$BACKUP_DRIVE/1TB_1-copy/musings-data}"
 
 fail() { echo "Backup failed: $*" >&2; exit 1; }
 
@@ -39,6 +41,20 @@ if [ -r "$CADDYFILE" ]; then
     cp "$CADDYFILE" "$stage/Caddyfile"
 fi
 
+# The musings-agent's documents and raw logs. The Drive only holds a partial copy.
+# A problem here must not cost the night's backup of everything else.
+musings_problem=""
+if [ -z "$MUSINGS_DIR" ]; then
+    :
+elif [ ! -d "$MUSINGS_DIR" ]; then
+    musings_problem="there is no musings folder at $MUSINGS_DIR"
+else
+    mkdir -p "$stage/musings"
+    cp -r "$MUSINGS_DIR/." "$stage/musings/" || musings_problem="the musings could not all be copied"
+    # A folder that could not be read is copied unreadable too, which would stop tar.
+    chmod -R u+rwX "$stage/musings"
+fi
+
 # Claude setup: instructions, settings, skills, agents, hooks and memory. No sign-in tokens.
 (
     cd "$HOME"
@@ -61,7 +77,9 @@ tar -C "$stage" -czf - . \
           --recipient-file "$PUBLIC_KEY" --encrypt > "$partial"
 mv "$partial" "$target"
 partial=""
+echo "Saved $target"
+# An older backup may hold the only good copy of what this one is missing.
+[ -z "$musings_problem" ] || fail "$musings_problem; saved without all of them and kept every older backup"
 
 # Names sort by date, so everything before the newest $KEEP is old.
 find "$BACKUP_DIR" -maxdepth 1 -name 'meshbot-*.tar.gz.gpg' | sort | head -n "-$KEEP" | xargs -r -d '\n' rm --
-echo "Saved $target"

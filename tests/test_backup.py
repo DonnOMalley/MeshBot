@@ -25,6 +25,8 @@ class BackupTests(unittest.TestCase):
         (source / "meshbot.config").write_text("secret = 1\n")
         (source / "data" / "salt.bin").write_bytes(b"salt")
         (source / "data" / "tiles" / "cached").write_text("tile")
+        (self.root / "musings" / "log").mkdir(parents=True)
+        (self.root / "musings" / "log" / "2026-12.md").write_text("a thought")
         keys: Path = self.root / "keys"
         keys.mkdir(mode=0o700)
         gpg: list[str] = ["gpg", "--homedir", str(keys), "--batch", "--quiet"]
@@ -45,6 +47,7 @@ class BackupTests(unittest.TestCase):
             "POCKET_ID_HOME": str(self.root / "no-pocket-id"),
             "CADDYFILE": str(self.root / "no-caddyfile"),
             "KEEP": "2",
+            "MUSINGS_DIR": str(self.root / "musings"),
         }
 
     def test_restores_what_was_backed_up_without_the_tile_cache(self) -> None:
@@ -59,6 +62,7 @@ class BackupTests(unittest.TestCase):
         self.assertEqual((target / "meshbot.config").read_text(), "secret = 1\n")
         self.assertEqual((target / "data" / "salt.bin").read_bytes(), b"salt")
         self.assertFalse((target / "data" / "tiles").exists())
+        self.assertEqual((self.root / "out" / "musings" / "log" / "2026-12.md").read_text(), "a thought")
 
     def test_keeps_only_the_newest(self) -> None:
         """Older backups are removed."""
@@ -70,6 +74,38 @@ class BackupTests(unittest.TestCase):
         names: list[str] = sorted(path.name for path in folder.iterdir())
         self.assertEqual(len(names), 2)
         self.assertEqual(names[0], "meshbot-2000-01-03_000000.tar.gz.gpg")
+
+    def test_saves_but_keeps_old_backups_when_the_musings_are_missing(self) -> None:
+        """The rest is still saved, the run fails and nothing older is removed."""
+        folder: Path = self.root / "backups"
+        folder.mkdir()
+        for day in ("01", "02", "03"):
+            (folder / f"meshbot-2000-01-{day}_000000.tar.gz.gpg").write_text("old")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self._run("backup.sh", MUSINGS_DIR=str(self.root / "gone"))
+        self.assertEqual(len(list(folder.iterdir())), 4)
+
+    def test_saves_the_rest_when_some_musings_cannot_be_read(self) -> None:
+        """A partial copy still makes a readable backup, and nothing older is removed."""
+        folder: Path = self.root / "backups"
+        folder.mkdir()
+        for day in ("01", "02", "03"):
+            (folder / f"meshbot-2000-01-{day}_000000.tar.gz.gpg").write_text("old")
+        locked: Path = self.root / "musings" / "log"
+        locked.chmod(0o000)
+        self.addCleanup(locked.chmod, 0o700)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self._run("backup.sh")
+        self.assertEqual(len(list(folder.iterdir())), 4)
+        target: Path = self.root / "target"
+        target.mkdir()
+        self._run("restore.sh", str(max(folder.iterdir())), str(self.root / "secret.asc"),
+                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1")
+        self.assertEqual((target / "meshbot.config").read_text(), "secret = 1\n")
+
+    def test_musings_can_be_turned_off(self) -> None:
+        """An empty setting backs up everything else without complaint."""
+        self._run("backup.sh", MUSINGS_DIR="")
 
     def test_refuses_an_unmounted_drive(self) -> None:
         """Nothing is written when the drive is not mounted."""

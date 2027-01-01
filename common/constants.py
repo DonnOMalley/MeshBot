@@ -854,7 +854,7 @@ _DRIVE_HOST_PATH_PREFIXES: tuple[str, ...] = ("/api/files/", "/static/", "/image
 # endregion Drive login
 
 # region Musings
-# The musings-agent writes to this top folder of the Drive. In the Drive only
+# The musings-agent keeps a copy in this top folder of the Drive. In the Drive only
 # site admins (and Drive sessions in the admin group) see it, and nobody can change it.
 _MUSINGS_SUBDIR: str = "musings"
 _MUSINGS_PROTECTED_MESSAGE: str = "The musings folder is read-only."

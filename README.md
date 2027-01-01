@@ -562,6 +562,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.115 — 2026-12-31
+
+- The nightly backup includes the musings, which now live outside the Drive's files. Needs musings-agent 0.1.10; set `MusingsFolder` to the full path of `musings-data`, such as `/run/media/me/500GB_M2_1/1TB_1-copy/musings-data`.
+
 ### v0.13.114 — 2026-12-31
 
 - **Drive videos**: `.avi`, `.mpg`, `.wmv` and other videos a browser can't play now play in the page, from a copy made in the background. Originals are left alone. Needs `ffmpeg` and the new [video converter](#video-converter) service.

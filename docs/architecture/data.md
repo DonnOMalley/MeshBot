@@ -9,7 +9,7 @@ There is no database server. State is JSON and text files.
 | Chat history | `data/<channel>.txt`, one per channel | monitors, web send | Yes |
 | Events | `data/Events/events.json`, `events_history.json` | web (bot commands only read) | Yes |
 | Reminders | `data/Reminders/reminders.json` | app API | Yes |
-| Musings and their prompts | the Drive's `musings` folder (`MusingsFolder`) | musings-agent only; MeshBot reads | No |
+| Musings and their prompts | external drive 500GB_M2_1: `1TB_1-copy/musings-data` (`MusingsFolder`), with a read-only copy in the Drive's `musings` folder | musings-agent only; MeshBot reads | No |
 | Event pictures, photos, EXIF | external drive 500GB_M2_1, under `1TB_1-copy/media/events/` | web | No |
 | Drive files, trash, partial uploads | external drive 500GB_M2_1: `1TB_1-copy/Files`, `.files-trash`, `.files-uploads` | web | No |
 | Quote, joke, affirmation, history caches | `data/` | feed classes | No |
