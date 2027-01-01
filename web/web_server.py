@@ -1232,15 +1232,16 @@ class WebServer:
         """True when this browser session signed in to MeshBot as a member of the O'MalleyLand group."""
         return self._has_pocket_id_session(self._meshbot_app) and bool(session[self._meshbot_app.session_key].get("omalley_land"))
 
+    def _is_selbtoria_member(self) -> bool:
+        """True when this browser session signed in to MeshBot as a member of the Selbtoria group."""
+        return self._has_pocket_id_session(self._meshbot_app) and bool(session[self._meshbot_app.session_key].get("selbtoria"))
+
     def _has_mesh_events_access(self) -> bool:
         """True when this browser session may use the Mesh and Events menus.
 
         Members of the Selbtoria group may, and so may anyone with the full view.
         """
-        return self._has_full_view() or (
-            self._has_pocket_id_session(self._meshbot_app)
-            and bool(session[self._meshbot_app.session_key].get("selbtoria"))
-        )
+        return self._has_full_view() or self._is_selbtoria_member()
 
     def _has_full_view(self) -> bool:
         """True when this browser session may see every page of the main site.
@@ -1891,10 +1892,8 @@ class WebServer:
     def _member_subject(self) -> str:
         """Pocket ID user ID of the signed-in Selbtoria member; "" for anyone else."""
         subject: str = ""
-        if self._has_pocket_id_session(self._meshbot_app):
-            stored: dict = session[self._meshbot_app.session_key]
-            if stored.get("selbtoria"):
-                subject = str(stored.get("subject", ""))
+        if self._is_selbtoria_member():
+            subject = str(session[self._meshbot_app.session_key].get("subject", ""))
         return subject
 
     def _can_create_events(self) -> bool:
