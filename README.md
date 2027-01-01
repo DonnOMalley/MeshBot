@@ -561,6 +561,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.113 — 2026-12-31
+
+- **Drive videos**: `.avi`, `.mpg`, `.wmv` and other videos a browser can't play now play in the page, from a copy made in the background. Originals are left alone. Needs `ffmpeg` and the new [video converter](#video-converter) service.
+
 ### v0.13.112 — 2026-12-31
 
 - **Claude page**: each **Plan usage** bar now marks where usage would be if it were spread evenly until the reset, and says how many points over or under that you are.
