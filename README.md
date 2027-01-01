@@ -558,6 +558,18 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.119 — 2027-01-01
+
+**Events belong to Selbtoria members**
+
+- Signed-in members of the Pocket ID group `selbtoria` publish events without review, and edit and delete their own. `meshbot_admin` can manage every event.
+- The organizer passcode (`EventsPasscode`) and visitor submissions are gone. Remove the key from `meshbot.config`.
+- When a member adds an event, an O'MalleyLand reminder names it and who added it.
+- Downloading an event's photos, and adding them after it ends, are for its creator and admins.
+- Events added earlier can be changed by admins only. Anyone already signed in needs to sign in again.
+- Changes to events must come from the Events page, so another website can't make them with your sign-in. An Events tab left open during the update needs a reload before it can save.
+- The password lockout message now says "wrong passwords".
+
 ### v0.13.118 — 2027-01-01
 
 - **Musings page**: a **Hide in progress** box leaves those musings out of the **Open** and **Open and done** lists. It is greyed out for **In progress** and **Done**.
