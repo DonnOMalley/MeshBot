@@ -2040,6 +2040,25 @@ class WebServer:
         response.headers["X-Content-Type-Options"] = _FILES_NOSNIFF
         return response
 
+    def _open_drive_file(self) -> tuple[str | None, tuple[Response, int] | None]:
+        """The file named by the request's ``path``, if the signed-in browser may read it.
+
+        Returns:
+            Its absolute path and None, or None and the reply that refuses the request.
+        """
+        path: str | None = None
+        space: DriveHomeSpace | None = None
+        refusal: tuple[Response, int] | None = None
+        if not self._has_file_access():
+            refusal = self._file_access_auth_error()
+        else:
+            space, refusal = self._open_drive()
+        if space is not None:
+            path = space.browser.file_path(request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings())
+            if path is None:
+                refusal = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
+        return path, refusal
+
     def _open_drive_for_change(self) -> tuple[DriveHomeSpace | None, tuple[Response, int] | None]:
         """Like ``_open_drive``, for a change on the Files page.
 
@@ -3012,20 +3031,11 @@ class WebServer:
 
         @self._app.route("/api/files/download", methods=["GET"])
         def api_files_download() -> Response | tuple[Response, int]:
-            space: DriveHomeSpace | None = None
-            result: Response | tuple[Response, int] | None = None
-            if not self._has_file_access():
-                result = self._file_access_auth_error()
-            else:
-                space, result = self._open_drive()
-            if space is not None:
-                path: str | None = space.browser.file_path(
-                    request.args.get(_FILES_QUERY_PATH, ""), self._may_see_musings()
-                )
-                if path is None:
-                    result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
-                else:
-                    result = self._file_response(path, request.args.get(_FILES_QUERY_INLINE) == _FILES_QUERY_TRUE)
+            path: str | None
+            result: Response | tuple[Response, int] | None
+            path, result = self._open_drive_file()
+            if path is not None:
+                result = self._file_response(path, request.args.get(_FILES_QUERY_INLINE) == _FILES_QUERY_TRUE)
             return result
 
         @self._app.route("/api/files/zip", methods=["GET"])
