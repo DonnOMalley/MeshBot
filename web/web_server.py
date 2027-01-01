@@ -1403,7 +1403,8 @@ class WebServer:
         if subject:
             try:
                 user = self._drive_users.record_sign_in(
-                    subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name, full_access
+                    subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name, full_access,
+                    self._drive_homes.folder_names(),
                 )
                 if not full_access:
                     self._drive_homes.create(str(user["home"]))

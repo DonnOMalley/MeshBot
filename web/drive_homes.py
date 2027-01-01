@@ -51,6 +51,16 @@ class DriveHomes:
     # endregion Constructor
 
     # region Public Functions
+    def folder_names(self) -> set[str] | None:
+        """Casefolded names at the top of Files, or None while it can't be read."""
+        names: set[str] | None = None
+        if self._files.available:
+            try:
+                names = {name.casefold() for name in os.listdir(self._files.root)}
+            except OSError:
+                names = None
+        return names
+
     def clean(self, home: str) -> str:
         """Checks that *home* may be a home folder and returns it tidied.
 
@@ -63,7 +73,7 @@ class DriveHomes:
             FileActionError: For Files itself, the musings folder, or a path that
                 leaves Files or goes through a symlink.
         """
-        cleaned: str = home.strip().strip("/")
+        cleaned: str = home.strip("/")
         parts: list[str] = cleaned.split("/")
         path: str | None = self._files.resolve(cleaned)
         if (

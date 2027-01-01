@@ -104,6 +104,31 @@ def test_only_an_admin_can_have_the_whole_drive(homes: DriveHomes, tmp_path: Pat
             opener("/")
 
 
+def test_numbered_home_skips_existing_folders(homes: DriveHomes, tmp_path: Path) -> None:
+    (tmp_path / "Files/A_B_2").mkdir()
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    store.record_sign_in("s1", "a.b", "A", False, homes.folder_names())
+    assert store.record_sign_in("s2", "a_b", "B", False, homes.folder_names())["home"] == "a_b_3"
+
+
+def test_numbered_home_needs_a_readable_drive(tmp_path: Path) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    store.record_sign_in("s1", "a.b", "A", False, None)
+    assert store.record_sign_in("s2", "a_b", "B", False, None)["home"] == ""
+
+
+def test_new_user_does_not_get_the_parent_of_a_home(tmp_path: Path) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    store.record_sign_in("s1", "ann", "Ann", False)
+    store.set_home("s1", "Family/ann")
+    assert store.record_sign_in("s2", "family", "F", False)["home"] == "family_2"
+
+
+def test_assigned_home_keeps_outer_spaces(homes: DriveHomes, tmp_path: Path) -> None:
+    (tmp_path / "Files/bob ").mkdir()
+    assert homes.existing("bob ") == "bob "
+
+
 def test_damaged_user_file_is_not_overwritten(tmp_path: Path) -> None:
     path: Path = tmp_path / "users.json"
     path.write_text("{broken")
