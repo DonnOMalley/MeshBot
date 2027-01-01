@@ -75,6 +75,20 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(len(names), 2)
         self.assertEqual(names[0], "meshbot-2000-01-03_000000.tar.gz.gpg")
 
+    def test_saves_but_keeps_old_backups_when_the_musings_are_missing(self) -> None:
+        """The rest is still saved, the run fails and nothing older is removed."""
+        folder: Path = self.root / "backups"
+        folder.mkdir()
+        for day in ("01", "02", "03"):
+            (folder / f"meshbot-2000-01-{day}_000000.tar.gz.gpg").write_text("old")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self._run("backup.sh", MUSINGS_DIR=str(self.root / "gone"))
+        self.assertEqual(len(list(folder.iterdir())), 4)
+
+    def test_musings_can_be_turned_off(self) -> None:
+        """An empty setting backs up everything else without complaint."""
+        self._run("backup.sh", MUSINGS_DIR="")
+
     def test_refuses_an_unmounted_drive(self) -> None:
         """Nothing is written when the drive is not mounted."""
         with self.assertRaises(subprocess.CalledProcessError):
