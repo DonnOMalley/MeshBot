@@ -69,7 +69,7 @@ const _FL_EDIT_DISCARD = "Discard your changes?";
 // Videos the browser may play from the original while no copy has been made.
 const _FL_NATIVE_VIDEO_EXTS = new Set(["mp4", "m4v", "webm", "mov"]);
 const _FL_VIDEO_MESSAGES = {
-  waiting: "This video needs a copy your browser can play. It will be made automatically; try again later, or download it to watch in VLC.",
+  waiting: "Your browser can't play this video yet. Download it to watch in VLC.",
   converting: "The copy your browser can play is being made now. Try again shortly, or download it to watch in VLC.",
   failed: "This video couldn't be converted. Download it to watch in VLC.",
 };
