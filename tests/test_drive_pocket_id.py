@@ -57,6 +57,7 @@ class DrivePocketIdTests(unittest.TestCase):
         )
         self.client = self.server._app.test_client()
         self.claims: dict = {}
+        self.directory: list[dict] | None = None
         get: mock._patch = patch("web.pocket_id.requests.get", side_effect=self._get)
         post: mock._patch = patch("web.pocket_id.requests.post", side_effect=self._post)
         get.start()
@@ -66,13 +67,21 @@ class DrivePocketIdTests(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def _write_config(self, client_id: str = "drive-client") -> None:
+    def _write_config(self, client_id: str = "drive-client", api_key: str = "") -> None:
         with open(self.config_path, "w", encoding="utf-8") as f:
             f.write(
                 f"[meshbot]\nbot_name = TestBot\nDriveOidcClientId = {client_id}\nDriveOidcClientSecret = s3cret\n"
+                f"PocketIdApiKey = {api_key}\n"
             )
 
     def _get(self, url: str, **kwargs) -> MagicMock:
+        if url == f"{ISSUER}/api/admin/users":
+            if self.directory is None:
+                raise requests.ConnectionError("down")
+            return _reply({
+                "data": self.directory,
+                "pagination": {"totalPages": 1, "totalItems": len(self.directory)},
+            })
         return _reply({
             "authorization_endpoint": f"{ISSUER}/authorize",
             "token_endpoint": f"{ISSUER}/token",
@@ -174,6 +183,54 @@ class DrivePocketIdTests(unittest.TestCase):
         self.server._drive_users.set_home("donn", "/")
         self._finish()
         self.assertEqual(self._listing_status(), 403)
+
+    def test_only_inactive_users_can_be_removed(self) -> None:
+        self._finish()
+        self._finish(sub="gone", preferred_username="gone", drive_home="gone")
+        self._write_config(api_key="key")
+        self.directory = [{"id": "donn", "disabled": False, "userGroups": [{"name": "drive"}]}]
+        headers: dict = {"X-MeshBot-Files": "1"}
+        with self.client.session_transaction(base_url=MAIN) as stored:
+            stored["files_admin"] = True
+        with patch.object(self.server, "_may_see_musings", return_value=True):
+            page: str = self.client.get("/drive/admin", base_url=MAIN).get_data(as_text=True)
+            self.assertEqual(page.count("Inactive: not in Pocket ID"), 1)
+            self.assertEqual(page.count('class="da-remove"'), 1)
+
+            def remove(subject: str):
+                return self.client.post(
+                    "/drive/admin/remove", base_url=MAIN, json={"subject": subject}, headers=headers
+                )
+
+            self.assertEqual(remove("donn").status_code, 409)
+            self.assertEqual(self.client.post(
+                "/drive/admin/remove", base_url=MAIN, json={"subject": "gone"}
+            ).status_code, 403)
+            self.directory = None  # Pocket ID can't be read
+            self.assertEqual(remove("gone").status_code, 503)
+            self.assertIsNotNone(self.server._drive_users.user("gone"))
+            self.directory = [{"id": "donn", "disabled": False, "userGroups": [{"name": "drive"}]}]
+            self.assertEqual(remove("gone").status_code, 200)
+            self.assertIsNone(self.server._drive_users.user("gone"))
+            self.assertTrue(os.path.isdir(os.path.join(self.dir, "gone")))
+            self.assertEqual(remove("gone").status_code, 404)
+
+    def test_without_an_api_key_nobody_can_be_removed(self) -> None:
+        self._finish()
+        with patch.object(self.server, "_may_see_musings", return_value=True):
+            page: str = self.client.get("/drive/admin", base_url=MAIN).get_data(as_text=True)
+            self.assertIn("Set PocketIdApiKey", page)
+            self.assertNotIn('class="da-remove"', page)
+            self.assertEqual(self.client.post(
+                "/drive/admin/remove", base_url=MAIN, json={"subject": "donn"}, headers={"X-MeshBot-Files": "1"}
+            ).status_code, 503)
+
+    def test_user_cannot_remove_anyone(self) -> None:
+        self._finish()
+        self.assertEqual(self.client.post(
+            "/drive/admin/remove", base_url=MAIN, json={"subject": "donn"}, headers={"X-MeshBot-Files": "1"}
+        ).status_code, 403)
+        self.assertIsNotNone(self.server._drive_users.user("donn"))
 
     def test_user_cannot_use_the_drive_admin_page(self) -> None:
         self._finish()

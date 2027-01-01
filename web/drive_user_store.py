@@ -175,4 +175,22 @@ class DriveUserStore:
                 raise FileActionError(_DRIVE_HOME_ERR_ROOT, HTTPStatus.BAD_REQUEST)
             users[subject]["home"] = home
             self._save(users)
+
+    def remove(self, subject: str) -> None:
+        """Forgets a user. Their home folder and files stay where they are.
+
+        The caller has checked that they are no longer active.
+
+        Args:
+            subject: Pocket ID's ID for the account.
+
+        Raises:
+            FileActionError: When that user has never signed in.
+        """
+        with self._lock:
+            users: dict[str, dict] = self._load()
+            if subject not in users:
+                raise FileActionError(_DRIVE_HOME_ERR_UNKNOWN_USER, HTTPStatus.NOT_FOUND)
+            del users[subject]
+            self._save(users)
     # endregion Public Functions
