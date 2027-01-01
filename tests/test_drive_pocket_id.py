@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 import requests
 from meshtastic import channel_pb2
 
+from common.constants import _DRIVE_HOME_ERR_ROOT
 from web.drive_homes import DriveHomes
 from web.file_browser import FileBrowser
 from web.video_copies import VideoCopies
@@ -158,6 +159,7 @@ class DrivePocketIdTests(unittest.TestCase):
             stored["pocket_id"] = admin
         page: str = self.client.get("/drive/admin", base_url=MAIN).get_data(as_text=True)
         self.assertIn('data-subject="donn"', page)
+        self.assertIn(f'data-root-error="{_DRIVE_HOME_ERR_ROOT}"', page)
         for home, status in (("", 400), ("..", 400), ("musings", 400), ("nobody", 400), ("bob", 200)):
             reply = self.client.post(
                 "/drive/admin/home", base_url=MAIN, json={**body, "home": home}, headers=headers

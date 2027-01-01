@@ -70,7 +70,7 @@ async function showFolder(path) {
   const rootRefused = !pickerPath && !pickerForm.dataset.admin;
   pickerUse.disabled = !listing || rootRefused;
   pickerStatus.textContent = !listing ? error
-    : rootRefused ? 'Only a meshbot_admin member can have the whole Drive.' : '';
+    : rootRefused ? picker.dataset.rootError : '';
 }
 
 document.querySelectorAll('.da-choose').forEach((button) => {
