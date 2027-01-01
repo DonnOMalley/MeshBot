@@ -32,6 +32,7 @@ from common.constants import (
     _VIDEO_STATE_CONVERTING,
     _VIDEO_STATE_WAITING,
     _VIDEO_STOPPED_EXIT_CODE,
+    _VIDEO_WATCH_SECONDS,
 )
 from media.video_plan import VideoPlan
 from web.video_copies import VideoCopies
@@ -189,18 +190,40 @@ class VideoConverter:
             tail.extend(chunk)
             del tail[:-_VIDEO_ERROR_KEEP_CHARS]
 
+    def _watch(self, process: subprocess.Popen) -> bool:
+        """Waits for ffmpeg, looking at the free space as it goes.
+
+        Returns:
+            True when its copy has eaten into the space kept free, so it has to be stopped.
+
+        Raises:
+            subprocess.TimeoutExpired: When it runs for too long.
+        """
+        deadline: float = time.monotonic() + _VIDEO_CONVERT_TIMEOUT_SECONDS
+        full: bool = False
+        while not full and process.returncode is None:
+            try:
+                process.wait(timeout=_VIDEO_WATCH_SECONDS)
+            except subprocess.TimeoutExpired:
+                if time.monotonic() >= deadline:
+                    raise
+                full = shutil.disk_usage(self._copies.folder).free < _VIDEO_MIN_FREE_BYTES
+        return full
+
     def _run(self, command: list[str]) -> None:
         """Runs ffmpeg, keeping only the end of its error output: a damaged tape can print for hours.
 
         Raises:
-            subprocess.SubprocessError: When it fails, with that output as ``stderr``.
+            subprocess.SubprocessError: When it fails or is stopped, with that output as ``stderr``
+                (or the reason, when it was stopped for filling the drive).
         """
         tail: bytearray = bytearray()
+        full: bool = False
         with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as process:
             reader: threading.Thread = threading.Thread(target=self._keep_end, args=(process.stderr, tail))
             reader.start()
             try:
-                process.wait(timeout=_VIDEO_CONVERT_TIMEOUT_SECONDS)
+                full = self._watch(process)
             except subprocess.TimeoutExpired as exc:
                 process.kill()
                 reader.join()
@@ -210,8 +233,9 @@ class VideoConverter:
                 # Also when the converter itself is stopped; the reader ends once ffmpeg has.
                 process.kill()
                 reader.join()
-        if process.returncode:
-            raise subprocess.CalledProcessError(process.returncode, command, stderr=bytes(tail))
+        if full or process.returncode:
+            output: bytes = _VIDEO_NO_SPACE_ERROR.encode() if full else bytes(tail)
+            raise subprocess.CalledProcessError(process.returncode, command, stderr=output)
 
     def _note(self, path: str, text: str) -> None:
         """Writes a marker file."""

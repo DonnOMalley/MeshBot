@@ -1361,6 +1361,8 @@ _VIDEO_MIN_FREE_BYTES: int = 10 * 1000 ** 3
 _VIDEO_SETTLE_SECONDS: float = 60.0
 _VIDEO_SCAN_SECONDS: float = 60.0
 _VIDEO_ERROR_KEEP_CHARS: int = 2000
+# How often the free space is looked at while ffmpeg runs.
+_VIDEO_WATCH_SECONDS: float = 5.0
 _VIDEO_NO_PICTURE: str = "No picture to convert."
 # Failures that say nothing about the video, which is tried again after this long.
 _VIDEO_RETRY_SECONDS: float = 3600.0

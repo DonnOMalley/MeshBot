@@ -536,7 +536,7 @@ journalctl --user -u meshbot-video -f    # progress
 - Streams a browser already plays are copied, not re-encoded, so those take seconds. Tape video is deinterlaced and held to about 1 GB an hour.
 - Originals are only read. Copies are kept in `<drive mount>/1TB_1-copy/.files-playable/`, outside `Files/`. Each is named for its video's whole content and extension, so renaming or moving a video keeps its copy once the converter has seen it again (changing the extension makes a new one).
 - The copies folder is safe to delete; they are made again. A video that can't be converted leaves a `.failed` note there with ffmpeg's error; delete the note to try it again. Deleting a video leaves its copy behind.
-- It keeps 10 GB free, passing over a video whose copy might not fit.
+- It keeps 10 GB free, passing over a video whose copy might not fit and stopping a conversion whose copy grows into that space.
 - A full drive, a read error or a stopped `ffmpeg` leaves no note; the video is tried again in an hour, then after twice as long each time (a day at most), behind videos not yet tried. One whose copy filled the drive also waits until more space is free.
 - After updating the code, restart it: `systemctl --user restart meshbot-video`.
 

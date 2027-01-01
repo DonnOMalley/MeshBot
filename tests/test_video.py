@@ -222,6 +222,24 @@ class VideoConverterTests(unittest.TestCase):
         with patch("web.video_copies.os.path.getmtime", side_effect=finish):
             self.assertEqual(self.copies.state("key"), "ready")
 
+    def test_copy_growing_into_the_space_kept_free_is_stopped(self) -> None:
+        source: str = self._clip("tape.mpg", "mpeg2video")
+        key: str = self.copies.key(source)
+        part: str = self.copies.part_path(key)
+        usage = shutil.disk_usage(self.dir)._replace(free=10 ** 12)
+        low = usage._replace(free=0)
+        script: str = 'touch "$0"; exec sleep 30'
+        started: float = time.monotonic()
+        with patch("media.video_converter._VIDEO_MIN_FREE_BYTES", 10 ** 9), \
+                patch("media.video_converter._VIDEO_WATCH_SECONDS", 0.1), \
+                patch("media.video_converter.shutil.disk_usage",
+                      side_effect=lambda _: low if os.path.exists(part) else usage), \
+                patch.object(VideoPlan, "command", return_value=["sh", "-c", script, part]):
+            self.assertTrue(self.converter.convert_next())
+        self.assertLess(time.monotonic() - started, 10.0)
+        self.assertFalse(os.path.exists(part))
+        self.assertEqual(self.copies.state(key), "waiting")
+
     def test_one_look_at_the_drive_serves_until_it_is_old(self) -> None:
         self._clip("a.mpg", "mpeg2video")
         with patch("media.video_converter._VIDEO_SCAN_SECONDS", 3600.0), \
