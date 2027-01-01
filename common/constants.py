@@ -959,6 +959,11 @@ _DRIVE_USERS_FILE: str = "drive_users.json"
 _DRIVE_USERNAME_CLAIM: str = "preferred_username"
 # The Pocket ID custom claim naming a new user's home folder.
 _DRIVE_HOME_CLAIM: str = "drive_home"
+# A claim of just this asks for a new folder named after the username.
+_DRIVE_HOME_FROM_USERNAME: str = "@"
+# Characters in a username that become underscores in that folder's name.
+_DRIVE_HOME_NAME_REPLACED: str = ".@"
+_DRIVE_HOME_NAME_SUBSTITUTE: str = "_"
 _DRIVE_HOME_CLAIM_REFUSED: str = "[DRIVE] The drive_home claim {claim!r} can't be used: {error}"
 # The page for a user whose account has no usable home folder yet.
 _DRIVE_UNCONFIGURED_TEXT: str = (

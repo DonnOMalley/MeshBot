@@ -8,13 +8,18 @@ import time
 from http import HTTPStatus
 
 from common.constants import (
+    _DRIVE_HOME_FROM_USERNAME,
+    _DRIVE_HOME_NAME_REPLACED,
+    _DRIVE_HOME_NAME_SUBSTITUTE,
     _DRIVE_HOME_ERR_ROOT,
     _DRIVE_HOME_ERR_UNKNOWN_USER,
     _DRIVE_HOME_ROOT,
     _DRIVE_USERS_ERR_UNREADABLE,
     _DRIVE_USERS_TEMP_SUFFIX,
+    _MUSINGS_SUBDIR,
 )
 from web.file_action_error import FileActionError
+from web.file_manager import FileManager
 
 
 class DriveUserStore:
@@ -62,10 +67,47 @@ class DriveUserStore:
         with open(temp, "w", encoding="utf-8") as file:
             json.dump(users, file, indent=2)
         os.replace(temp, self._path)
+
+    def _folder_name(self, username: str) -> str:
+        """The username with periods and at signs replaced, or "" when that isn't a folder name."""
+        replaced: str = username.translate(
+            str.maketrans(dict.fromkeys(_DRIVE_HOME_NAME_REPLACED, _DRIVE_HOME_NAME_SUBSTITUTE))
+        )
+        name: str = ""
+        try:
+            name = FileManager.clean_name(replaced)
+        except FileActionError:
+            name = ""
+        return name
+
+    def _username_home(self, username: str, others: list[dict], folders: set[str] | None) -> str:
+        """A home folder name from the username that no user or folder already has.
+
+        Another user has a name when it is their home or holds it, or is the one
+        their username gives. A number is added until the name is free.
+
+        Returns:
+            The name, or "" when the username doesn't work as one, or *folders* is
+            None so existing folders can't be ruled out.
+        """
+        taken: set[str] = {_MUSINGS_SUBDIR.casefold()}
+        for other in others:
+            taken.add(str(other["home"]).casefold().split("/")[0])
+            taken.add(self._folder_name(str(other["username"])).casefold())
+        base: str = self._folder_name(username) if folders is not None else ""
+        home: str = base
+        number: int = 1
+        while home and home.casefold() in taken | folders:
+            number += 1
+            home = self._folder_name(f"{base}{_DRIVE_HOME_NAME_SUBSTITUTE}{number}")
+        return home
     # endregion Protected Functions
 
     # region Public Functions
-    def record_sign_in(self, subject: str, username: str, name: str, admin: bool, home: str = "") -> dict:
+    def record_sign_in(
+        self, subject: str, username: str, name: str, admin: bool, home: str = "",
+        folders: set[str] | None = None,
+    ) -> dict:
         """Adds or refreshes a user who has just signed in.
 
         Args:
@@ -73,8 +115,11 @@ class DriveUserStore:
             username: The account's username.
             name: The name shown to the admin.
             admin: Whether they are in the admin group, as of this sign-in.
-            home: The home folder from their claim, or "". Only used while they
-                have none, so it never replaces one already set.
+            home: The home folder from their claim, "" for none, or "@" for one
+                named after the username. Only used while they have none, so it
+                never replaces one already set.
+            folders: Casefolded names already at the top of the Drive, or None when
+                it can't be read. Only used for "@".
 
         Returns:
             The user's record: ``username``, ``name``, ``admin``, ``home`` and ``last_sign_in``.
@@ -82,7 +127,12 @@ class DriveUserStore:
         with self._lock:
             users: dict[str, dict] = self._load()
             user: dict = users.get(subject, {"home": ""})
-            user["home"] = user["home"] or home
+            if not user["home"]:
+                # Chosen under the lock, so two first sign-ins can't get the same name.
+                if home == _DRIVE_HOME_FROM_USERNAME:
+                    others: list[dict] = [other for key, other in users.items() if key != subject]
+                    home = self._username_home(username, others, folders)
+                user["home"] = home
             user.update(username=username, name=name, admin=admin, last_sign_in=time.time())
             users[subject] = user
             self._save(users)

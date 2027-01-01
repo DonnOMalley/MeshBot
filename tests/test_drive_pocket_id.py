@@ -227,6 +227,14 @@ class DrivePocketIdTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.dir, "other")))
         self.assertEqual(self._finish(drive_home=None).headers["Location"], "/files")
 
+    def test_at_claim_makes_a_new_folder_from_the_username(self) -> None:
+        os.makedirs(os.path.join(self.dir, "ann_lee_x_com"))
+        self._finish(preferred_username="ann.lee@x.com", drive_home="@")
+        self.assertEqual(self.server._drive_users.user("donn")["home"], "ann_lee_x_com_2")
+        self.assertTrue(os.path.isdir(os.path.join(self.dir, "ann_lee_x_com_2")))
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "@")))
+        self.assertEqual(self._listing_status(), 200)
+
     def test_admin_group_needs_no_home_claim(self) -> None:
         self.assertEqual(self._finish(groups=["meshbot_admin"], drive_home=None).headers["Location"], "/files")
         self.assertEqual(self._listing_status(), 200)

@@ -92,6 +92,38 @@ def test_claim_only_fills_an_empty_home(tmp_path: Path) -> None:
     assert store.record_sign_in("s1", "ann", "Ann", False, "other")["home"] == "ann"
 
 
+def _from_username(store: DriveUserStore, subject: str, username: str, folders: set[str] | None) -> str:
+    return store.record_sign_in(subject, username, "N", False, "@", folders)["home"]
+
+
+def test_at_claim_replaces_periods_and_at_signs(tmp_path: Path) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    assert _from_username(store, "s1", "ann.lee@x.com", set()) == "ann_lee_x_com"
+
+
+def test_at_claim_never_reuses_a_folder_or_a_name(homes: DriveHomes, tmp_path: Path) -> None:
+    (tmp_path / "Files/A_B_2").mkdir()
+    (tmp_path / "Files/a_b").mkdir()
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    assert _from_username(store, "s1", "a.b", homes.folder_names()) == "a_b_3"
+    assert _from_username(store, "s2", "a_b", homes.folder_names()) == "a_b_4"
+    assert _from_username(store, "s3", "musings", set()) == "musings_2"
+
+
+def test_at_claim_does_not_count_the_users_own_record(tmp_path: Path) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    store.record_sign_in("s1", "ann", "Ann", False)
+    assert _from_username(store, "s1", "ann", set()) == "ann"
+
+
+@pytest.mark.parametrize("username,folders", [("", set()), ("a/b", set()), ("ann", None)])
+def test_at_claim_without_a_safe_name_gives_no_home(
+    tmp_path: Path, username: str, folders: set[str] | None
+) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    assert _from_username(store, "s1", username, folders) == ""
+
+
 def test_only_an_admin_can_have_the_whole_drive(homes: DriveHomes, tmp_path: Path) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
     store.record_sign_in("s1", "ann", "Ann", True)

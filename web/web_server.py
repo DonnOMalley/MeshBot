@@ -1423,7 +1423,8 @@ class WebServer:
                 if known is None or not known["home"]:
                     home = self._drive_homes.claimed(claims.get(_DRIVE_HOME_CLAIM), full_access)
                 user = self._drive_users.record_sign_in(
-                    subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name, full_access, home
+                    subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name, full_access, home,
+                    self._drive_homes.folder_names(),
                 )
                 if user["home"] and not full_access:
                     self._drive_homes.create(str(user["home"]))
