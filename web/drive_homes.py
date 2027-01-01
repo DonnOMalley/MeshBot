@@ -7,6 +7,8 @@ import threading
 from http import HTTPStatus
 
 from common.constants import (
+    _DRIVE_HOME_CLAIM_NOT_TEXT,
+    _DRIVE_HOME_CLAIM_OFFLINE,
     _DRIVE_HOME_CLAIM_REFUSED,
     _DRIVE_HOME_ERR_FOLDER,
     _DRIVE_HOME_ERR_RESERVED,
@@ -136,16 +138,28 @@ class DriveHomes:
             The home, "@" unchanged for ``DriveUserStore`` to name from the
             username, or "" when the claim is missing or can't be used.
         """
-        wanted: str = str(claim) if type(claim) in (str, int) else ""
+        text: bool = type(claim) in (str, int)
+        wanted: str = str(claim).strip() if text else ""
+        # Stray spaces and slashes are typos, never part of the name: "@/" means "@".
+        trimmed: str = wanted.strip("/ ")
         home: str = ""
-        if wanted == _DRIVE_HOME_FROM_USERNAME or (wanted == _DRIVE_HOME_ROOT and admin):
+        refused: str = ""
+        if claim is not None and not text:
+            refused = _DRIVE_HOME_CLAIM_NOT_TEXT
+        elif trimmed == _DRIVE_HOME_FROM_USERNAME:
+            home = trimmed
+        elif wanted == _DRIVE_HOME_ROOT and admin:
             home = wanted
-        elif wanted.strip():
+        elif wanted and not self._files.available:
+            refused = _DRIVE_HOME_CLAIM_OFFLINE
+        elif wanted:
             try:
-                self.create(wanted)
-                home = self.clean(wanted)
+                self.create(trimmed)
+                home = self.clean(trimmed)
             except (FileActionError, OSError) as exc:
-                logging.warning(_DRIVE_HOME_CLAIM_REFUSED.format(claim=wanted, error=exc))
+                refused = str(exc)
+        if refused:
+            logging.warning(_DRIVE_HOME_CLAIM_REFUSED.format(claim=claim, error=refused))
         return home
 
     def space(self, home: str) -> DriveHomeSpace:

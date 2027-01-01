@@ -76,6 +76,28 @@ def test_claim_names_and_makes_the_home(homes: DriveHomes, tmp_path: Path) -> No
     assert homes.claimed(2027, False) == "2027"
 
 
+@pytest.mark.parametrize("claim", ["@ ", " @", "@/", "/@"])
+def test_a_mistyped_at_claim_still_means_at(homes: DriveHomes, tmp_path: Path, claim: str) -> None:
+    assert homes.claimed(claim, False) == "@"
+    assert not (tmp_path / "Files/@").exists()
+
+
+def test_claim_is_trimmed(homes: DriveHomes, tmp_path: Path) -> None:
+    assert homes.claimed(" ann /", False) == "ann"
+    assert not (tmp_path / "Files/ann ").exists()
+
+
+def test_claim_waits_for_the_drive(tmp_path: Path) -> None:
+    files: FileBrowser = FileBrowser(str(tmp_path / "unplugged"))
+    homes: DriveHomes = DriveHomes(files, str(tmp_path / "trash"), str(tmp_path / "uploads"))
+    assert homes.claimed("ann", False) == ""
+
+
+def test_claim_of_the_wrong_type_is_logged(homes: DriveHomes, caplog: pytest.LogCaptureFixture) -> None:
+    assert homes.claimed(["ann"], False) == ""
+    assert "drive_home" in caplog.text
+
+
 @pytest.mark.parametrize("claim", [None, "", "  ", "/", "..", "musings", "bob/secret.txt", True, ["ann"]])
 def test_unusable_claim_gives_no_home(homes: DriveHomes, claim: object) -> None:
     assert homes.claimed(claim, False) == ""

@@ -965,6 +965,8 @@ _DRIVE_HOME_FROM_USERNAME: str = "@"
 _DRIVE_HOME_NAME_REPLACED: str = ".@"
 _DRIVE_HOME_NAME_SUBSTITUTE: str = "_"
 _DRIVE_HOME_CLAIM_REFUSED: str = "[DRIVE] The drive_home claim {claim!r} can't be used: {error}"
+_DRIVE_HOME_CLAIM_NOT_TEXT: str = "it isn't text"
+_DRIVE_HOME_CLAIM_OFFLINE: str = "the drive is unplugged, so it can't be checked"
 # The page for a user whose account has no usable home folder yet.
 _DRIVE_UNCONFIGURED_TEXT: str = (
     "Your user isn't finished being configured. Please contact the admin to finish configuration."
