@@ -86,6 +86,11 @@ MeshAdminPassword =
 DriveOidcClientId =
 DriveOidcClientSecret =
 
+; Pocket ID admin API key (read access to users), so Drive admin can tell who is
+; inactive (not in Pocket ID, disabled, or not in the group drive) and remove
+; them. Blank: nobody can be removed.
+PocketIdApiKey =
+
 ; Pocket ID client for signing in to the main site (separate from the Drive's).
 ; Callback URL: https://www.omalleyland.com/oidc/callback
 ; Logout callback URL: https://www.omalleyland.com/

@@ -16,7 +16,10 @@
     <main class="mu-main">
       <section class="panel">
         <div class="panel-header"><span class="panel-header-text">&#128273; Drive admin</span></div>
-        <p class="cl-muted">People who have signed in to the Drive. A home folder is a folder inside the Drive; press Choose to pick one, then Save.</p>
+        <p class="cl-muted">People who have signed in to the Drive. A home folder is a folder inside the Drive; press Choose to pick one, then Save. Someone who is no longer in Pocket ID, is disabled there or has left the drive group is inactive and can be removed; their files stay.</p>
+        {% if problem %}
+        <p role="alert">{{ problem }}</p>
+        {% endif %}
         {% if error %}
         <p role="alert">{{ error }}</p>
         {% elif not users %}
@@ -28,6 +31,10 @@
           <input type="text" name="home" value="{{ user.home }}" placeholder="Not set up" readonly aria-label="Home folder for {{ user.username }}" />
           <button type="button" class="da-choose">Choose&hellip;</button>
           <button type="submit">Save</button>
+          {% if user.inactive %}
+          <strong>Inactive: {{ user.inactive }}</strong>
+          <button type="button" class="da-remove" data-name="{{ user.username }}">Remove</button>
+          {% endif %}
           <span class="cl-muted" role="status"></span>
         </form>
         {% endfor %}

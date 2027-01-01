@@ -322,6 +322,11 @@ from common.constants import (
     _DRIVE_ADMIN_HOME_PATH,
     _DRIVE_ADMIN_PATH,
     _DRIVE_ADMIN_REFUSED,
+    _DRIVE_ADMIN_REMOVE_PATH,
+    _DRIVE_REMOVE_ERR_ACTIVE,
+    _DRIVE_REMOVE_ERR_NO_KEY,
+    _DRIVE_REMOVE_ERR_UNCHECKED,
+    _POCKET_ID_API_KEY_CONFIG_KEY,
     _DRIVE_HOME_ERR_NONE,
     _DRIVE_HOME_ERR_ROOT,
     _DRIVE_HOME_CLAIM,
@@ -369,6 +374,7 @@ import web.file_zipper as _file_zipper_module
 import web.drive_user_store as _drive_user_store_module
 import web.drive_home_space as _drive_home_space_module
 import web.drive_homes as _drive_homes_module
+import web.pocket_id_directory as _pocket_id_directory_module
 import web.mfa_code as _mfa_code_module
 import web.mfa_sessions as _mfa_sessions_module
 import web.pihole_client as _pihole_client_module
@@ -414,6 +420,7 @@ importlib.reload(_mfa_sessions_module)
 importlib.reload(_pihole_client_module)
 importlib.reload(_pocket_id_module)
 importlib.reload(_pocket_id_app_module)
+importlib.reload(_pocket_id_directory_module)
 from web.claude_sessions import ClaudeSessionReader  # noqa: E402  (after the reload on purpose)
 from web.claude_session_pins import ClaudeSessionPins  # noqa: E402  (after the reload on purpose)
 from web.claude_session_purger import ClaudeSessionPurger  # noqa: E402  (after the reload on purpose)
@@ -448,6 +455,7 @@ from web.mfa_sessions import MfaSessions  # noqa: E402  (after the reload on pur
 from web.pihole_client import PiholeClient  # noqa: E402  (after the reload on purpose)
 from web.pocket_id import PocketIdClient  # noqa: E402  (after the reload on purpose)
 from web.pocket_id_app import PocketIdApp  # noqa: E402  (after the reload on purpose)
+from web.pocket_id_directory import PocketIdDirectory  # noqa: E402  (after the reload on purpose)
 from web.event_store import EventStore, EventStoreError, build_ics, upcoming_occurrences  # noqa: E402  (after the reload on purpose)
 
 _dm_response_tl: threading.local = threading.local()
@@ -1205,6 +1213,32 @@ class WebServer:
         client_id: str | None = self._config_passcode(app.client_id_key)
         secret: str | None = self._config_passcode(app.client_secret_key)
         return (client_id, secret) if client_id and secret else None
+
+    def _drive_inactive_reasons(self, subjects: list[str]) -> tuple[dict[str, str] | None, str]:
+        """Why each Drive user is inactive, by subject.
+
+        Returns:
+            The reasons ("" for an active user) and "", or None and why they
+            couldn't be checked.
+        """
+        reasons: dict[str, str] | None = None
+        problem: str = _DRIVE_REMOVE_ERR_NO_KEY
+        key: str | None = self._config_passcode(_POCKET_ID_API_KEY_CONFIG_KEY)
+        if key:
+            reasons = PocketIdDirectory(_POCKET_ID_ISSUER, key).inactive_reasons(subjects)
+            problem = "" if reasons is not None else _DRIVE_REMOVE_ERR_UNCHECKED
+        return reasons, problem
+
+    def _drive_admin_refusal(self, body: object) -> tuple[Response, int] | None:
+        """Why a Drive admin change is refused, or None when it may go ahead."""
+        refusal: tuple[Response, int] | None = None
+        if not self._may_see_musings():
+            refusal = self._no_store(jsonify({"error": _DRIVE_ADMIN_REFUSED})), 403
+        elif request.headers.get(_FILES_WRITE_HEADER) != _FILES_WRITE_HEADER_VALUE:
+            refusal = self._no_store(jsonify({"error": _FILES_ERR_WRITE_HEADER})), 403
+        elif not isinstance(body, dict):
+            refusal = self._no_store(jsonify({"error": _FILES_ERR_BAD_REQUEST})), 400
+        return refusal
 
     def _pocket_id_client(self, app: PocketIdApp, settings: tuple[str, str]) -> PocketIdClient:
         """A sign-in client for *app*'s callback address."""
@@ -3226,16 +3260,22 @@ class WebServer:
             else:
                 users: list[dict] = []
                 error: str = ""
+                problem: str = ""
                 try:
                     users = [
                         {**user, "when": time.strftime(_DRIVE_ADMIN_DATE_FORMAT, time.localtime(user["last_sign_in"]))}
                         for user in self._drive_users.users()
                     ]
+                    if users:
+                        reasons: dict[str, str] | None
+                        reasons, problem = self._drive_inactive_reasons([user["subject"] for user in users])
+                        for user in users:
+                            user["inactive"] = (reasons or {}).get(user["subject"], "")
                 except FileActionError as exc:
                     error = str(exc)
                 html: str = render_template(
                     "drive_admin.html", bot_name=self._bot_name, bot_description=self._bot_description,
-                    users=users, error=error, root_error=_DRIVE_HOME_ERR_ROOT,
+                    users=users, error=error, root_error=_DRIVE_HOME_ERR_ROOT, problem=problem,
                 )
                 result = self._no_store(Response(html, mimetype="text/html"))
             return result
@@ -3244,12 +3284,9 @@ class WebServer:
         def drive_admin_home() -> Response | tuple[Response, int]:
             result: Response | tuple[Response, int]
             body: object = request.get_json(force=True, silent=True)
-            if not self._may_see_musings():
-                result = self._no_store(jsonify({"error": _DRIVE_ADMIN_REFUSED})), 403
-            elif request.headers.get(_FILES_WRITE_HEADER) != _FILES_WRITE_HEADER_VALUE:
-                result = self._no_store(jsonify({"error": _FILES_ERR_WRITE_HEADER})), 403
-            elif not isinstance(body, dict):
-                result = self._no_store(jsonify({"error": _FILES_ERR_BAD_REQUEST})), 400
+            refusal: tuple[Response, int] | None = self._drive_admin_refusal(body)
+            if refusal is not None:
+                result = refusal
             elif not self._files.available:
                 result = self._no_store(jsonify({"error": _FILES_OFFLINE, "offline": True})), 503
             else:
@@ -3259,6 +3296,31 @@ class WebServer:
                     result = self._no_store(jsonify({"home": home}))
                 except FileActionError as exc:
                     result = self._no_store(jsonify({"error": str(exc)})), exc.status
+            return result
+
+        @self._app.route(_DRIVE_ADMIN_REMOVE_PATH, methods=["POST"])
+        def drive_admin_remove() -> Response | tuple[Response, int]:
+            result: Response | tuple[Response, int]
+            body: object = request.get_json(force=True, silent=True)
+            refusal: tuple[Response, int] | None = self._drive_admin_refusal(body)
+            if refusal is not None:
+                result = refusal
+            else:
+                subject: str = str(body.get("subject", ""))
+                # Asked again here: the page may be old, and its word isn't proof.
+                reasons: dict[str, str] | None
+                problem: str
+                reasons, problem = self._drive_inactive_reasons([subject])
+                if reasons is None:
+                    result = self._no_store(jsonify({"error": problem})), 503
+                elif not reasons[subject]:
+                    result = self._no_store(jsonify({"error": _DRIVE_REMOVE_ERR_ACTIVE})), 409
+                else:
+                    try:
+                        self._drive_users.remove(subject)
+                        result = self._no_store(jsonify({"removed": subject}))
+                    except FileActionError as exc:
+                        result = self._no_store(jsonify({"error": str(exc)})), exc.status
             return result
 
         @self._app.route("/api/events", methods=["GET"])

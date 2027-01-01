@@ -38,6 +38,8 @@ Two confidential clients. A missing or misspelled address makes sign-in or sign-
 | Main site | `MeshBotOidcClientId`, `MeshBotOidcClientSecret` | `https://www.omalleyland.com/oidc/callback` | `https://www.omalleyland.com/` |
 | Drive | `DriveOidcClientId`, `DriveOidcClientSecret` | `https://drive.omalleyland.com/drive/oidc/callback`, `https://www.omalleyland.com/drive/oidc/callback` | `https://www.omalleyland.com/`, `https://drive.omalleyland.com/drive/signed-out` |
 
+Drive admin also reads Pocket ID's user list with `PocketIdApiKey` (an admin API key, read access to users) to remove inactive users. The key expires; replace it in `meshbot.config`.
+
 Create the groups `meshbot_admin`, `selbtoria` and `omalleyland` as needed; see
 [Access control](architecture/access-control.md). Allow on the Drive's client only the groups that
 should have every file.

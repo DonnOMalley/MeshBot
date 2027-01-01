@@ -19,6 +19,28 @@ document.querySelectorAll('.da-user').forEach((form) => {
   });
 });
 
+// Removes an inactive user. The server checks Pocket ID again before it does.
+document.querySelectorAll('.da-remove').forEach((button) => {
+  button.addEventListener('click', async () => {
+    const form = button.closest('form');
+    const status = form.querySelector('[role="status"]');
+    if (!window.confirm('Remove ' + button.dataset.name + ' from the Drive? Their files stay.')) return;
+    status.textContent = 'Removing…';
+    try {
+      const response = await fetch('/drive/admin/remove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-MeshBot-Files': '1' },
+        body: JSON.stringify({ subject: form.dataset.subject }),
+      });
+      const reply = await response.json();
+      if (response.ok) form.remove();
+      else status.textContent = reply.error;
+    } catch (error) {
+      status.textContent = 'Could not reach the server.';
+    }
+  });
+});
+
 // The folder picker. It starts at the top of the Drive ("" here, "/" as a home).
 const picker = document.getElementById('da-picker');
 const pickerList = document.getElementById('da-picker-list');
