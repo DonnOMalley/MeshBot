@@ -10,6 +10,8 @@ let _clSelected = null;
 let _clTimer = null;
 let _clDatesTouched = false; // false: the date range follows the data as it grows
 let _clPinFilter = "all"; // "all", "pinned" or "unpinned"
+const _CL_SESSION_WINDOW_MS = 5 * 3_600_000; // length of each plan limit's window
+const _CL_WEEK_WINDOW_MS = 7 * 24 * 3_600_000;
 
 document.addEventListener("DOMContentLoaded", () => {
   const label = document.getElementById("refresh-label");
@@ -86,7 +88,8 @@ async function _clLoadList() {
   }
 }
 
-// Plan usage: percent used and reset time of the session (5 hour) and weekly limits.
+// Plan usage: percent used and reset time of the session (5 hour) and weekly limits,
+// each with a mark where even use over its window would be by now.
 async function _clLoadUsage() {
   const grid = document.getElementById("cl-usage-grid");
   const note = document.getElementById("cl-usage-note");
@@ -98,14 +101,14 @@ async function _clLoadUsage() {
       return;
     }
     note.textContent = "";
-    grid.replaceChildren(_clUsageTile("Session", u.session), _clUsageTile("Week", u.week));
+    grid.replaceChildren(_clUsageTile("Session", u.session, _CL_SESSION_WINDOW_MS), _clUsageTile("Week", u.week, _CL_WEEK_WINDOW_MS));
   } catch (ex) {
     note.textContent = "";
     grid.replaceChildren(_clEl("p", "cl-error", ex.message));
   }
 }
 
-function _clUsageTile(label, limit) {
+function _clUsageTile(label, limit, windowMs) {
   if (!limit) return _clTile(label, "—", "not reported", "");
   const pct = Math.round(limit.percent);
   const tile = _clTile(label, `${pct}% used`, limit.resets_at ? `resets ${_clResetText(limit.resets_at)}` : "reset time unknown", `${limit.percent.toFixed(1)}% used`);
@@ -113,8 +116,32 @@ function _clUsageTile(label, limit) {
   const used = _clEl("div", "cl-meter-used" + (limit.percent >= 90 ? " cl-meter-hot" : limit.percent >= 75 ? " cl-meter-warn" : ""));
   used.style.width = `${Math.min(100, Math.max(0, limit.percent))}%`;
   meter.append(used);
-  tile.append(meter);
+  const track = _clEl("div", "cl-meter-track");
+  track.append(meter);
+  tile.append(track);
+  const pace = _clPacePercent(limit.resets_at, windowMs);
+  if (pace !== null) {
+    const mark = _clEl("div", "cl-meter-pace");
+    mark.style.left = `${pace}%`;
+    track.append(mark);
+    const note = _clEl("div", "cl-tile-sub", _clPaceText(pct, Math.round(pace)));
+    note.title = "The mark on the bar is where usage would be if it were spread evenly until the reset.";
+    tile.append(note);
+  }
   return tile;
+}
+
+// How much of the window ending at resets_at has passed (0-100), or null if unknown.
+function _clPacePercent(resetsAt, windowMs) {
+  const left = resetsAt ? new Date(resetsAt) - Date.now() : NaN;
+  return Number.isNaN(left) ? null : Math.min(100, Math.max(0, (1 - left / windowMs) * 100));
+}
+
+// "On pace: 10% · 25 points over", comparing the rounded figures that are shown.
+function _clPaceText(used, pace) {
+  const gap = used - pace;
+  const verdict = gap === 0 ? "right on it" : `${Math.abs(gap)} point${Math.abs(gap) === 1 ? "" : "s"} ${gap > 0 ? "over" : "under"}`;
+  return `On pace: ${pace}% · ${verdict}`;
 }
 
 // "Mon, Dec 7, 3:50 AM (in 2 h 10 min)" in the browser's time zone.

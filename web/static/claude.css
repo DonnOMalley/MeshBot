@@ -60,9 +60,23 @@ body.claude-page main.cl-main {
 }
 
 /* Plan-usage bar under a tile: fills with the percent used, turns amber then red as the limit nears */
+.cl-meter-track {
+  position: relative;
+  margin: 8px 0 4px;
+}
+
+/* Where even use would be by now; stands proud of the bar so it shows over any fill */
+.cl-meter-pace {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
 .cl-meter {
   height: 6px;
-  margin-top: 8px;
   border-radius: 3px;
   background: var(--surface2);
   border: 1px solid var(--border);
