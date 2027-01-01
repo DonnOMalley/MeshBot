@@ -1851,7 +1851,7 @@ class WebServer:
         return response
 
     @staticmethod
-    def _passcode_fingerprint(passcode: str, purpose: str = "meshbot-events:") -> str:
+    def _passcode_fingerprint(passcode: str, purpose: str) -> str:
         """Value kept in the session cookie; changes when the passcode changes."""
         return hashlib.sha256((purpose + passcode).encode("utf-8")).hexdigest()[:32]
 
