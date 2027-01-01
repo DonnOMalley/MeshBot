@@ -95,7 +95,16 @@ class PocketIdDirectory:
         # The key's owner is an account, so an empty list is a wrong answer.
         if not accounts or len(accounts) < total:
             raise ValueError("the user list is incomplete")
+        # Nobody in the group means it is missing or misnamed, not that everyone left.
+        if not any(self._in_drive_group(account) for account in accounts.values()):
+            raise ValueError("no account is in the drive group")
         return accounts
+
+    @staticmethod
+    def _in_drive_group(account: dict) -> bool:
+        """Whether *account* is in the Drive's group."""
+        # Pocket ID sends null for an empty group list; a missing one raises.
+        return _DRIVE_GROUP in [group["name"] for group in account["userGroups"] or []]
 
     @staticmethod
     def _reason(account: dict | None) -> str:
@@ -105,8 +114,7 @@ class PocketIdDirectory:
             reason = _DRIVE_INACTIVE_MISSING
         elif account["disabled"]:
             reason = _DRIVE_INACTIVE_DISABLED
-        # Pocket ID sends null for an empty group list; a missing one raises.
-        elif _DRIVE_GROUP not in [group["name"] for group in account["userGroups"] or []]:
+        elif not PocketIdDirectory._in_drive_group(account):
             reason = _DRIVE_INACTIVE_GROUP
         return reason
     # endregion Protected Methods

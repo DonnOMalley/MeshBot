@@ -68,6 +68,10 @@ class PocketIdDirectoryTests(unittest.TestCase):
         self.get.side_effect = requests.ConnectionError("down")
         self.assertIsNone(self.directory.inactive_reasons(["a"]))
 
+    def test_a_group_nobody_is_in_removes_no_one(self) -> None:
+        self.get.return_value = _page([_account("a", ["Drive"]), _account("b", [])])
+        self.assertIsNone(self.directory.inactive_reasons(["a", "gone"]))
+
     def test_a_bad_key_is_not_logged(self) -> None:
         self.get.side_effect = requests.exceptions.InvalidHeader("value was 'secret-key'")
         with self.assertLogs(level="WARNING") as logs:
