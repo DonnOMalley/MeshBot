@@ -58,6 +58,10 @@ class VideoConverterTests(unittest.TestCase):
         space = patch("media.video_converter._VIDEO_MIN_FREE_BYTES", 0)
         space.start()
         self.addCleanup(space.stop)
+        # Tests change the folder between conversions.
+        rescan = patch("media.video_converter._VIDEO_SCAN_SECONDS", -1.0)
+        rescan.start()
+        self.addCleanup(rescan.stop)
 
     def tearDown(self) -> None:
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -217,6 +221,14 @@ class VideoConverterTests(unittest.TestCase):
 
         with patch("web.video_copies.os.path.getmtime", side_effect=finish):
             self.assertEqual(self.copies.state("key"), "ready")
+
+    def test_one_look_at_the_drive_serves_until_it_is_old(self) -> None:
+        self._clip("a.mpg", "mpeg2video")
+        with patch("media.video_converter._VIDEO_SCAN_SECONDS", 3600.0), \
+                patch("media.video_converter.os.walk", wraps=os.walk) as walk:
+            self.converter.convert_next()
+            self.converter.convert_next()
+        self.assertEqual(walk.call_count, 1)
 
     def test_waits_while_the_drive_is_nearly_full(self) -> None:
         source: str = self._clip("tape.mpg", "mpeg2video")

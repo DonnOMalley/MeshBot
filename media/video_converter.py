@@ -27,6 +27,7 @@ from common.constants import (
     _VIDEO_PASSING_ERRORS,
     _VIDEO_RETRY_MAX_SECONDS,
     _VIDEO_RETRY_SECONDS,
+    _VIDEO_SCAN_SECONDS,
     _VIDEO_SETTLE_SECONDS,
     _VIDEO_STATE_CONVERTING,
     _VIDEO_STATE_WAITING,
@@ -49,6 +50,8 @@ class VideoConverter:
     _failures: dict[str, int]
     _retry_at: dict[str, float]
     _space_needed: dict[str, int]
+    _found: list[tuple[int, str]]
+    _found_at: float | None
     # endregion Protected Variables
 
     # region Constructor
@@ -64,6 +67,8 @@ class VideoConverter:
         self._failures = {}
         self._retry_at = {}
         self._space_needed = {}
+        self._found = []
+        self._found_at = None
     # endregion Constructor
 
     # region Protected Functions
@@ -84,12 +89,32 @@ class VideoConverter:
                         continue
         return sorted(found)
 
+    def _candidates(self) -> list[tuple[int, str]]:
+        """The videos from the last look at the drive, looking again once that is old.
+
+        Every video found is named then, so the web page can find the copy of one
+        that was moved without waiting for the converter to reach it.
+        """
+        if self._found_at is None or time.monotonic() - self._found_at >= _VIDEO_SCAN_SECONDS:
+            self._found = self._videos()
+            path: str
+            for _, path in self._found:
+                try:
+                    self._copies.key(path)
+                except OSError:
+                    continue
+            self._found_at = time.monotonic()
+        return self._found
+
     def _next(self) -> tuple[str, str] | None:
         """(path, key) of the video to do next: the smallest untried one, else the smallest due a retry."""
         result: tuple[str, str] | None = None
         free: int = shutil.disk_usage(self._copies.folder).free
-        for size, path in self._videos():
+        for size, path in self._candidates():
             try:
+                # It may have started changing again since the drive was looked at.
+                if time.time() - os.path.getmtime(path) < _VIDEO_SETTLE_SECONDS:
+                    continue
                 key: str = self._copies.key(path)
             except OSError:
                 continue
