@@ -30,7 +30,19 @@ class VideoCopies:
 
     # region Protected Variables
     _folder: str
+    _keys: dict[tuple[str, int, int], str]
     # endregion Protected Variables
+
+    # region Protected Functions
+    def _hash(self, source: str, size: int) -> str:
+        """Names *source* from its size and both ends of its contents."""
+        digest: hashlib._Hash = hashlib.sha256(str(size).encode())
+        with open(source, "rb") as file:
+            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
+            file.seek(max(0, size - _VIDEO_KEY_SAMPLE_BYTES))
+            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
+        return digest.hexdigest()
+    # endregion Protected Functions
 
     # region Public Properties
     @property
@@ -47,11 +59,15 @@ class VideoCopies:
             folder: Where copies are kept. It does not have to exist yet.
         """
         self._folder = folder
+        self._keys = {}
     # endregion Constructor
 
     # region Public Functions
     def key(self, source: str) -> str:
         """The name shared by every file kept for *source*.
+
+        Remembered until the video's size or modified time changes, since a
+        player asks again for every part of a video it fetches.
 
         Args:
             source: Absolute path of the video.
@@ -59,13 +75,13 @@ class VideoCopies:
         Raises:
             OSError: When the video can't be read.
         """
-        size: int = os.path.getsize(source)
-        digest: hashlib._Hash = hashlib.sha256(str(size).encode())
-        with open(source, "rb") as file:
-            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
-            file.seek(max(0, size - _VIDEO_KEY_SAMPLE_BYTES))
-            digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
-        return digest.hexdigest()
+        info: os.stat_result = os.stat(source)
+        seen: tuple[str, int, int] = (source, info.st_size, info.st_mtime_ns)
+        result: str | None = self._keys.get(seen)
+        if result is None:
+            result = self._hash(source, info.st_size)
+            self._keys[seen] = result
+        return result
 
     def copy_path(self, key: str) -> str:
         """The finished copy."""

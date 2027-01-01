@@ -34,7 +34,6 @@ class VideoConverter:
     # region Protected Variables
     _root: str
     _copies: VideoCopies
-    _keys: dict[tuple[str, int, int], str]
     # endregion Protected Variables
 
     # region Constructor
@@ -47,13 +46,12 @@ class VideoConverter:
         """
         self._root = root
         self._copies = copies
-        self._keys = {}
     # endregion Constructor
 
     # region Protected Functions
-    def _videos(self) -> list[tuple[int, str, int]]:
-        """(size, path, modified ns) of every settled video under the root, smallest first; no symlinks."""
-        found: list[tuple[int, str, int]] = []
+    def _videos(self) -> list[tuple[int, str]]:
+        """(size, path) of every settled video under the root, smallest first; no symlinks."""
+        found: list[tuple[int, str]] = []
         folder: str
         names: list[str]
         for folder, _, names in os.walk(self._root):
@@ -63,7 +61,7 @@ class VideoConverter:
                     try:
                         info: os.stat_result = os.stat(path)
                         if info.st_size and time.time() - info.st_mtime >= _VIDEO_SETTLE_SECONDS:
-                            found.append((info.st_size, path, info.st_mtime_ns))
+                            found.append((info.st_size, path))
                     except OSError:
                         continue
         return sorted(found)
@@ -71,16 +69,14 @@ class VideoConverter:
     def _next(self) -> tuple[str, str] | None:
         """(path, key) of the first video still waiting for its copy."""
         result: tuple[str, str] | None = None
-        for size, path, modified in self._videos():
+        for _, path in self._videos():
             try:
-                seen: tuple[str, int, int] = (path, size, modified)
-                if seen not in self._keys:
-                    self._keys[seen] = self._copies.key(path)
+                key: str = self._copies.key(path)
             except OSError:
                 continue
             # "Converting" here is a part file this only converter left when it was stopped.
-            if self._copies.state(self._keys[seen]) in (_VIDEO_STATE_WAITING, _VIDEO_STATE_CONVERTING):
-                result = (path, self._keys[seen])
+            if self._copies.state(key) in (_VIDEO_STATE_WAITING, _VIDEO_STATE_CONVERTING):
+                result = (path, key)
                 break
         return result
 
