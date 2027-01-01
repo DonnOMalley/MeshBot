@@ -209,7 +209,7 @@ class DrivePocketIdTests(unittest.TestCase):
             self.directory = None  # Pocket ID can't be read
             self.assertEqual(remove("gone").status_code, 503)
             self.assertIsNotNone(self.server._drive_users.user("gone"))
-            self.directory.append({"id": "gone", "disabled": False, "userGroups": []})
+            self.directory = [{"id": "donn", "disabled": False, "userGroups": [{"name": "drive"}]}]
             self.assertEqual(remove("gone").status_code, 200)
             self.assertIsNone(self.server._drive_users.user("gone"))
             self.assertTrue(os.path.isdir(os.path.join(self.dir, "gone")))
