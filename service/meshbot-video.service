@@ -18,6 +18,9 @@ IOSchedulingClass=idle
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX
 MemoryMax=2G
+MemorySwapMax=0
+# An ffmpeg killed for using too much must not take the converter, and what it has put off, with it.
+OOMPolicy=continue
 Restart=on-failure
 RestartSec=60
 
