@@ -9,6 +9,7 @@
   const priority = document.getElementById("mu-priority");
   const state = document.getElementById("mu-status");
   const sort = document.getElementById("mu-sort");
+  const hideProgress = document.getElementById("mu-hide-progress");
   const count = document.getElementById("mu-count");
   // Highest first.
   const priorities = ["urgent", "high", "medium", "low", "none"];
@@ -43,6 +44,7 @@
       && (!priority.value || topic.priority === priority.value)
       // "Open" is everything not done, in progress included.
       && (!state.value || states[state.value](topic))
+      && !(hideProgress.checked && !hideProgress.disabled && inProgress(topic))
       && search.value.toLowerCase().split(/\s+/).every((word) => text.includes(word));
   }
 
@@ -115,13 +117,15 @@
   }
 
   function show() {
+    // Only a list with open musings in it can have in progress ones to hide.
+    hideProgress.disabled = !["", "open"].includes(state.value);
     const found = topics.filter(matches).sort(orders[sort.value]);
     count.textContent = found.length + " of " + topics.length;
     list.replaceChildren(...found.map(card));
     if (!found.length) list.append(element("p", "cl-muted", topics.length ? "Nothing matches." : "No musings yet."));
   }
 
-  [search, space, state, priority, category, tag, sort].forEach((control) => control.addEventListener("input", show));
+  [search, space, state, hideProgress, priority, category, tag, sort].forEach((control) => control.addEventListener("input", show));
 
   fetch("/api/musings", { cache: "no-store" })
     .then((response) => response.json())
