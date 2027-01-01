@@ -16,6 +16,8 @@ from common.constants import (
     _VIDEO_LOG_FAILED,
     _VIDEO_LOG_SPACE,
     _VIDEO_MIN_FREE_BYTES,
+    _VIDEO_NATIVE_CONTAINERS,
+    _VIDEO_NO_PICTURE,
     _VIDEO_SETTLE_SECONDS,
     _VIDEO_STATE_CONVERTING,
     _VIDEO_STATE_WAITING,
@@ -85,8 +87,11 @@ class VideoConverter:
         part: str = self._copies.part_path(key)
         try:
             plan: VideoPlan = VideoPlan.probe(path)
-            if plan.native:
+            # A file with no picture needs no copy, but only a browser's own kind of file will play as it is.
+            if plan.native and os.path.splitext(path)[1].lower() in _VIDEO_NATIVE_CONTAINERS:
                 self._note(self._copies.native_path(key), "")
+            elif plan.native:
+                self._note(self._copies.failed_path(key), _VIDEO_NO_PICTURE)
             else:
                 logging.info(_VIDEO_LOG_CONVERTING.format(path=path))
                 started: float = time.monotonic()

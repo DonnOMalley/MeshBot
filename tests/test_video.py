@@ -99,6 +99,22 @@ class VideoConverterTests(unittest.TestCase):
         self.converter.convert_next()
         self.assertEqual(self.copies.state(self.copies.key(source)), "native")
 
+    def test_changed_extension_is_looked_at_again(self) -> None:
+        source: str = self._clip("phone.mp4", "libx264")
+        self.converter.convert_next()
+        renamed: str = os.path.join(self.root, "phone.mkv")
+        os.rename(source, renamed)
+        self.assertEqual(self.copies.state(self.copies.key(renamed)), "waiting")
+        self.converter.convert_next()
+        self.assertEqual(self.copies.state(self.copies.key(renamed)), "ready")
+
+    def test_sound_only_file_a_browser_cannot_open_is_noted(self) -> None:
+        path: str = os.path.join(self.root, "memo.avi")
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", path], check=True)
+        self._age(path)
+        self.converter.convert_next()
+        self.assertEqual(self.copies.state(self.copies.key(path)), "failed")
+
     def test_unreadable_video_is_noted_and_not_retried(self) -> None:
         path: str = os.path.join(self.root, "broken.avi")
         # A playlist pretending to be a video must not be followed.

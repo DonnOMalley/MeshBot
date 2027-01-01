@@ -23,9 +23,11 @@ from common.constants import (
 class VideoCopies:
     """Names each video's files in the copies folder and says how far its copy has got.
 
-    Files are named for the video's content, not its path, so renaming or moving
-    a video keeps its copy and two identical videos share one. The converter
-    writes them; the web page only reads them.
+    Files are named for the video's content and extension, not its path, so moving
+    a video or changing its name keeps its copy and two identical videos share
+    one. A changed extension is looked at afresh, because whether a browser plays
+    a file as it is depends on it. The converter writes them; the web page only
+    reads them.
     """
 
     # region Protected Variables
@@ -35,13 +37,13 @@ class VideoCopies:
 
     # region Protected Functions
     def _hash(self, source: str, size: int) -> str:
-        """Names *source* from its size and both ends of its contents."""
+        """Names *source* from its size, both ends of its contents and its extension."""
         digest: hashlib._Hash = hashlib.sha256(str(size).encode())
         with open(source, "rb") as file:
             digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
             file.seek(max(0, size - _VIDEO_KEY_SAMPLE_BYTES))
             digest.update(file.read(_VIDEO_KEY_SAMPLE_BYTES))
-        return digest.hexdigest()
+        return digest.hexdigest() + os.path.splitext(source)[1].lower()
     # endregion Protected Functions
 
     # region Public Properties

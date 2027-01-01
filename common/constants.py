@@ -1358,6 +1358,7 @@ _VIDEO_MIN_FREE_BYTES: int = 10 * 1000 ** 3
 _VIDEO_SETTLE_SECONDS: float = 60.0
 _VIDEO_SCAN_SECONDS: float = 60.0
 _VIDEO_ERROR_KEEP_CHARS: int = 2000
+_VIDEO_NO_PICTURE: str = "No picture to convert."
 _VIDEO_LOG_FORMAT: str = "%(message)s"
 _VIDEO_LOG_NO_FFMPEG: str = "ffmpeg and ffprobe are needed: sudo apt install ffmpeg"
 _VIDEO_LOG_CONVERTING: str = "Converting {path}"
