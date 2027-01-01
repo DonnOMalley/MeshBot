@@ -325,6 +325,7 @@ from common.constants import (
     _DRIVE_HOME_ERR_NONE,
     _DRIVE_HOME_ERR_ROOT,
     _DRIVE_HOME_CLAIM,
+    _DRIVE_HOME_FROM_USERNAME,
     _DRIVE_UNCONFIGURED_TEXT,
     _DRIVE_USERNAME_CLAIM,
     _DRIVE_USERS_FILE,
@@ -1426,7 +1427,8 @@ class WebServer:
                     subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name, full_access, home,
                     self._drive_homes.folder_names(),
                 )
-                if user["home"] and not full_access:
+                # An admin's "@" folder too, so nobody else can take the name before they need it.
+                if user["home"] and (not full_access or home == _DRIVE_HOME_FROM_USERNAME):
                     self._drive_homes.create(str(user["home"]))
             except (FileActionError, OSError) as exc:
                 logging.warning(_DRIVE_USERS_LOG_FAILED.format(error=exc))
