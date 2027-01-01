@@ -14,6 +14,10 @@ ExecStart="@PYTHON@" -u -m media
 Nice=19
 CPUWeight=10
 IOSchedulingClass=idle
+# ffmpeg reads uploaded files, so it gets no new privileges, no network and bounded memory.
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=2G
 Restart=on-failure
 RestartSec=60
 

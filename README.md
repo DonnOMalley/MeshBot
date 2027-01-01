@@ -524,7 +524,7 @@ See [docs/](docs/README.md) for how the parts fit together.
 
 ### Video converter
 
-A separate service makes browser-friendly (H.264 and AAC, `.mp4`) copies of the videos under `Files/` that a browser can't play. It runs on its own so that conversions, which can take hours, carry on through web reloads and bot restarts, and it runs at the lowest priority.
+A separate service makes browser-friendly (H.264 and AAC, `.mp4`) copies of the videos under `Files/` that a browser can't play. It runs on its own so that conversions, which can take hours, carry on through web reloads and bot restarts, and it runs at the lowest priority. The service also has no network, at most 2 GB of memory and no way to gain privileges, since it reads uploaded files.
 
 ```bash
 sudo apt install ffmpeg
