@@ -5,6 +5,7 @@ import logging
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 
 from common.constants import (
@@ -95,8 +96,7 @@ class VideoConverter:
             else:
                 logging.info(_VIDEO_LOG_CONVERTING.format(path=path))
                 started: float = time.monotonic()
-                subprocess.run(plan.command(part), capture_output=True, check=True,
-                               timeout=_VIDEO_CONVERT_TIMEOUT_SECONDS)
+                self._run(plan.command(part))
                 os.replace(part, self._copies.copy_path(key))
                 logging.info(_VIDEO_LOG_DONE.format(path=path, seconds=time.monotonic() - started))
         except (subprocess.SubprocessError, ValueError, KeyError) as exc:
@@ -108,6 +108,21 @@ class VideoConverter:
             # A drive pulled out mid-way is not the video's fault.
             if os.path.isfile(path):
                 self._note(self._copies.failed_path(key), error)
+
+    def _run(self, command: list[str]) -> None:
+        """Runs ffmpeg, keeping its error output on disk: a damaged tape can print for hours.
+
+        Raises:
+            subprocess.SubprocessError: When it fails, with the end of that output as ``stderr``.
+        """
+        with tempfile.TemporaryFile() as log:
+            try:
+                subprocess.run(command, stdout=subprocess.DEVNULL, stderr=log, check=True,
+                               timeout=_VIDEO_CONVERT_TIMEOUT_SECONDS)
+            except subprocess.SubprocessError as exc:
+                log.seek(max(0, log.seek(0, os.SEEK_END) - _VIDEO_ERROR_KEEP_CHARS))
+                exc.stderr = log.read()
+                raise
 
     def _note(self, path: str, text: str) -> None:
         """Writes a marker file."""

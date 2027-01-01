@@ -125,6 +125,16 @@ class VideoConverterTests(unittest.TestCase):
         self.assertEqual(self.copies.state(self.copies.key(path)), "failed")
         self.assertFalse(self.converter.convert_next())
 
+    def test_failure_note_holds_the_end_of_the_error_output(self) -> None:
+        source: str = self._clip("tape.mpg", "mpeg2video")
+        script: str = "head -c 100000 /dev/zero | tr '\\0' x >&2; echo boom >&2; exit 1"
+        with patch.object(VideoPlan, "command", return_value=["sh", "-c", script]):
+            self.converter.convert_next()
+        with open(self.copies.failed_path(self.copies.key(source)), encoding="utf-8") as file:
+            note: str = file.read()
+        self.assertTrue(note.endswith("boom\n"))
+        self.assertLessEqual(len(note), 2000)
+
     def test_waits_while_the_drive_is_nearly_full(self) -> None:
         source: str = self._clip("tape.mpg", "mpeg2video")
         with patch("media.video_converter._VIDEO_MIN_FREE_BYTES", shutil.disk_usage(self.dir).total + 1):
