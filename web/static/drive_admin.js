@@ -1,21 +1,32 @@
+// Sends a Drive admin change. Returns the server's reply when it is accepted;
+// otherwise shows why in `status` and returns null.
+async function adminPost(path, body, status) {
+  try {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-MeshBot-Files': '1' },
+      body: JSON.stringify(body),
+    });
+    const reply = await response.json();
+    if (response.ok) return reply;
+    status.textContent = reply.error;
+  } catch (error) {
+    status.textContent = 'Could not reach the server.';
+  }
+  return null;
+}
+
 // Picks and saves a user's home folder on the Drive admin page.
 document.querySelectorAll('.da-user').forEach((form) => {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const status = form.querySelector('[role="status"]');
     status.textContent = 'Saving…';
-    try {
-      const response = await fetch('/drive/admin/home', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MeshBot-Files': '1' },
-        body: JSON.stringify({ subject: form.dataset.subject, home: form.elements.home.value }),
-      });
-      const reply = await response.json();
-      if (response.ok) form.elements.home.value = reply.home;
-      status.textContent = response.ok ? 'Saved' : reply.error;
-    } catch (error) {
-      status.textContent = 'Could not reach the server.';
-    }
+    const reply = await adminPost(
+      '/drive/admin/home', { subject: form.dataset.subject, home: form.elements.home.value }, status);
+    if (!reply) return;
+    form.elements.home.value = reply.home;
+    status.textContent = 'Saved';
   });
 });
 
@@ -26,18 +37,8 @@ document.querySelectorAll('.da-remove').forEach((button) => {
     const status = form.querySelector('[role="status"]');
     if (!window.confirm('Remove ' + button.dataset.name + ' from the Drive? Their files stay.')) return;
     status.textContent = 'Removing…';
-    try {
-      const response = await fetch('/drive/admin/remove', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MeshBot-Files': '1' },
-        body: JSON.stringify({ subject: form.dataset.subject }),
-      });
-      const reply = await response.json();
-      if (response.ok) form.remove();
-      else status.textContent = reply.error;
-    } catch (error) {
-      status.textContent = 'Could not reach the server.';
-    }
+    const reply = await adminPost('/drive/admin/remove', { subject: form.dataset.subject }, status);
+    if (reply) form.remove();
   });
 });
 
