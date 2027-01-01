@@ -2067,15 +2067,25 @@ class WebServer:
                 refusal = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
         return path, refusal
 
-    def _video_key(self, path: str) -> str | None:
-        """The copies' name for *path*, or None when it is not a readable video."""
+    def _open_drive_video(self) -> tuple[str | None, tuple[Response, int] | None]:
+        """The copies' name for the video named by the request, if the signed-in browser may read it.
+
+        Returns:
+            The key and None, or None and the reply that refuses the request.
+        """
         key: str | None = None
-        if os.path.splitext(path)[1].lower() in _VIDEO_EXTENSIONS:
-            try:
-                key = self._videos.key(path)
-            except OSError:
-                key = None
-        return key
+        path: str | None
+        refusal: tuple[Response, int] | None
+        path, refusal = self._open_drive_file()
+        if path is not None:
+            if os.path.splitext(path)[1].lower() in _VIDEO_EXTENSIONS:
+                try:
+                    key = self._videos.key(path)
+                except OSError:
+                    key = None
+            if key is None:
+                refusal = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
+        return key, refusal
 
     def _open_drive_for_change(self) -> tuple[DriveHomeSpace | None, tuple[Response, int] | None]:
         """Like ``_open_drive``, for a change on the Files page.
@@ -3058,25 +3068,20 @@ class WebServer:
 
         @self._app.route("/api/files/video", methods=["GET"])
         def api_files_video() -> Response | tuple[Response, int]:
-            path: str | None
+            key: str | None
             result: Response | tuple[Response, int] | None
-            path, result = self._open_drive_file()
-            if path is not None:
-                key: str | None = self._video_key(path)
-                if key is None:
-                    result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
-                else:
-                    result = self._no_store(jsonify({"state": self._videos.state(key)}))
+            key, result = self._open_drive_video()
+            if key is not None:
+                result = self._no_store(jsonify({"state": self._videos.state(key)}))
             return result
 
         @self._app.route("/api/files/video/play", methods=["GET"])
         def api_files_video_play() -> Response | tuple[Response, int]:
-            path: str | None
+            key: str | None
             result: Response | tuple[Response, int] | None
-            path, result = self._open_drive_file()
-            if path is not None:
-                key: str | None = self._video_key(path)
-                if key is None or self._videos.state(key) != _VIDEO_STATE_READY:
+            key, result = self._open_drive_video()
+            if key is not None:
+                if self._videos.state(key) != _VIDEO_STATE_READY:
                     result = self._no_store(jsonify({"error": _FILES_NOT_FOUND})), 404
                 else:
                     result = self._file_response(self._videos.copy_path(key), True)
