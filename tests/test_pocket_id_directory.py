@@ -48,6 +48,10 @@ class PocketIdDirectoryTests(unittest.TestCase):
         self.get.side_effect = [_page([_account("a")], 2, 2), _page([_account("b")], 2, 2)]
         self.assertEqual(self.directory.inactive_reasons(["a", "b"]), {"a": "", "b": ""})
 
+    def test_a_list_that_changes_between_pages_says_nothing(self) -> None:
+        self.get.side_effect = [_page([_account("a")], 2, 3), _page([_account("b")], 2, 2)]
+        self.assertIsNone(self.directory.inactive_reasons(["a"]))
+
     def test_an_answer_that_cannot_be_trusted_says_nothing(self) -> None:
         refused: MagicMock = _page([])
         refused.raise_for_status.side_effect = requests.HTTPError("401")

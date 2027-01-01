@@ -85,7 +85,11 @@ class PocketIdDirectory:
             reply.raise_for_status()
             body: dict = reply.json()
             pages = int(body["pagination"]["totalPages"])
-            total = int(body["pagination"]["totalItems"])
+            count: int = int(body["pagination"]["totalItems"])
+            # A change between pages shifts accounts, so one could be skipped.
+            if page > 1 and count != total:
+                raise ValueError("the user list changed while it was read")
+            total = count
             if pages > _POCKET_ID_USERS_MAX_PAGES:
                 raise ValueError("too many pages")
             for account in body["data"]:
