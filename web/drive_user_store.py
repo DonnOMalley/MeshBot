@@ -10,7 +10,9 @@ from http import HTTPStatus
 from common.constants import (
     _DRIVE_HOME_NAME_REPLACED,
     _DRIVE_HOME_NAME_SUBSTITUTE,
+    _DRIVE_HOME_ERR_ROOT,
     _DRIVE_HOME_ERR_UNKNOWN_USER,
+    _DRIVE_HOME_ROOT,
     _DRIVE_USERS_ERR_UNREADABLE,
     _DRIVE_USERS_TEMP_SUFFIX,
 )
@@ -97,23 +99,24 @@ class DriveUserStore:
     # endregion Protected Functions
 
     # region Public Functions
-    def record_sign_in(self, subject: str, username: str, name: str) -> dict:
+    def record_sign_in(self, subject: str, username: str, name: str, admin: bool) -> dict:
         """Adds or refreshes a user who has just signed in.
 
         Args:
             subject: Pocket ID's permanent ID for the account.
             username: The account's username, which names a new user's home folder.
             name: The name shown to the admin.
+            admin: Whether they are in the admin group, as of this sign-in.
 
         Returns:
-            The user's record: ``username``, ``name``, ``home`` and ``last_sign_in``.
+            The user's record: ``username``, ``name``, ``admin``, ``home`` and ``last_sign_in``.
         """
         with self._lock:
             users: dict[str, dict] = self._load()
             user: dict | None = users.get(subject)
             if user is None:
                 user = {"home": self._default_home(username, users)}
-            user.update(username=username, name=name, last_sign_in=time.time())
+            user.update(username=username, name=name, admin=admin, last_sign_in=time.time())
             users[subject] = user
             self._save(users)
         return dict(user)
@@ -141,15 +144,18 @@ class DriveUserStore:
 
         Args:
             subject: Pocket ID's ID for the account.
-            home: The folder, relative to Files.
+            home: The folder, relative to Files, or "/" for all of it.
 
         Raises:
-            FileActionError: When that user has never signed in.
+            FileActionError: When that user has never signed in, or for "/" when
+                they weren't in the admin group at their last sign-in.
         """
         with self._lock:
             users: dict[str, dict] = self._load()
             if subject not in users:
                 raise FileActionError(_DRIVE_HOME_ERR_UNKNOWN_USER, HTTPStatus.NOT_FOUND)
+            if home == _DRIVE_HOME_ROOT and not users[subject].get("admin"):
+                raise FileActionError(_DRIVE_HOME_ERR_ROOT, HTTPStatus.BAD_REQUEST)
             users[subject]["home"] = home
             self._save(users)
     # endregion Public Functions

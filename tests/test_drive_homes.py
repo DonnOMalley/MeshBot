@@ -59,9 +59,9 @@ def test_create_makes_a_new_home(homes: DriveHomes, tmp_path: Path) -> None:
 
 def test_sign_in_keeps_the_assigned_home(tmp_path: Path) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    assert store.record_sign_in("s1", "ann", "Ann")["home"] == "ann"
+    assert store.record_sign_in("s1", "ann", "Ann", False)["home"] == "ann"
     store.set_home("s1", "family")
-    assert store.record_sign_in("s1", "annie", "Ann")["home"] == "family"
+    assert store.record_sign_in("s1", "annie", "Ann", False)["home"] == "family"
     assert [u["username"] for u in store.users()] == ["annie"]
 
 
@@ -73,26 +73,40 @@ def test_unknown_user_cannot_be_assigned(tmp_path: Path) -> None:
 @pytest.mark.parametrize("username", ["", "a/b", "what?"])
 def test_unusable_username_gets_no_home(tmp_path: Path, username: str) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    assert store.record_sign_in("s1", username, "Ann")["home"] == ""
+    assert store.record_sign_in("s1", username, "Ann", False)["home"] == ""
 
 
 def test_default_home_replaces_periods_and_at_signs(tmp_path: Path) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    assert store.record_sign_in("s1", "ann.lee@x.com", "Ann")["home"] == "ann_lee_x_com"
+    assert store.record_sign_in("s1", "ann.lee@x.com", "Ann", False)["home"] == "ann_lee_x_com"
 
 
 def test_clashing_default_homes_are_numbered(tmp_path: Path) -> None:
     store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
-    assert store.record_sign_in("s1", "a.b@x.com", "A")["home"] == "a_b_x_com"
+    assert store.record_sign_in("s1", "a.b@x.com", "A", False)["home"] == "a_b_x_com"
     store.set_home("s1", "family")
-    assert store.record_sign_in("s2", "A_b@x.com", "B")["home"] == "A_b_x_com_2"
-    assert store.record_sign_in("s3", "a_b.x.com", "C")["home"] == "a_b_x_com_3"
-    assert store.record_sign_in("s1", "a.b@x.com", "A")["home"] == "family"
+    assert store.record_sign_in("s2", "A_b@x.com", "B", False)["home"] == "A_b_x_com_2"
+    assert store.record_sign_in("s3", "a_b.x.com", "C", False)["home"] == "a_b_x_com_3"
+    assert store.record_sign_in("s1", "a.b@x.com", "A", False)["home"] == "family"
+
+
+def test_only_an_admin_can_have_the_whole_drive(homes: DriveHomes, tmp_path: Path) -> None:
+    store: DriveUserStore = DriveUserStore(str(tmp_path / "users.json"))
+    store.record_sign_in("s1", "ann", "Ann", True)
+    store.record_sign_in("s2", "bob", "Bob", False)
+    assert homes.existing("/") == "/"
+    store.set_home("s1", "/")
+    with pytest.raises(FileActionError):
+        store.set_home("s2", "/")
+    assert store.user("s2")["home"] == "bob"
+    for opener in (homes.space, homes.create):
+        with pytest.raises(FileActionError):
+            opener("/")
 
 
 def test_damaged_user_file_is_not_overwritten(tmp_path: Path) -> None:
     path: Path = tmp_path / "users.json"
     path.write_text("{broken")
     with pytest.raises(FileActionError):
-        DriveUserStore(str(path)).record_sign_in("s1", "ann", "Ann")
+        DriveUserStore(str(path)).record_sign_in("s1", "ann", "Ann", False)
     assert path.read_text() == "{broken"

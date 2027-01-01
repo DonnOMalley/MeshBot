@@ -8,6 +8,7 @@ from http import HTTPStatus
 from common.constants import (
     _DRIVE_HOME_ERR_FOLDER,
     _DRIVE_HOME_ERR_RESERVED,
+    _DRIVE_HOME_ROOT,
     _MUSINGS_SUBDIR,
 )
 from web.drive_home_space import DriveHomeSpace
@@ -76,14 +77,18 @@ class DriveHomes:
     def existing(self, home: str) -> str:
         """Like ``clean``, for a folder the admin assigns, which must already exist.
 
+        "/", for all of Files, is also passed through. ``DriveUserStore.set_home``
+        limits who can have it, and ``clean`` still refuses it, so it opens nothing
+        for anyone outside the admin group.
+
         Args:
             home: Folder relative to Files.
 
         Raises:
             FileActionError: When it may not be a home folder or isn't there.
         """
-        cleaned: str = self.clean(home)
-        if not os.path.isdir(os.path.join(self._files.root, cleaned)):
+        cleaned: str = home if home == _DRIVE_HOME_ROOT else self.clean(home)
+        if not os.path.isdir(os.path.join(self._files.root, cleaned.strip("/"))):
             raise FileActionError(_DRIVE_HOME_ERR_FOLDER, HTTPStatus.BAD_REQUEST)
         return cleaned
 

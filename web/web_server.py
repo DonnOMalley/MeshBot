@@ -1402,7 +1402,9 @@ class WebServer:
         user: dict | None = None
         if subject:
             try:
-                user = self._drive_users.record_sign_in(subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name)
+                user = self._drive_users.record_sign_in(
+                    subject, str(claims.get(_DRIVE_USERNAME_CLAIM) or ""), name, full_access
+                )
                 if not full_access:
                     self._drive_homes.create(str(user["home"]))
             except (FileActionError, OSError) as exc:

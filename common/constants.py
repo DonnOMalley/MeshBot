@@ -950,6 +950,11 @@ _DRIVE_USERNAME_CLAIM: str = "preferred_username"
 # Characters in a username that become underscores in its default home folder name.
 _DRIVE_HOME_NAME_REPLACED: str = ".@"
 _DRIVE_HOME_NAME_SUBSTITUTE: str = "_"
+# The home that means the whole Drive; only an admin-group member can be given it.
+_DRIVE_HOME_ROOT: str = "/"
+_DRIVE_HOME_ERR_ROOT: str = (
+    "Only a meshbot_admin member can have the whole Drive as home. If they are one, ask them to sign in again."
+)
 _DRIVE_HOME_ERR_NONE: str = "You don't have a home folder yet. Ask the Drive admin to set one."
 _DRIVE_USERS_LOG_FAILED: str = "[DRIVE] User or home folder problem: {error}"
 # The Drive admin page, under the O'MalleyLand menu.
