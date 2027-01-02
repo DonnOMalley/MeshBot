@@ -312,6 +312,10 @@
   resize: none;
 }
 
+.fl-editor:focus {
+  border-color: var(--accent);
+}
+
 .fl-edit-split .fl-editor,
 .fl-edit-live {
   min-width: 0;

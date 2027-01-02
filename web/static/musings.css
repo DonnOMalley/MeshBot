@@ -2,18 +2,12 @@
 .mu-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
 .mu-tools input { flex: 1 1 240px; }
 .mu-tools input, .mu-tools select { padding: 6px 8px; }
-/* Rounded, themed controls on the Musings page. Drive admin shares .mu-tools, so these have their own class. */
-.mu-filters input, .mu-filters select, .mu-prompt {
-  background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 14px;
-}
+/* Roomier filters on the Musings page. Drive admin shares .mu-tools, so these have their own class. */
 .mu-filters input, .mu-filters select { padding: 8px 12px; }
 .mu-filters select { cursor: pointer; }
 .mu-check { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
 .mu-tools .mu-check input { flex: none; padding: 0; cursor: inherit; }
 .mu-check:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
-.mu-filters input:focus-visible, .mu-filters select:focus-visible, .mu-prompt:focus-visible, .mu-copy:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 1px;
-}
 .mu-topic { padding: 12px 16px; margin-bottom: 12px; }
 .mu-topic h2 { margin: 0 0 4px; font-size: 18px; }
 .mu-meta { color: var(--muted); font-size: 12px; font-family: var(--mono); }

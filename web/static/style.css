@@ -69,7 +69,9 @@ body {
   color-scheme: dark;
 }
 
-:where(input:focus, select:focus, textarea:focus) {
+/* Text fields show focus by the border alone; buttons, links and tick boxes add a ring. */
+:where(input:not([type="checkbox"], [type="radio"]):focus, select:focus, textarea:focus) {
+  outline: none;
   border-color: var(--accent);
 }
 
@@ -77,7 +79,7 @@ body {
   accent-color: var(--accent);
 }
 
-:where(button, input, select, textarea, a):focus-visible {
+:where(button, a, input[type="checkbox"], input[type="radio"]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -5180,6 +5182,7 @@ body.tih-page main {
 
 .ev-upload-name:focus,
 .ev-field input:focus,
+.ev-field select:focus,
 .ev-field textarea:focus {
   outline: none;
   border-color: var(--accent);
@@ -5848,4 +5851,7 @@ body.joy-page main.joy-main {
   border-radius: 4px;
   padding: 6px 10px;
   min-width: 0;
+}
+.chat-unlock-row input:focus {
+  border-color: var(--accent);
 }
