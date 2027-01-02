@@ -561,6 +561,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.124 — 2027-01-02
+
+- Passwords, tokens and keys can be kept in their own files, named in meshbot.config with `<key>File`. Restart MeshBot fully to deploy this; a web reload is not enough.
+- The nightly backup includes those files, and keeps older backups if one is missing or empty.
+
 ### v0.13.123 — 2027-01-01
 
 **One look across the web portal**
