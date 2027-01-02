@@ -561,6 +561,10 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.125 — 2027-01-02
+
+- A damaged or missing meshbot.config no longer opens the site to everyone; only a blank MeshBotOidcClientId line turns sign-in off. Restart MeshBot fully to deploy this; a web reload is not enough.
+
 ### v0.13.124 — 2027-01-02
 
 - Passwords, tokens and keys can be kept in their own files, named in meshbot.config with `<key>File`. Restart MeshBot fully to deploy this; a web reload is not enough.
