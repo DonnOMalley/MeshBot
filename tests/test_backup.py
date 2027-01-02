@@ -123,6 +123,18 @@ class BackupTests(unittest.TestCase):
                 self._run("backup.sh")
         self.assertTrue((folder / "meshbot-2000-01-01_000000.tar.gz.gpg").exists())
 
+    def test_rejects_an_empty_secret_file_without_printing_the_value(self) -> None:
+        """An empty file fails the run, and the message names only the setting."""
+        secrets: Path = self.root / ".config" / "meshbot" / "secrets"
+        secrets.mkdir(parents=True, exist_ok=True)
+        (secrets / "blank.token").write_text("")
+        for named in ("~/.config/meshbot/secrets/blank.token", "pasted-by-mistake"):
+            (self.root / "source" / "meshbot.config").write_text(f"AppApiTokenFile = {named}\n")
+            with self.assertRaises(subprocess.CalledProcessError) as caught:
+                self._run("backup.sh")
+            output: str = str(caught.exception.stderr)
+            self.assertNotIn(named.rsplit("/", 1)[-1], output)
+
     def test_accepts_a_secret_in_the_folder(self) -> None:
         """A named file inside the secrets folder is a complete backup."""
         (self.root / "source" / "meshbot.config").write_text(

@@ -38,11 +38,13 @@ if [ -d "$SECRETS_DIR" ]; then
 fi
 # Every secret file the config names must be in the folder that was just copied.
 secret_keys='EncryptionKey|ChatPassword|AdminPassword|MeshAdminPassword|DriveOidcClientSecret|MeshBotOidcClientSecret|PocketIdApiKey|PiholePassword|AppApiToken'
-while IFS= read -r secret; do
+while read -r name secret; do
     secret="${secret/#\~/$HOME}"
     [[ $secret == /* ]] || secret="$MESHBOT_DIR/$secret"
-    [[ $secret == "$SECRETS_DIR"/* && -r $secret ]] || secrets_problem="a secret file is not in the backup: $secret"
-done < <(sed -nE "s/^($secret_keys)File[[:space:]]*[=:][[:space:]]*(.*[^[:space:]])[[:space:]]*\$/\2/Ip" "$MESHBOT_DIR/meshbot.config")
+    # The value is left out of the message: it may be a secret pasted into the wrong line.
+    [[ $secret == "$SECRETS_DIR"/* && -r $secret && -s $secret ]] \
+        || secrets_problem="the file named by ${name}File is empty or not in the backup"
+done < <(sed -nE "s/^($secret_keys)File[[:space:]]*[=:][[:space:]]*(.*[^[:space:]])[[:space:]]*\$/\1 \2/Ip" "$MESHBOT_DIR/meshbot.config")
 # Map tiles are a download cache.
 tar -C "$MESHBOT_DIR" --exclude=data/tiles --exclude=data/meshbot.pid -cf - data | tar -C "$stage/meshbot" -xf -
 
