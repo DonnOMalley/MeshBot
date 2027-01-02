@@ -123,6 +123,14 @@ class MeshBotSignInTests(unittest.TestCase):
                         f.write(body)
                 self._assert_limited()
 
+    def test_a_reload_keeps_sign_in_on(self) -> None:
+        state: dict = self.server.export_reload_state()
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            f.write("[meshbot]\nbot_name = a\n")
+        self.server._sign_in_was_on = False  # what a reloaded server starts with here
+        self.server.import_reload_state(state)
+        self._assert_limited()
+
     def test_a_blank_client_id_turns_sign_in_off(self) -> None:
         """The documented way back in when Pocket ID is down."""
         self._assert_limited()

@@ -466,6 +466,7 @@ _RELOAD_STATE_WEB_USERS: str = "web_users"
 _RELOAD_STATE_MFA_SESSIONS: str = "mfa_sessions"
 _RELOAD_STATE_CLAUDE_RUNNER: str = "claude_runner"
 _RELOAD_STATE_CLAUDE_LOCK: str = "claude_session_lock"
+_RELOAD_STATE_SIGN_IN_WAS_ON: str = "sign_in_was_on"
 # Written only by a bot that handles SIGUSR1; reload_web.sh refuses to signal without it.
 _WEB_RELOAD_PID_FILE: str = "data/meshbot.pid"
 _MSG_WEB_RELOAD_REQUESTED: str = "[WEB] Reload requested - reloading dashboard code..."

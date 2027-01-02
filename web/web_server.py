@@ -206,6 +206,7 @@ from common.constants import (
     _CONFIG_TRUE_VALUES,
     _RELOAD_STATE_CLAUDE_RUNNER,
     _RELOAD_STATE_CLAUDE_LOCK,
+    _RELOAD_STATE_SIGN_IN_WAS_ON,
     _LOG_DIR,
     _CONFIG_SECTION,
     _DEFAULT_CONFIG_FILE,
@@ -882,10 +883,13 @@ class WebServer:
             _RELOAD_STATE_MFA_SESSIONS: self._mfa_sessions.snapshot(),
             _RELOAD_STATE_CLAUDE_RUNNER: self._claude_runner,
             _RELOAD_STATE_CLAUDE_LOCK: self._claude_session_lock,
+            _RELOAD_STATE_SIGN_IN_WAS_ON: self._sign_in_was_on,
         }
 
     def import_reload_state(self, state: dict) -> None:
         """Adopts state exported by the server being replaced."""
+        # A reload while the config file has lost its sign-in lines must not open the site.
+        self._sign_in_was_on = self._sign_in_was_on or bool(state.get(_RELOAD_STATE_SIGN_IN_WAS_ON))
         secret_key: object = state.get(_RELOAD_STATE_SECRET_KEY)
         if secret_key:
             self._app.secret_key = secret_key
