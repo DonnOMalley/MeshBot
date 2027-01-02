@@ -1,6 +1,7 @@
 """Tests for signing in to the main site through its own Pocket ID client."""
 from __future__ import annotations
 
+import os
 import time
 import unittest
 from urllib.parse import parse_qs, urlsplit
@@ -40,17 +41,6 @@ class MeshBotSignInTests(unittest.TestCase):
 
     def _header(self) -> str:
         return self.client.get("/", base_url=MAIN).get_data(as_text=True).split("</header>")[0]
-
-    def test_a_broken_config_keeps_the_limited_view(self) -> None:
-        """A typo in the config file must not open the site to everyone."""
-        public: int = self.client.get("/profile", base_url=MAIN).status_code
-        for body in ("[meshbot]\nbot_name = a\nbot_name = b\n", "bot_name = a\n", ""):
-            with open(self.config_path, "w", encoding="utf-8") as f:
-                f.write(body)
-            self.assertTrue(self.server._sso_enabled(), body)
-            self.assertEqual(self.client.get("/profile", base_url=MAIN).status_code, public)
-            self.assertLess(self.client.get("/", base_url=MAIN).status_code, 400)
-            self.assertLess(self.client.get("/oidc/login", base_url=MAIN).status_code, 500)
 
     def test_main_page_offers_sign_in(self) -> None:
         self.assertIn('href="/oidc/login?next=/"', self._header())
@@ -119,6 +109,25 @@ class MeshBotSignInTests(unittest.TestCase):
         with open(self.config_path, "a", encoding="utf-8") as f:
             f.write("MeshBotOidcClientSecretFile = gone\n")
         self._assert_limited()
+
+    def test_a_damaged_config_keeps_the_limited_view(self) -> None:
+        """Typos, lost lines and a missing file must not open the site to everyone."""
+        self._assert_limited()
+        for body in ("[meshbot]\nbot_name = a\nbot_name = b\n", "bot_name = a\n", "",
+                     "[meshbot]\nbot_name = a\n", None):
+            with self.subTest(body=body):
+                if body is None:
+                    os.remove(self.config_path)
+                else:
+                    with open(self.config_path, "w", encoding="utf-8") as f:
+                        f.write(body)
+                self._assert_limited()
+
+    def test_a_blank_client_id_turns_sign_in_off(self) -> None:
+        """The documented way back in when Pocket ID is down."""
+        self._assert_limited()
+        self._write_config(client_id="")
+        self.assertFalse(self.server._sso_enabled())
 
     def test_meshbot_group_gets_the_limited_view(self) -> None:
         self._sign_in(groups=("meshbot",))

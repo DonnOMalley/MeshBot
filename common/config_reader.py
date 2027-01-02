@@ -103,6 +103,26 @@ class ConfigReader:
         return result
 
     @staticmethod
+    def is_blank(path: str, key: str) -> bool:
+        """Whether a setting is written in the file with nothing after it.
+
+        Args:
+            path: The config file to read.
+            key: The key inside the bot's config section.
+
+        Returns:
+            True only when the file can be read and has the key with no value.
+        """
+        result: bool = False
+        parser: configparser.RawConfigParser = configparser.RawConfigParser()
+        try:
+            parser.read(path, encoding="utf-8")
+            result = parser.has_option(_CONFIG_SECTION, key) and not parser.get(_CONFIG_SECTION, key).strip()
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            pass
+        return result
+
+    @staticmethod
     def is_configured(path: str, key: str) -> bool:
         """Whether a setting is filled in, even when its secret file can't be read.
 

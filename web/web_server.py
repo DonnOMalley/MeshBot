@@ -614,6 +614,7 @@ class WebServer:
     _event_store: EventStore
     _reminders: ReminderStore
     _config_file: str
+    _sign_in_was_on: bool
     _login_limiter: AttemptLimiter
     _chat_limiter: AttemptLimiter
     _mfa_limiter: AttemptLimiter
@@ -726,6 +727,7 @@ class WebServer:
             extra_dirs=extra_dirs,
         )
         self._config_file = config_file
+        self._sign_in_was_on = False
         self._reminders = ReminderStore(os.path.join(data_dir, _REMINDERS_SUBDIR), self._fernet_key)
         self._app_api = AppApi(
             lambda: self._config_passcode(_APP_API_TOKEN_CONFIG_KEY),
@@ -827,6 +829,8 @@ class WebServer:
             text=_MESHBOT_LOGIN_TEXT, page_id=_MESHBOT_LOGIN_PAGE_ID, scopes=_MESHBOT_SCOPES,
             signed_out_url=_MESHBOT_SIGNED_OUT_REDIRECT,
         )
+        # Notes at startup whether sign-in is on, before the config file can be damaged.
+        self._sso_enabled()
         self._app.context_processor(self._template_context)
         self._register_routes()
     # endregion Constructor
@@ -1165,12 +1169,24 @@ class WebServer:
     def _sso_enabled(self) -> bool:
         """True while the main site's Pocket ID client is set up.
 
-        A secret or config file that can't be read still counts, so the site
-        stays limited instead of opening to everyone.
+        A secret or config file that can't be read still counts. Once on, it
+        turns off only when the client ID is written blank, so a lost file or
+        line leaves the site limited instead of open to everyone.
         """
-        return ConfigReader.is_broken(self._config_file) or (
+        result: bool
+        broken: bool = ConfigReader.is_broken(self._config_file)
+        configured: bool = (
             self._config_passcode(self._meshbot_app.client_id_key) is not None
             and ConfigReader.is_configured(self._config_file, self._meshbot_app.client_secret_key))
+        if configured:
+            self._sign_in_was_on = True
+            result = True
+        elif ConfigReader.is_blank(self._config_file, self._meshbot_app.client_id_key):
+            self._sign_in_was_on = False
+            result = broken
+        else:
+            result = broken or self._sign_in_was_on
+        return result
 
     def _admin_fingerprint(self, login: tuple[str, str]) -> str:
         """Value kept in the session cookie for a signed-in admin."""
