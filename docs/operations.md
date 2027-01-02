@@ -19,7 +19,9 @@ puts live.
 | Anything else in Python, new dependencies, startup config keys | `systemctl --user restart meshbot` | Sign-off and welcome messages; everyone is signed out |
 
 Passwords, passcodes, Pocket ID clients and the Pi-hole and Claude keys are read from
-`meshbot.config` on each use, so they need neither.
+`meshbot.config` or their secret files on each use, so changing a value needs neither. Moving to
+secret files for the first time needs `systemctl --user restart meshbot` before `meshbot.config`
+is changed; `./reload_web.sh` is not enough.
 
 ## Checking health
 
@@ -55,7 +57,8 @@ secret, edit its file; `EncryptionKeyFile` is read only at startup. The glasses 
 
 If Pocket ID is down or misconfigured:
 
-- **Administration:** set `AdminUsername` and `AdminPassword`, and blank either `MeshBotOidc` key.
+- **Administration:** set `AdminUsername`, put the password in the file `AdminPasswordFile` names
+  (or set `AdminPassword` if there is no `AdminPasswordFile`), and blank `MeshBotOidcClientId`.
   The password login returns at once. **While the key is blank every page is open to the public**,
   so put it back as soon as Pocket ID works.
 - **Drive:** there is no other way in. The files are still on the external drive.

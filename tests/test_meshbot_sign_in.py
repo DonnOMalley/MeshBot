@@ -104,6 +104,11 @@ class MeshBotSignInTests(unittest.TestCase):
     def test_signed_out_gets_the_limited_view(self) -> None:
         self._assert_limited()
 
+    def test_a_lost_secret_file_keeps_the_limited_view(self) -> None:
+        with open(self.config_path, "a", encoding="utf-8") as f:
+            f.write("MeshBotOidcClientSecretFile = gone\n")
+        self._assert_limited()
+
     def test_meshbot_group_gets_the_limited_view(self) -> None:
         self._sign_in(groups=("meshbot",))
         self._assert_limited()

@@ -7,6 +7,11 @@ from common.constants import _CONFIG_SECTION, _SECRET_CONFIG_KEYS, _SECRET_FILE_
 class ConfigReader:
     """Reads single values from the bot's config file, fresh on every call."""
 
+    # region Protected Variables
+    # Secret files already reported as unreadable, so each is logged once.
+    _reported: set[tuple[str, str]] = set()
+    # endregion Protected Variables
+
     # region Protected Functions
     @staticmethod
     def _secret(config_path: str, secret_path: str, key: str) -> str | None:
@@ -17,6 +22,11 @@ class ConfigReader:
             with open(full_path, encoding="utf-8") as handle:
                 result = handle.read().strip() or None
         except (OSError, UnicodeDecodeError):
+            pass
+        if result is not None:
+            ConfigReader._reported.discard((full_path, key))
+        elif (full_path, key) not in ConfigReader._reported:
+            ConfigReader._reported.add((full_path, key))
             print(_SECRET_FILE_UNREADABLE.format(key=key + _SECRET_FILE_SUFFIX))
         return result
     # endregion Protected Functions
@@ -47,6 +57,27 @@ class ConfigReader:
                     result = ConfigReader._secret(path, secret_path, key)
                 else:
                     result = parser.get(_CONFIG_SECTION, key, fallback="").strip() or None
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            pass
+        return result
+
+    @staticmethod
+    def is_configured(path: str, key: str) -> bool:
+        """Whether a setting is filled in, even when its secret file can't be read.
+
+        Args:
+            path: The config file to read.
+            key: The key inside the bot's config section.
+
+        Returns:
+            True when the key, or a secret's "<key>File", has a value.
+        """
+        result: bool = False
+        parser: configparser.RawConfigParser = configparser.RawConfigParser()
+        names: list[str] = [key] + ([key + _SECRET_FILE_SUFFIX] if key in _SECRET_CONFIG_KEYS else [])
+        try:
+            parser.read(path, encoding="utf-8")
+            result = any(parser.get(_CONFIG_SECTION, name, fallback="").strip() for name in names)
         except (configparser.Error, OSError, UnicodeDecodeError):
             pass
         return result
