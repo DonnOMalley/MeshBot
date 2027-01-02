@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from common.constants import _SECRET_CONFIG_KEYS
+
 _SERVICE: Path = Path(__file__).resolve().parent.parent / "service"
 
 
@@ -107,6 +109,31 @@ class BackupTests(unittest.TestCase):
                   MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1",
                   SECRETS_DIR=str(self.root / "restored-secrets"))
         self.assertEqual((target / "meshbot.config").read_text(), "secret = 1\n")
+
+    def test_keeps_old_backups_when_a_named_secret_is_not_included(self) -> None:
+        """A secret file outside the folder, or missing, fails the run without pruning."""
+        folder: Path = self.root / "backups"
+        folder.mkdir()
+        for day in ("01", "02", "03"):
+            (folder / f"meshbot-2000-01-{day}_000000.tar.gz.gpg").write_text("old")
+        (self.root / "elsewhere").write_text("token")
+        for named in (self.root / "elsewhere", "~/.config/meshbot/secrets/gone"):
+            (self.root / "source" / "meshbot.config").write_text(f"AppApiTokenFile = {named}\n")
+            with self.assertRaises(subprocess.CalledProcessError):
+                self._run("backup.sh")
+        self.assertTrue((folder / "meshbot-2000-01-01_000000.tar.gz.gpg").exists())
+
+    def test_accepts_a_secret_in_the_folder(self) -> None:
+        """A named file inside the secrets folder is a complete backup."""
+        (self.root / "source" / "meshbot.config").write_text(
+            "AppApiTokenFile = ~/.config/meshbot/secrets/app-api.token\n")
+        self._run("backup.sh")
+
+    def test_checks_every_secret_key(self) -> None:
+        """The script's key list matches the bot's."""
+        script: str = (_SERVICE / "backup.sh").read_text()
+        listed: str = script.split("secret_keys='")[1].split("'")[0]
+        self.assertEqual(set(listed.split("|")), set(_SECRET_CONFIG_KEYS))
 
     def test_musings_can_be_turned_off(self) -> None:
         """An empty setting backs up everything else without complaint."""

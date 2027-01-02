@@ -29,10 +29,20 @@ stage="$work/stage"
 mkdir -p "$stage/meshbot"
 
 cp "$MESHBOT_DIR/meshbot.config" "$stage/meshbot/"
+# A problem here is reported after saving, and keeps every older backup.
+secrets_problem=""
 if [ -d "$SECRETS_DIR" ]; then
     mkdir -p "$stage/secrets"
-    cp -r "$SECRETS_DIR/." "$stage/secrets/"
+    cp -rL "$SECRETS_DIR/." "$stage/secrets/" || secrets_problem="the secret files could not all be copied"
+    chmod -R u+rwX "$stage/secrets"
 fi
+# Every secret file the config names must be in the folder that was just copied.
+secret_keys='EncryptionKey|ChatPassword|AdminPassword|MeshAdminPassword|DriveOidcClientSecret|MeshBotOidcClientSecret|PocketIdApiKey|PiholePassword|AppApiToken'
+while IFS= read -r secret; do
+    secret="${secret/#\~/$HOME}"
+    [[ $secret == /* ]] || secret="$MESHBOT_DIR/$secret"
+    [[ $secret == "$SECRETS_DIR"/* && -r $secret ]] || secrets_problem="a secret file is not in the backup: $secret"
+done < <(sed -nE "s/^($secret_keys)File[[:space:]]*[=:][[:space:]]*(.*[^[:space:]])[[:space:]]*\$/\2/Ip" "$MESHBOT_DIR/meshbot.config")
 # Map tiles are a download cache.
 tar -C "$MESHBOT_DIR" --exclude=data/tiles --exclude=data/meshbot.pid -cf - data | tar -C "$stage/meshbot" -xf -
 
@@ -84,6 +94,7 @@ mv "$partial" "$target"
 partial=""
 echo "Saved $target"
 # An older backup may hold the only good copy of what this one is missing.
+[ -z "$secrets_problem" ] || fail "$secrets_problem; saved without it and kept every older backup"
 [ -z "$musings_problem" ] || fail "$musings_problem; saved without all of them and kept every older backup"
 
 # Names sort by date, so everything before the newest $KEEP is old.
