@@ -52,7 +52,7 @@ body {
   cursor: pointer;
 }
 
-:where(button:hover) {
+:where(button:hover:not(:disabled)) {
   background: var(--accent-dim);
 }
 
@@ -85,6 +85,14 @@ body {
   cursor: not-allowed;
 }
 
+/* Flush controls sit against an edge or a neighbour: no rounded corners. */
+.nav-dropdown-trigger,
+.ev-toggle-btn,
+.st-toggle button,
+.cl-item-btn {
+  border-radius: 0;
+}
+
 /* The one primary action of a form or toolbar, and actions that destroy. */
 .btn-primary {
   background: var(--accent);
@@ -95,6 +103,9 @@ body {
 
 .btn-primary:hover {
   background: var(--accent);
+}
+
+.btn-primary:hover:not(:disabled) {
   opacity: 0.88;
 }
 
@@ -129,7 +140,7 @@ body.about-page {
 }
 
 /* ── Nav ─────────────────────────────────────────────────────────────── */
-nav {
+#site-nav {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1996,10 +2007,10 @@ main > section:last-child #chat-messages {
     font-size: 20px;
     padding: 0 10px;
   }
-  nav {
+  #site-nav {
     display: none;
   }
-  body.nav-open nav {
+  body.nav-open #site-nav {
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -4146,6 +4157,7 @@ body.tih-page main {
 }
 
 .tih-nav-btn {
+  padding: 0;
   background: transparent;
   border: 1px solid var(--border);
   color: var(--accent);
