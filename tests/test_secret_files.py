@@ -51,6 +51,30 @@ class SecretFileTests(unittest.TestCase):
             ConfigReader.value(self.config, "AppApiToken")
         self.assertEqual(output.getvalue().count("AppApiTokenFile"), 2)
 
+    def test_a_file_setting_counts_as_configured(self) -> None:
+        """A secret is filled in even when its file is missing."""
+        self._write("AppApiTokenFile = gone\n")
+        self.assertTrue(ConfigReader.is_configured(self.config, "AppApiToken"))
+
+    def test_an_inline_value_counts_as_configured(self) -> None:
+        """No file setting is needed."""
+        self._write("AppApiToken = inline\n")
+        self.assertTrue(ConfigReader.is_configured(self.config, "AppApiToken"))
+
+    def test_an_unset_key_is_not_configured(self) -> None:
+        """Neither the key nor its file setting has a value."""
+        self._write("")
+        self.assertFalse(ConfigReader.is_configured(self.config, "AppApiToken"))
+
+    def test_only_secrets_have_file_settings(self) -> None:
+        """A file setting for any other key is ignored."""
+        self._write("BotNameFile = token\n")
+        self.assertFalse(ConfigReader.is_configured(self.config, "BotName"))
+
+    def test_nothing_is_configured_without_a_config_file(self) -> None:
+        """A missing config file reads as empty."""
+        self.assertFalse(ConfigReader.is_configured(self.config, "AppApiToken"))
+
     def test_startup_reads_the_encryption_key_file(self) -> None:
         """The key comes from its file."""
         self._write(f"EncryptionKeyFile = {self.root / 'token'}\n")

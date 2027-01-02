@@ -29,6 +29,21 @@ class ConfigReader:
             ConfigReader._reported.add((full_path, key))
             print(_SECRET_FILE_UNREADABLE.format(key=key + _SECRET_FILE_SUFFIX))
         return result
+
+    @staticmethod
+    def _settings(path: str, key: str) -> tuple[str, str]:
+        """Reads a key's inline value and, for a secret, its "<key>File" path; "" when unset."""
+        inline: str = ""
+        secret_path: str = ""
+        parser: configparser.RawConfigParser = configparser.RawConfigParser()
+        try:
+            parser.read(path, encoding="utf-8")
+            inline = parser.get(_CONFIG_SECTION, key, fallback="").strip()
+            if key in _SECRET_CONFIG_KEYS:
+                secret_path = parser.get(_CONFIG_SECTION, key + _SECRET_FILE_SUFFIX, fallback="").strip()
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            pass
+        return inline, secret_path
     # endregion Protected Functions
 
     # region Public Functions
@@ -46,19 +61,16 @@ class ConfigReader:
             value in the config file is then ignored, even if the file is unreadable.
         """
         result: str | None = None
-        parser: configparser.RawConfigParser = configparser.RawConfigParser()
-        try:
-            parser.read(path, encoding="utf-8")
-            if parser.has_section(_CONFIG_SECTION):
-                secret_path: str = ""
-                if key in _SECRET_CONFIG_KEYS:
-                    secret_path = parser.get(_CONFIG_SECTION, key + _SECRET_FILE_SUFFIX, fallback="").strip()
-                if secret_path:
-                    result = ConfigReader._secret(path, secret_path, key)
-                else:
-                    result = parser.get(_CONFIG_SECTION, key, fallback="").strip() or None
-        except (configparser.Error, OSError, UnicodeDecodeError):
-            pass
+        inline: str
+        secret_path: str
+        inline, secret_path = ConfigReader._settings(path, key)
+        if secret_path:
+            try:
+                result = ConfigReader._secret(path, secret_path, key)
+            except (OSError, UnicodeDecodeError):
+                pass
+        else:
+            result = inline or None
         return result
 
     @staticmethod
@@ -72,13 +84,8 @@ class ConfigReader:
         Returns:
             True when the key, or a secret's "<key>File", has a value.
         """
-        result: bool = False
-        parser: configparser.RawConfigParser = configparser.RawConfigParser()
-        names: list[str] = [key] + ([key + _SECRET_FILE_SUFFIX] if key in _SECRET_CONFIG_KEYS else [])
-        try:
-            parser.read(path, encoding="utf-8")
-            result = any(parser.get(_CONFIG_SECTION, name, fallback="").strip() for name in names)
-        except (configparser.Error, OSError, UnicodeDecodeError):
-            pass
-        return result
+        inline: str
+        secret_path: str
+        inline, secret_path = ConfigReader._settings(path, key)
+        return bool(inline or secret_path)
     # endregion Public Functions
