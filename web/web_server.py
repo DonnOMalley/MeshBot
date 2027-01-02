@@ -1177,19 +1177,15 @@ class WebServer:
         turns off only when the client ID is written blank, so a lost file or
         line leaves the site limited instead of open to everyone.
         """
-        result: bool
         broken: bool = ConfigReader.is_broken(self._config_file)
         configured: bool = (
             self._config_passcode(self._meshbot_app.client_id_key) is not None
             and ConfigReader.is_configured(self._config_file, self._meshbot_app.client_secret_key))
         if configured:
             self._sign_in_was_on = True
-            result = True
         elif ConfigReader.is_blank(self._config_file, self._meshbot_app.client_id_key):
             self._sign_in_was_on = False
-            result = broken
-        else:
-            result = broken or self._sign_in_was_on
+        result: bool = broken or self._sign_in_was_on
         return result
 
     def _admin_fingerprint(self, login: tuple[str, str]) -> str:
