@@ -24,11 +24,8 @@ _DEFAULT_BOT_DESCRIPTION: str = "Damn Are Mesh Nerds"
 _DEFAULT_CONFIG_FILE: str = "meshbot.config"
 _CONFIG_SECTION: str = "meshbot"
 # A secret can be kept out of the config file: "<key>File" names a file that holds it.
+# The keys that allow this are listed in _SECRET_CONFIG_KEYS.
 _SECRET_FILE_SUFFIX: str = "File"
-_SECRET_CONFIG_KEYS: frozenset[str] = frozenset({
-    "EncryptionKey", "ChatPassword", "AdminPassword", "MeshAdminPassword", "DriveOidcClientSecret",
-    "MeshBotOidcClientSecret", "PocketIdApiKey", "PiholePassword", "AppApiToken",
-})
 _SECRET_FILE_UNREADABLE: str = "[CONFIG] Couldn't read the secret file named by {key}."
 
 _APP_DESCRIPTION: str = "A configurable Meshtastic channel bot."
@@ -1128,6 +1125,13 @@ _PIHOLE_ERR_PASSWORD: str = "Pi-hole asked for a password. Set PiholePassword in
 _PIHOLE_ERR_LOGIN: str = "Pi-hole did not accept PiholePassword."
 _PIHOLE_ERR_UNREACHABLE: str = "Could not reach the Pi-hole API: {error}"
 _PIHOLE_ERR_BAD_REPLY: str = "The Pi-hole API sent a reply the dashboard could not read."
+_ENCRYPTION_KEY_CONFIG_KEY: str = "EncryptionKey"
+# The settings that may be read from a file. Defined here, after the key names it uses.
+_SECRET_CONFIG_KEYS: frozenset[str] = frozenset({
+    _ENCRYPTION_KEY_CONFIG_KEY, _CHAT_PASSWORD_CONFIG_KEY, _ADMIN_PASSWORD_CONFIG_KEY,
+    _MESH_ADMIN_PASSWORD_CONFIG_KEY, _POCKET_ID_CLIENT_SECRET_CONFIG_KEY, _MESHBOT_OIDC_CLIENT_SECRET_CONFIG_KEY,
+    _POCKET_ID_API_KEY_CONFIG_KEY, _PIHOLE_PASSWORD_CONFIG_KEY, _APP_API_TOKEN_CONFIG_KEY,
+})
 _CLAUDE_MAX_MESSAGES: int = 1500
 _CLAUDE_TEXT_MAX_LEN: int = 20000
 _CLAUDE_TOOL_INPUT_MAX_LEN: int = 400
