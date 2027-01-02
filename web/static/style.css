@@ -71,7 +71,8 @@ body {
 
 /* Text fields show focus by the border alone; buttons, links and tick boxes add a ring. */
 :where(input:not([type="checkbox"], [type="radio"]):focus, select:focus, textarea:focus) {
-  outline: none;
+  /* Transparent, not none: Windows High Contrast paints it when it replaces the border. */
+  outline: 2px solid transparent;
   border-color: var(--accent);
 }
 
