@@ -360,7 +360,7 @@ The **Sign in** button at the top of every page on the main site signs you in th
 
 Everything else is refused by the server, not just hidden from the menu: pages go to the Dashboard and API calls get a 403. That includes shared event links and calendar files, and scripts that use the web API. The Administration menu is hidden too. A mesh admin sign-in alone doesn't reach the Nodes page. Radio commands such as `!events` are not affected. With either client key blank, every page is open to everyone, as before.
 
-`AdminUsername` / `AdminPassword` do not work while the client is set up; `/admin/login` goes to Pocket ID instead. If Pocket ID is down, blank either client key to get the password login back. The Drive's host name keeps its own sign-in. Group changes apply at the next sign-in.
+`AdminUsername` / `AdminPassword` do not work while the client is set up; `/admin/login` goes to Pocket ID instead. If Pocket ID is down, blank `MeshBotOidcClientId` to get the password login back. The Drive's host name keeps its own sign-in. Group changes apply at the next sign-in.
 
 **Setup.** Create a client in Pocket ID (not a public client) with callback URL `https://www.omalleyland.com/oidc/callback` and logout callback URL `https://www.omalleyland.com/`, and set `MeshBotOidcClientId` and `MeshBotOidcClientSecret` in `meshbot.config`. The button shows once both are set. To limit who can sign in, choose the client's allowed user groups in Pocket ID. A sign-in lasts 12 hours, and changing either key signs everyone out.
 
@@ -560,6 +560,11 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 ---
 
 ## Release Notes
+
+### v0.13.124 — 2027-01-02
+
+- Passwords, tokens and keys can be kept in their own files, named in meshbot.config with `<key>File`. Restart MeshBot fully to deploy this; a web reload is not enough.
+- The nightly backup includes those files, and keeps older backups if one is missing or empty.
 
 ### v0.13.123 — 2027-01-01
 

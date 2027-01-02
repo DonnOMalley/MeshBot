@@ -19,7 +19,11 @@ puts live.
 | Anything else in Python, new dependencies, startup config keys | `systemctl --user restart meshbot` | Sign-off and welcome messages; everyone is signed out |
 
 Passwords, passcodes, Pocket ID clients and the Pi-hole and Claude keys are read from
-`meshbot.config` on each use, so they need neither.
+`meshbot.config` or their secret files on each use, so changing a value needs neither. Moving to
+secret files for the first time needs `systemctl --user restart meshbot` before `meshbot.config`
+is changed; `./reload_web.sh` is not enough.
+
+Deploying v0.13.124 also needs that full restart: after only a web reload, main site pages fail.
 
 ## Checking health
 
@@ -38,17 +42,25 @@ Two confidential clients. A missing or misspelled address makes sign-in or sign-
 | Main site | `MeshBotOidcClientId`, `MeshBotOidcClientSecret` | `https://www.omalleyland.com/oidc/callback` | `https://www.omalleyland.com/` |
 | Drive | `DriveOidcClientId`, `DriveOidcClientSecret` | `https://drive.omalleyland.com/drive/oidc/callback`, `https://www.omalleyland.com/drive/oidc/callback` | `https://www.omalleyland.com/`, `https://drive.omalleyland.com/drive/signed-out` |
 
-Drive admin also reads Pocket ID's user list with `PocketIdApiKey` (an admin API key, read access to users) to remove inactive users. The key expires; replace it in `meshbot.config`.
+Drive admin also reads Pocket ID's user list with `PocketIdApiKey` (an admin API key, read access to users) to remove inactive users. The key expires; replace it in its secret file.
 
 Create the groups `meshbot_admin`, `selbtoria` and `omalleyland` as needed; see
 [Access control](architecture/access-control.md). Allow on the Drive's client only the groups that
 should have every file.
 
+## Secrets
+
+Passwords, tokens and keys live in `~/.config/meshbot/secrets/` (folder mode 700, files 600), one
+per file. `meshbot.config` names each with `<key>File`, such as `AppApiTokenFile`. To change a
+secret, edit its file; `EncryptionKeyFile` is read only at startup. The glasses agent reads
+`AppApiTokenFile` too.
+
 ## Getting back in
 
 If Pocket ID is down or misconfigured:
 
-- **Administration:** set `AdminUsername` and `AdminPassword`, and blank either `MeshBotOidc` key.
+- **Administration:** set `AdminUsername`, put the password in the file `AdminPasswordFile` names
+  (or set `AdminPassword` if there is no `AdminPasswordFile`), and blank `MeshBotOidcClientId`.
   The password login returns at once. **While the key is blank every page is open to the public**,
   so put it back as soon as Pocket ID works.
 - **Drive:** there is no other way in. The files are still on the external drive.
@@ -66,6 +78,7 @@ every secret, so don't put it on the Drive.
 | In the backup | Not in the backup |
 |---|---|
 | `meshbot.config` | Drive files and event pictures on the external drive |
+| `~/.config/meshbot/secrets/` | |
 | `data/`, including `data/salt.bin` | `data/tiles`, a map download cache |
 | Pocket ID's databases, uploads and settings | |
 | The web server's `Caddyfile` | |

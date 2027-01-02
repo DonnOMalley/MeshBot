@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from common.constants import _SECRET_CONFIG_KEYS
+
 _SERVICE: Path = Path(__file__).resolve().parent.parent / "service"
 
 
@@ -27,6 +29,9 @@ class BackupTests(unittest.TestCase):
         (source / "data" / "tiles" / "cached").write_text("tile")
         (self.root / "musings" / "log").mkdir(parents=True)
         (self.root / "musings" / "log" / "2026-12.md").write_text("a thought")
+        secrets: Path = self.root / "home" / ".config" / "meshbot" / "secrets"
+        secrets.mkdir(parents=True)
+        (secrets / "app-api.token").write_text("token")
         keys: Path = self.root / "keys"
         keys.mkdir(mode=0o700)
         gpg: list[str] = ["gpg", "--homedir", str(keys), "--batch", "--quiet"]
@@ -36,7 +41,6 @@ class BackupTests(unittest.TestCase):
             exported: bytes = subprocess.run([*gpg, "--armor", option], check=True, capture_output=True).stdout
             (self.root / name).write_bytes(exported)
         subprocess.run(["gpgconf", "--homedir", str(keys), "--kill", "all"], check=False)
-        (self.root / "home").mkdir()
         self.env: dict[str, str] = {
             **os.environ,
             "HOME": str(self.root / "home"),
@@ -58,7 +62,9 @@ class BackupTests(unittest.TestCase):
         target: Path = self.root / "target"
         target.mkdir()
         self._run("restore.sh", str(archive), str(self.root / "secret.asc"),
-                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1")
+                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1",
+                  SECRETS_DIR=str(self.root / "restored-secrets"))
+        self.assertEqual((self.root / "restored-secrets" / "app-api.token").read_text(), "token")
         self.assertEqual((target / "meshbot.config").read_text(), "secret = 1\n")
         self.assertEqual((target / "data" / "salt.bin").read_bytes(), b"salt")
         self.assertFalse((target / "data" / "tiles").exists())
@@ -100,8 +106,46 @@ class BackupTests(unittest.TestCase):
         target: Path = self.root / "target"
         target.mkdir()
         self._run("restore.sh", str(max(folder.iterdir())), str(self.root / "secret.asc"),
-                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1")
+                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1",
+                  SECRETS_DIR=str(self.root / "restored-secrets"))
         self.assertEqual((target / "meshbot.config").read_text(), "secret = 1\n")
+
+    def test_keeps_old_backups_when_a_named_secret_is_not_included(self) -> None:
+        """A secret file outside the folder, or missing, fails the run without pruning."""
+        folder: Path = self.root / "backups"
+        folder.mkdir()
+        for day in ("01", "02", "03"):
+            (folder / f"meshbot-2000-01-{day}_000000.tar.gz.gpg").write_text("old")
+        (self.root / "elsewhere").write_text("token")
+        for named in (self.root / "elsewhere", "~/.config/meshbot/secrets/gone"):
+            (self.root / "source" / "meshbot.config").write_text(f"AppApiTokenFile = {named}\n")
+            with self.assertRaises(subprocess.CalledProcessError):
+                self._run("backup.sh")
+        self.assertTrue((folder / "meshbot-2000-01-01_000000.tar.gz.gpg").exists())
+
+    def test_rejects_an_empty_secret_file_without_printing_the_value(self) -> None:
+        """An empty file fails the run, and the message names only the setting."""
+        secrets: Path = self.root / ".config" / "meshbot" / "secrets"
+        secrets.mkdir(parents=True, exist_ok=True)
+        (secrets / "blank.token").write_text("")
+        for named in ("~/.config/meshbot/secrets/blank.token", "pasted-by-mistake"):
+            (self.root / "source" / "meshbot.config").write_text(f"AppApiTokenFile = {named}\n")
+            with self.assertRaises(subprocess.CalledProcessError) as caught:
+                self._run("backup.sh")
+            output: str = str(caught.exception.stderr)
+            self.assertNotIn(named.rsplit("/", 1)[-1], output)
+
+    def test_accepts_a_secret_in_the_folder(self) -> None:
+        """A named file inside the secrets folder is a complete backup."""
+        (self.root / "source" / "meshbot.config").write_text(
+            "AppApiTokenFile = ~/.config/meshbot/secrets/app-api.token\n")
+        self._run("backup.sh")
+
+    def test_checks_every_secret_key(self) -> None:
+        """The script's key list matches the bot's."""
+        script: str = (_SERVICE / "backup.sh").read_text()
+        listed: str = script.split("secret_keys='")[1].split("'")[0]
+        self.assertEqual(set(listed.split("|")), set(_SECRET_CONFIG_KEYS))
 
     def test_musings_can_be_turned_off(self) -> None:
         """An empty setting backs up everything else without complaint."""
