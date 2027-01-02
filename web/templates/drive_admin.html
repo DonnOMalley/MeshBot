@@ -33,7 +33,7 @@
           <button type="submit" class="btn-primary">Save</button>
           {% if user.inactive %}
           <strong>Inactive: {{ user.inactive }}</strong>
-          <button type="button" class="da-remove" data-name="{{ user.username }}">Remove</button>
+          <button type="button" class="da-remove btn-danger" data-name="{{ user.username }}">Remove</button>
           {% endif %}
           <span class="cl-muted" role="status"></span>
         </form>

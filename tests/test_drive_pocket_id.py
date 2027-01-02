@@ -227,7 +227,7 @@ class DrivePocketIdTests(unittest.TestCase):
         with patch.object(self.server, "_may_see_musings", return_value=True):
             page: str = self.client.get("/drive/admin", base_url=MAIN).get_data(as_text=True)
             self.assertEqual(page.count("Inactive: not in Pocket ID"), 1)
-            self.assertEqual(page.count('class="da-remove"'), 1)
+            self.assertEqual(page.count('class="da-remove btn-danger"'), 1)
 
             def remove(subject: str):
                 return self.client.post(
@@ -252,7 +252,7 @@ class DrivePocketIdTests(unittest.TestCase):
         with patch.object(self.server, "_may_see_musings", return_value=True):
             page: str = self.client.get("/drive/admin", base_url=MAIN).get_data(as_text=True)
             self.assertIn("Set PocketIdApiKey", page)
-            self.assertNotIn('class="da-remove"', page)
+            self.assertNotIn('class="da-remove btn-danger"', page)
             self.assertEqual(self.client.post(
                 "/drive/admin/remove", base_url=MAIN, json={"subject": "donn"}, headers={"X-MeshBot-Files": "1"}
             ).status_code, 503)
