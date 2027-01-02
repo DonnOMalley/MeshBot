@@ -2,29 +2,19 @@
 .mu-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
 .mu-tools input { flex: 1 1 240px; }
 .mu-tools input, .mu-tools select { padding: 6px 8px; }
-/* Rounded, themed controls on the Musings page. Drive admin shares .mu-tools, so these have their own class. */
-.mu-filters input, .mu-filters select, .mu-prompt {
-  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 14px;
-}
+/* Roomier filters on the Musings page. Drive admin shares .mu-tools, so these have their own class. */
 .mu-filters input, .mu-filters select { padding: 8px 12px; }
 .mu-filters select { cursor: pointer; }
 .mu-check { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
-.mu-tools .mu-check input { flex: none; padding: 0; accent-color: var(--accent); cursor: inherit; }
+.mu-tools .mu-check input { flex: none; padding: 0; cursor: inherit; }
 .mu-check:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
-.mu-filters input:focus-visible, .mu-filters select:focus-visible, .mu-prompt:focus-visible, .mu-copy:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 1px;
-}
 .mu-topic { padding: 12px 16px; margin-bottom: 12px; }
 .mu-topic h2 { margin: 0 0 4px; font-size: 18px; }
 .mu-meta { color: var(--muted); font-size: 12px; font-family: var(--mono); }
 .mu-abstract { white-space: pre-wrap; }
 .mu-entry { border-left: 3px solid var(--accent); padding-left: 10px; margin: 10px 0; white-space: pre-wrap; }
 .mu-topic summary { cursor: pointer; }
-.mu-copy {
-  display: block; margin: 12px 0; padding: 8px 16px; cursor: pointer; font-size: 14px;
-  background: var(--accent-dim); border: 1px solid var(--accent); border-radius: 8px; color: var(--accent);
-}
-.mu-copy:hover { background: var(--accent); color: var(--bg); }
+.mu-copy { display: block; margin: 12px 0; padding: 8px 16px; font-size: 14px; }
 .mu-prompt { display: block; box-sizing: border-box; width: 100%; height: 240px; margin: 12px 0; padding: 10px 12px; font-family: var(--mono); font-size: 12px; }
 .mu-id { color: var(--muted); font-family: var(--mono); }
 .mu-badge { border: 1px solid var(--accent); border-radius: 4px; padding: 1px 6px; font-size: 12px; white-space: nowrap; }
@@ -37,7 +27,10 @@
 .mu-started { border-color: #3fb950; background: #3fb950; color: #0d1117; font-weight: 600; }
 .mu-done .mu-abstract { color: var(--muted); }
 
-/* Drive admin's home folder picker. */
+/* Drive admin: one row per user, and its home folder picker. */
+.da-note { margin: 12px; }
+.da-user { align-items: center; border-top: 1px solid var(--border); }
+.da-user > span:first-child { flex: 1 0 100%; }
 .da-picker {
   width: min(520px, 92vw); margin: auto; padding: 16px; background: var(--bg); color: var(--text);
   border: 1px solid var(--border); border-radius: 8px;
@@ -48,6 +41,6 @@
 .da-list button, .da-list span {
   display: block; width: 100%; padding: 8px; text-align: left; overflow-wrap: anywhere;
 }
-.da-list button { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; }
+.da-list button { background: none; border: 0; color: inherit; font: inherit; }
 .da-list button:hover, .da-list button:focus-visible { text-decoration: underline; }
 .da-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

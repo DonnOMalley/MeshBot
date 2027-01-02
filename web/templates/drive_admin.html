@@ -16,24 +16,24 @@
     <main class="mu-main">
       <section class="panel">
         <div class="panel-header"><span class="panel-header-text">&#128273; Drive admin</span></div>
-        <p class="cl-muted">People who have signed in to the Drive. A home folder is a folder inside the Drive; press Choose to pick one, then Save. Someone who is no longer in Pocket ID, is disabled there or has left the drive group is inactive and can be removed; their files stay.</p>
+        <p class="cl-muted da-note">People who have signed in to the Drive. A home folder is a folder inside the Drive; press Choose to pick one, then Save. Someone who is no longer in Pocket ID, is disabled there or has left the drive group is inactive and can be removed; their files stay.</p>
         {% if problem %}
-        <p role="alert">{{ problem }}</p>
+        <p class="notice notice-error da-note" role="alert">{{ problem }}</p>
         {% endif %}
         {% if error %}
-        <p role="alert">{{ error }}</p>
+        <p class="notice notice-error da-note" role="alert">{{ error }}</p>
         {% elif not users %}
-        <p class="cl-muted">No one has signed in yet.</p>
+        <p class="cl-muted da-note">No one has signed in yet.</p>
         {% endif %}
         {% for user in users %}
         <form class="mu-tools da-user" data-subject="{{ user.subject }}" data-admin="{{ '1' if user.admin else '' }}">
           <span><strong>{{ user.name or user.username }}</strong> ({{ user.username }}), last signed in {{ user.when }}</span>
           <input type="text" name="home" value="{{ user.home }}" placeholder="Not set up" readonly aria-label="Home folder for {{ user.username }}" />
           <button type="button" class="da-choose">Choose&hellip;</button>
-          <button type="submit">Save</button>
+          <button type="submit" class="btn-primary">Save</button>
           {% if user.inactive %}
           <strong>Inactive: {{ user.inactive }}</strong>
-          <button type="button" class="da-remove" data-name="{{ user.username }}">Remove</button>
+          <button type="button" class="da-remove btn-danger" data-name="{{ user.username }}">Remove</button>
           {% endif %}
           <span class="cl-muted" role="status"></span>
         </form>
@@ -48,7 +48,7 @@
       <p id="da-picker-status" class="cl-muted" role="status"></p>
       <div class="da-actions">
         <button type="button" id="da-picker-up">Up</button>
-        <button type="button" id="da-picker-use">Use this folder</button>
+        <button type="button" id="da-picker-use" class="btn-primary">Use this folder</button>
         <button type="button" id="da-picker-cancel">Cancel</button>
       </div>
     </dialog>

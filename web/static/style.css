@@ -9,6 +9,7 @@
   --muted: #7d8590;
   --success: #3fb950;
   --error: #f85149;
+  --error-dim: rgba(248, 81, 73, 0.12);
   --mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -35,6 +36,106 @@ body {
   flex-direction: column;
 }
 
+/* ── Controls: the look every button, field, link and message shares ──── */
+/* :where() carries no specificity, so any class rule can still adjust these.
+   The exception is the focus ring: its :focus-visible counts as one class. */
+:where(a) {
+  color: var(--accent);
+}
+
+:where(button) {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--accent);
+  padding: 6px 14px;
+  font-family: var(--sans);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+:where(button:hover:not(:disabled)) {
+  background: var(--accent-dim);
+}
+
+:where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  padding: 7px 9px;
+  font-family: var(--sans);
+  font-size: 14px;
+  color-scheme: dark;
+}
+
+/* Text fields show focus by the border alone; buttons, links and tick boxes add a ring. */
+:where(input:not([type="checkbox"], [type="radio"]):focus, select:focus, textarea:focus) {
+  /* Transparent, not none: Windows High Contrast paints it when it replaces the border. */
+  outline: 2px solid transparent;
+  border-color: var(--accent);
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--accent);
+}
+
+:where(button, a, input[type="checkbox"], input[type="radio"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:where(button:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Flush controls sit against an edge or a neighbour: no rounded corners. */
+.nav-dropdown-trigger,
+.ev-toggle-btn,
+.st-toggle button,
+.cl-item-btn {
+  border-radius: 0;
+}
+
+/* The one primary action of a form or toolbar, and actions that destroy. */
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  background: var(--accent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.btn-danger {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.btn-danger:hover {
+  background: var(--error-dim);
+}
+
+/* A result or problem message that stands on its own. */
+.notice {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.notice-error {
+  border-color: var(--error);
+  color: var(--error);
+}
+
 /* About page scrolls freely — no page-lock */
 body.about-page {
   height: auto;
@@ -44,7 +145,7 @@ body.about-page {
 }
 
 /* ── Nav ─────────────────────────────────────────────────────────────── */
-nav {
+#site-nav {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -977,19 +1078,16 @@ main > section:last-child #chat-messages {
 .web-user-edit-btn {
   background: none;
   border: 1px solid var(--border);
-  color: var(--muted);
+  color: var(--accent);
   padding: 2px 10px;
   border-radius: 4px;
   font-size: 11px;
   cursor: pointer;
   flex-shrink: 0;
-  transition:
-    color 0.12s,
-    border-color 0.12s;
+  transition: background 0.12s;
 }
 .web-user-edit-btn:hover {
-  color: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-dim);
 }
 
 .web-user-edit-form {
@@ -1061,15 +1159,12 @@ main > section:last-child #chat-messages {
   font-size: 11px;
   cursor: pointer;
   border: 1px solid var(--border);
-  background: var(--surface2);
-  color: var(--text);
-  transition:
-    color 0.12s,
-    border-color 0.12s;
+  background: transparent;
+  color: var(--accent);
+  transition: background 0.12s;
 }
 .web-user-edit-form button:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent-dim);
 }
 
 /* ── Send panel (chat page) ─────────────────────────────────────────── */
@@ -1917,10 +2012,10 @@ main > section:last-child #chat-messages {
     font-size: 20px;
     padding: 0 10px;
   }
-  nav {
+  #site-nav {
     display: none;
   }
-  body.nav-open nav {
+  body.nav-open #site-nav {
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -2446,18 +2541,15 @@ main > section:last-child #chat-messages {
 .dm-last-cancel-btn {
   background: transparent;
   border: 1px solid var(--border);
-  color: var(--muted);
+  color: var(--accent);
   padding: 5px 10px;
   border-radius: 4px;
   font-size: 12px;
   cursor: pointer;
-  transition:
-    color 0.12s,
-    border-color 0.12s;
+  transition: background 0.12s;
 }
 .dm-last-cancel-btn:hover {
-  color: var(--text);
-  border-color: var(--text);
+  background: var(--accent-dim);
 }
 
 /* ── DM conversation window ──────────────────────────────────────── */
@@ -2698,7 +2790,7 @@ main > section:last-child #chat-messages {
   color: var(--bg);
   border: none;
   padding: 9px 22px;
-  border-radius: 20px;
+  border-radius: 4px;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -4070,6 +4162,7 @@ body.tih-page main {
 }
 
 .tih-nav-btn {
+  padding: 0;
   background: transparent;
   border: 1px solid var(--border);
   color: var(--accent);
@@ -4352,6 +4445,7 @@ body.tih-page main {
 
 .ev-secondary-btn {
   background: transparent;
+  border-color: var(--border);
   color: var(--accent);
 }
 
@@ -4366,7 +4460,7 @@ body.tih-page main {
 }
 
 .ev-danger-btn:hover {
-  background: rgba(248, 81, 73, 0.12);
+  background: var(--error-dim);
 }
 
 .ev-link-btn {
@@ -5089,6 +5183,7 @@ body.tih-page main {
 
 .ev-upload-name:focus,
 .ev-field input:focus,
+.ev-field select:focus,
 .ev-field textarea:focus {
   outline: none;
   border-color: var(--accent);
@@ -5657,7 +5752,7 @@ body.joy-page main.joy-main {
   display: inline-flex;
   align-items: center;
   padding: 8px 16px;
-  border-radius: 6px;
+  border-radius: 4px;
   border: 1px solid var(--accent);
   color: var(--accent);
   background: rgba(13, 17, 23, 0.5);
@@ -5706,7 +5801,7 @@ body.joy-page main.joy-main {
 }
 
 .ev-skip-btn:hover {
-  background: rgba(248, 81, 73, 0.12);
+  background: var(--error-dim);
 }
 
 .ev-skips {
@@ -5757,4 +5852,7 @@ body.joy-page main.joy-main {
   border-radius: 4px;
   padding: 6px 10px;
   min-width: 0;
+}
+.chat-unlock-row input:focus {
+  border-color: var(--accent);
 }

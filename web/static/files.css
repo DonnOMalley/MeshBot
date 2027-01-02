@@ -312,6 +312,10 @@
   resize: none;
 }
 
+.fl-editor:focus {
+  border-color: var(--accent);
+}
+
 .fl-edit-split .fl-editor,
 .fl-edit-live {
   min-width: 0;
@@ -390,19 +394,25 @@
   padding: 8px 14px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  color: var(--text);
+  color: var(--accent);
   text-decoration: none;
   font-size: 14px;
 }
 
-.fl-button:hover {
-  border-color: var(--accent);
+.fl-button:hover:where(:not(:disabled)) {
+  background: var(--accent-dim);
 }
 
-.fl-button-primary {
-  background: var(--accent-dim);
+.fl-button-primary,
+.fl-button-primary:hover {
+  background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.fl-button-primary:hover:not(:disabled) {
+  opacity: 0.88;
 }
 
 /* The "New" menu: its position is set by files.js when it opens */
@@ -452,14 +462,13 @@
 }
 
 button.fl-button {
-  background: var(--surface2);
   font: inherit;
   font-size: 14px;
   cursor: pointer;
 }
 
 button.fl-button.fl-button-primary {
-  background: var(--accent-dim);
+  font-weight: 600;
 }
 
 .fl-row-actions {

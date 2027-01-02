@@ -561,6 +561,14 @@ When an `EncryptionKey` is provided, the node database, favourites, chat history
 
 ## Release Notes
 
+### v0.13.123 — 2027-01-01
+
+**One look across the web portal**
+
+- **Controls:** buttons, fields, links and messages share one style on every page, with a solid teal button for the main action and an outlined one for the rest. Text fields show focus by a teal border.
+- **Drive admin:** styled buttons, one row per person, boxed error messages, and green or red results, including in the folder picker.
+- **Fixes:** the Files folder path no longer sits in a grey strip or disappears into the phone menu.
+
 ### v0.13.122 — 2027-01-01
 
 - **Drive:** only a Drive admin (`meshbot_admin` or the site admin) can delete files and folders or edit a file's contents. Everyone else can still view, rename and upload; their **Edit**, **Delete** and **New Markdown file** buttons are gone and the server refuses edits and deletes.
