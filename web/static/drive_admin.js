@@ -83,7 +83,7 @@ function pickerEntry(entry) {
 async function showFolder(path) {
   const request = ++pickerRequest;
   pickerUse.disabled = true;
-  pickerStatus.textContent = 'Loading…';
+  setStatus(pickerStatus, 'Loading…');
   let listing = null;
   let error = 'Could not reach the server.';
   try {
@@ -101,8 +101,8 @@ async function showFolder(path) {
   pickerUp.disabled = !pickerPath;
   const rootRefused = !pickerPath && !pickerForm.dataset.admin;
   pickerUse.disabled = !listing || rootRefused;
-  pickerStatus.textContent = !listing ? error
-    : rootRefused ? picker.dataset.rootError : '';
+  const problem = !listing ? error : rootRefused ? picker.dataset.rootError : '';
+  setStatus(pickerStatus, problem, 'status-err');
 }
 
 document.querySelectorAll('.da-choose').forEach((button) => {
