@@ -1,6 +1,8 @@
 """Secrets kept in their own files instead of the config file."""
 from __future__ import annotations
 
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -35,6 +37,19 @@ class SecretFileTests(unittest.TestCase):
         """A config without file settings reads as before."""
         self._write("AppApiToken = inline\n")
         self.assertEqual(ConfigReader.value(self.config, "AppApiToken"), "inline")
+
+    def test_an_unreadable_file_is_reported_once(self) -> None:
+        """Repeated reads don't fill the log, and a fixed file can be reported again."""
+        self._write("AppApiTokenFile = late\n")
+        output: io.StringIO = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            for _ in range(3):
+                ConfigReader.value(self.config, "AppApiToken")
+            (self.root / "late").write_text("here")
+            ConfigReader.value(self.config, "AppApiToken")
+            (self.root / "late").unlink()
+            ConfigReader.value(self.config, "AppApiToken")
+        self.assertEqual(output.getvalue().count("AppApiTokenFile"), 2)
 
     def test_startup_reads_the_encryption_key_file(self) -> None:
         """The key comes from its file."""

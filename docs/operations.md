@@ -23,6 +23,8 @@ Passwords, passcodes, Pocket ID clients and the Pi-hole and Claude keys are read
 secret files for the first time needs `systemctl --user restart meshbot` before `meshbot.config`
 is changed; `./reload_web.sh` is not enough.
 
+Deploying v0.13.124 also needs that full restart: after only a web reload, main site pages fail.
+
 ## Checking health
 
 | Question | Look at |
