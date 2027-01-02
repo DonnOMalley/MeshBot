@@ -1,4 +1,11 @@
 [meshbot]
+; Passwords, tokens and keys can be kept out of this file. Put the value alone in
+; a file only you can read and name it with "<key>File", for example:
+;   AppApiTokenFile = ~/.config/meshbot/secrets/app-api.token
+; Works for EncryptionKey, ChatPassword, AdminPassword, MeshAdminPassword,
+; DriveOidcClientSecret, MeshBotOidcClientSecret, PocketIdApiKey, PiholePassword
+; and AppApiToken. The file setting wins over a value set here.
+
 ; Display name of the bot — shown in welcome/signoff messages and used as the
 ; command prefix (e.g. @D.A.M.N.bot <command>).
 bot_name         = D.A.M.N.bot

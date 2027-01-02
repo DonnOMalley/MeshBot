@@ -16,7 +16,7 @@ There is no database server. State is JSON and text files.
 | Map tiles | `data/tiles/` | tile cache | No |
 | Survival manuals | `data/survival/` | added by hand | No |
 | Today in History cache | `data/TodayInHistory/` | feed class | No |
-| Settings, passwords and the Pocket ID client secrets | `meshbot.config` (not in Git) | edited by hand | No |
+| Settings, passwords and the Pocket ID client secrets | `~/.config/meshbot/secrets/`, named in `meshbot.config` (not in Git) | edited by hand | No |
 | Sign-in state | signed cookie in the browser | web | Signed, not encrypted |
 | Accounts, passkeys and groups | Pocket ID, outside this application | Pocket ID | Not managed by MeshBot |
 | Web chat names, attempt counters, verification-code sessions, Claude runs | Process memory | web | Gone on restart |

@@ -4,7 +4,10 @@ import configparser
 import os
 import sys
 from typing import NoReturn, Optional
+from common.config_reader import ConfigReader
 from common.constants import (
+    _SECRET_FILE_SUFFIX,
+    _SECRET_FILE_UNREADABLE,
     _ARG_BOT_DESCRIPTION,
     _ARG_BOT_NAME,
     _ARG_CASE_SENSITIVE,
@@ -388,6 +391,11 @@ def _load_config_file(path: str) -> dict:
         channel: str | None = _get_config_value(section, "Channel")
         case_sensitive: bool | None = _get_config_bool(section, "CaseSensitive")
         encryption_key: str | None = _get_config_value(section, "EncryptionKey")
+        # Starting without the key would treat encrypted data as plain, so stop instead.
+        if (_get_config_value(section, "EncryptionKey" + _SECRET_FILE_SUFFIX) or "").strip():
+            encryption_key = ConfigReader.value(path, "EncryptionKey")
+            if encryption_key is None:
+                raise SystemExit(_SECRET_FILE_UNREADABLE.format(key="EncryptionKey" + _SECRET_FILE_SUFFIX))
         exclude_ootb: bool | None = _get_config_bool(section, "ExcludeOOTB")
         hide_secondary_channels: bool | None = _get_config_bool(section, "HideSecondaryChannels")
         no_node_init: bool | None = _get_config_bool(section, "NoNodeInit")

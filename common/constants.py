@@ -23,6 +23,13 @@ _ARG_ZEN_QUOTES_POLL_INTERVAL: str = "--ZenQuotesPollInterval"
 _DEFAULT_BOT_DESCRIPTION: str = "Damn Are Mesh Nerds"
 _DEFAULT_CONFIG_FILE: str = "meshbot.config"
 _CONFIG_SECTION: str = "meshbot"
+# A secret can be kept out of the config file: "<key>File" names a file that holds it.
+_SECRET_FILE_SUFFIX: str = "File"
+_SECRET_CONFIG_KEYS: frozenset[str] = frozenset({
+    "EncryptionKey", "ChatPassword", "AdminPassword", "MeshAdminPassword", "DriveOidcClientSecret",
+    "MeshBotOidcClientSecret", "PocketIdApiKey", "PiholePassword", "AppApiToken",
+})
+_SECRET_FILE_UNREADABLE: str = "[CONFIG] Couldn't read the secret file named by {key}."
 
 _APP_DESCRIPTION: str = "A configurable Meshtastic channel bot."
 _APP_EPILOG: str = (

@@ -38,11 +38,18 @@ Two confidential clients. A missing or misspelled address makes sign-in or sign-
 | Main site | `MeshBotOidcClientId`, `MeshBotOidcClientSecret` | `https://www.omalleyland.com/oidc/callback` | `https://www.omalleyland.com/` |
 | Drive | `DriveOidcClientId`, `DriveOidcClientSecret` | `https://drive.omalleyland.com/drive/oidc/callback`, `https://www.omalleyland.com/drive/oidc/callback` | `https://www.omalleyland.com/`, `https://drive.omalleyland.com/drive/signed-out` |
 
-Drive admin also reads Pocket ID's user list with `PocketIdApiKey` (an admin API key, read access to users) to remove inactive users. The key expires; replace it in `meshbot.config`.
+Drive admin also reads Pocket ID's user list with `PocketIdApiKey` (an admin API key, read access to users) to remove inactive users. The key expires; replace it in its secret file.
 
 Create the groups `meshbot_admin`, `selbtoria` and `omalleyland` as needed; see
 [Access control](architecture/access-control.md). Allow on the Drive's client only the groups that
 should have every file.
+
+## Secrets
+
+Passwords, tokens and keys live in `~/.config/meshbot/secrets/` (folder mode 700, files 600), one
+per file. `meshbot.config` names each with `<key>File`, such as `AppApiTokenFile`. To change a
+secret, edit its file; `EncryptionKeyFile` is read only at startup. The glasses agent reads
+`AppApiTokenFile` too.
 
 ## Getting back in
 
@@ -66,6 +73,7 @@ every secret, so don't put it on the Drive.
 | In the backup | Not in the backup |
 |---|---|
 | `meshbot.config` | Drive files and event pictures on the external drive |
+| `~/.config/meshbot/secrets/` | |
 | `data/`, including `data/salt.bin` | `data/tiles`, a map download cache |
 | Pocket ID's databases, uploads and settings | |
 | The web server's `Caddyfile` | |
