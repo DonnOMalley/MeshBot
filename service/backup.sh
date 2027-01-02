@@ -12,6 +12,7 @@ PUBLIC_KEY="${PUBLIC_KEY:-$HOME/.config/meshbot-backup/public.asc}"
 POCKET_ID_HOME="${POCKET_ID_HOME:-$HOME/pocket-id}"
 CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
 KEEP="${KEEP:-14}"
+SECRETS_DIR="${SECRETS_DIR:-$HOME/.config/meshbot/secrets}"
 # Set it to nothing where there is no musings-agent.
 MUSINGS_DIR="${MUSINGS_DIR-$BACKUP_DRIVE/1TB_1-copy/musings-data}"
 
@@ -28,6 +29,10 @@ stage="$work/stage"
 mkdir -p "$stage/meshbot"
 
 cp "$MESHBOT_DIR/meshbot.config" "$stage/meshbot/"
+if [ -d "$SECRETS_DIR" ]; then
+    mkdir -p "$stage/secrets"
+    cp -r "$SECRETS_DIR/." "$stage/secrets/"
+fi
 # Map tiles are a download cache.
 tar -C "$MESHBOT_DIR" --exclude=data/tiles --exclude=data/meshbot.pid -cf - data | tar -C "$stage/meshbot" -xf -
 

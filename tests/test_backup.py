@@ -27,6 +27,9 @@ class BackupTests(unittest.TestCase):
         (source / "data" / "tiles" / "cached").write_text("tile")
         (self.root / "musings" / "log").mkdir(parents=True)
         (self.root / "musings" / "log" / "2026-12.md").write_text("a thought")
+        secrets: Path = self.root / "home" / ".config" / "meshbot" / "secrets"
+        secrets.mkdir(parents=True)
+        (secrets / "app-api.token").write_text("token")
         keys: Path = self.root / "keys"
         keys.mkdir(mode=0o700)
         gpg: list[str] = ["gpg", "--homedir", str(keys), "--batch", "--quiet"]
@@ -36,7 +39,6 @@ class BackupTests(unittest.TestCase):
             exported: bytes = subprocess.run([*gpg, "--armor", option], check=True, capture_output=True).stdout
             (self.root / name).write_bytes(exported)
         subprocess.run(["gpgconf", "--homedir", str(keys), "--kill", "all"], check=False)
-        (self.root / "home").mkdir()
         self.env: dict[str, str] = {
             **os.environ,
             "HOME": str(self.root / "home"),
@@ -58,7 +60,9 @@ class BackupTests(unittest.TestCase):
         target: Path = self.root / "target"
         target.mkdir()
         self._run("restore.sh", str(archive), str(self.root / "secret.asc"),
-                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1")
+                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1",
+                  SECRETS_DIR=str(self.root / "restored-secrets"))
+        self.assertEqual((self.root / "restored-secrets" / "app-api.token").read_text(), "token")
         self.assertEqual((target / "meshbot.config").read_text(), "secret = 1\n")
         self.assertEqual((target / "data" / "salt.bin").read_bytes(), b"salt")
         self.assertFalse((target / "data" / "tiles").exists())
@@ -100,7 +104,8 @@ class BackupTests(unittest.TestCase):
         target: Path = self.root / "target"
         target.mkdir()
         self._run("restore.sh", str(max(folder.iterdir())), str(self.root / "secret.asc"),
-                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1")
+                  MESHBOT_DIR=str(target), RESTORE_DIR=str(self.root / "out"), SKIP_INSTALL="1",
+                  SECRETS_DIR=str(self.root / "restored-secrets"))
         self.assertEqual((target / "meshbot.config").read_text(), "secret = 1\n")
 
     def test_musings_can_be_turned_off(self) -> None:

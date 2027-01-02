@@ -9,8 +9,9 @@ umask 077
 MESHBOT_DIR="${MESHBOT_DIR:-$(dirname "$(dirname "$(readlink -f "$0")")")}"
 POCKET_ID_HOME="${POCKET_ID_HOME:-$HOME/pocket-id}"
 OUT="${RESTORE_DIR:-$HOME/meshbot-restore}"
+SECRETS_DIR="${SECRETS_DIR:-$HOME/.config/meshbot/secrets}"
 
-for existing in "$MESHBOT_DIR/meshbot.config" "$MESHBOT_DIR/data/salt.bin" "$OUT"; do
+for existing in "$MESHBOT_DIR/meshbot.config" "$MESHBOT_DIR/data/salt.bin" "$SECRETS_DIR" "$OUT"; do
     [ ! -e "$existing" ] || { echo "$existing already exists; move it first" >&2; exit 1; }
 done
 
@@ -21,6 +22,11 @@ mkdir -p "$OUT"
 gpg --homedir "$keys" --batch --quiet --decrypt "$1" | tar -C "$OUT" -xzf -
 
 cp "$OUT/meshbot/meshbot.config" "$MESHBOT_DIR/"
+if [ -d "$OUT/secrets" ]; then
+    mkdir -p "$SECRETS_DIR"
+    chmod 700 "$SECRETS_DIR"
+    cp -r "$OUT/secrets/." "$SECRETS_DIR/"
+fi
 mkdir -p "$MESHBOT_DIR/data"
 cp -r "$OUT/meshbot/data/." "$MESHBOT_DIR/data/"
 
