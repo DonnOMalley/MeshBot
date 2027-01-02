@@ -55,6 +55,9 @@ per file. `meshbot.config` names each with `<key>File`, such as `AppApiTokenFile
 secret, edit its file; `EncryptionKeyFile` is read only at startup. The glasses agent reads
 `AppApiTokenFile` too.
 
+If `meshbot.config` itself can't be read (a repeated line, a missing `[meshbot]` header), the main
+site stays in the limited view until the file is fixed, and the log says so.
+
 ## Getting back in
 
 If Pocket ID is down or misconfigured:

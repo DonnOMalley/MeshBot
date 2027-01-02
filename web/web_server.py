@@ -1165,11 +1165,12 @@ class WebServer:
     def _sso_enabled(self) -> bool:
         """True while the main site's Pocket ID client is set up.
 
-        A secret that can't be read still counts, so the site stays limited
-        instead of opening to everyone.
+        A secret or config file that can't be read still counts, so the site
+        stays limited instead of opening to everyone.
         """
-        return (self._config_passcode(self._meshbot_app.client_id_key) is not None
-                and ConfigReader.is_configured(self._config_file, self._meshbot_app.client_secret_key))
+        return ConfigReader.is_broken(self._config_file) or (
+            self._config_passcode(self._meshbot_app.client_id_key) is not None
+            and ConfigReader.is_configured(self._config_file, self._meshbot_app.client_secret_key))
 
     def _admin_fingerprint(self, login: tuple[str, str]) -> str:
         """Value kept in the session cookie for a signed-in admin."""

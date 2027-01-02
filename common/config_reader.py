@@ -1,7 +1,7 @@
 from __future__ import annotations
 import configparser
 import os
-from common.constants import _CONFIG_SECTION, _SECRET_CONFIG_KEYS, _SECRET_FILE_SUFFIX, _SECRET_FILE_UNREADABLE
+from common.constants import _CONFIG_BROKEN, _CONFIG_SECTION, _SECRET_CONFIG_KEYS, _SECRET_FILE_SUFFIX, _SECRET_FILE_UNREADABLE
 
 
 class ConfigReader:
@@ -10,6 +10,8 @@ class ConfigReader:
     # region Protected Variables
     # Secret files already reported as unreadable, so each is logged once.
     _reported: set[tuple[str, str]] = set()
+    # Config files already reported as broken.
+    _broken: set[str] = set()
     # endregion Protected Variables
 
     # region Protected Functions
@@ -71,6 +73,33 @@ class ConfigReader:
                 pass
         else:
             result = inline or None
+        return result
+
+    @staticmethod
+    def is_broken(path: str) -> bool:
+        """Whether the config file is there but its settings can't be read.
+
+        Args:
+            path: The config file to check.
+
+        Returns:
+            True when the file can't be opened or parsed, or has no bot section.
+            False when there is no file at all.
+        """
+        result: bool = False
+        parser: configparser.RawConfigParser = configparser.RawConfigParser()
+        if os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    parser.read_file(handle)
+                result = not parser.has_section(_CONFIG_SECTION)
+            except (configparser.Error, OSError, UnicodeDecodeError):
+                result = True
+        if not result:
+            ConfigReader._broken.discard(path)
+        elif path not in ConfigReader._broken:
+            ConfigReader._broken.add(path)
+            print(_CONFIG_BROKEN)
         return result
 
     @staticmethod

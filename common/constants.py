@@ -26,6 +26,7 @@ _CONFIG_SECTION: str = "meshbot"
 # A secret can be kept out of the config file: "<key>File" names a file that holds it.
 # The keys that allow this are listed in _SECRET_CONFIG_KEYS.
 _SECRET_FILE_SUFFIX: str = "File"
+_CONFIG_BROKEN: str = "[CONFIG] Couldn't read the config file; the site stays limited until it is fixed."
 _SECRET_FILE_UNREADABLE: str = "[CONFIG] Couldn't read the secret file named by {key}."
 
 _APP_DESCRIPTION: str = "A configurable Meshtastic channel bot."

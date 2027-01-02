@@ -41,6 +41,17 @@ class MeshBotSignInTests(unittest.TestCase):
     def _header(self) -> str:
         return self.client.get("/", base_url=MAIN).get_data(as_text=True).split("</header>")[0]
 
+    def test_a_broken_config_keeps_the_limited_view(self) -> None:
+        """A typo in the config file must not open the site to everyone."""
+        public: int = self.client.get("/profile", base_url=MAIN).status_code
+        for body in ("[meshbot]\nbot_name = a\nbot_name = b\n", "bot_name = a\n", ""):
+            with open(self.config_path, "w", encoding="utf-8") as f:
+                f.write(body)
+            self.assertTrue(self.server._sso_enabled(), body)
+            self.assertEqual(self.client.get("/profile", base_url=MAIN).status_code, public)
+            self.assertLess(self.client.get("/", base_url=MAIN).status_code, 400)
+            self.assertLess(self.client.get("/oidc/login", base_url=MAIN).status_code, 500)
+
     def test_main_page_offers_sign_in(self) -> None:
         self.assertIn('href="/oidc/login?next=/"', self._header())
         self.assertNotIn("logout", self._header())
