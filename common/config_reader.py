@@ -16,6 +16,19 @@ class ConfigReader:
 
     # region Protected Functions
     @staticmethod
+    def _parse(path: str) -> configparser.RawConfigParser | None:
+        """Reads and parses the config file; None when it can't be opened or parsed."""
+        result: configparser.RawConfigParser | None = None
+        parser: configparser.RawConfigParser = configparser.RawConfigParser()
+        try:
+            with open(path, encoding="utf-8") as handle:
+                parser.read_file(handle)
+            result = parser
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            pass
+        return result
+
+    @staticmethod
     def _secret(config_path: str, secret_path: str, key: str) -> str | None:
         """Reads a secret file; a relative path starts at the config file's folder."""
         result: str | None = None
@@ -37,14 +50,11 @@ class ConfigReader:
         """Reads a key's inline value and, for a secret, its "<key>File" path; "" when unset."""
         inline: str = ""
         secret_path: str = ""
-        parser: configparser.RawConfigParser = configparser.RawConfigParser()
-        try:
-            parser.read(path, encoding="utf-8")
+        parser: configparser.RawConfigParser | None = ConfigReader._parse(path)
+        if parser is not None:
             inline = parser.get(_CONFIG_SECTION, key, fallback="").strip()
             if key in _SECRET_CONFIG_KEYS:
                 secret_path = parser.get(_CONFIG_SECTION, key + _SECRET_FILE_SUFFIX, fallback="").strip()
-        except (configparser.Error, OSError, UnicodeDecodeError):
-            pass
         return inline, secret_path
     # endregion Protected Functions
 
@@ -87,14 +97,9 @@ class ConfigReader:
             False when there is no file at all.
         """
         result: bool = False
-        parser: configparser.RawConfigParser = configparser.RawConfigParser()
         if os.path.exists(path):
-            try:
-                with open(path, encoding="utf-8") as handle:
-                    parser.read_file(handle)
-                result = not parser.has_section(_CONFIG_SECTION)
-            except (configparser.Error, OSError, UnicodeDecodeError):
-                result = True
+            parser: configparser.RawConfigParser | None = ConfigReader._parse(path)
+            result = parser is None or not parser.has_section(_CONFIG_SECTION)
         if not result:
             ConfigReader._broken.discard(path)
         elif path not in ConfigReader._broken:
@@ -114,12 +119,9 @@ class ConfigReader:
             True only when the file can be read and has the key with no value.
         """
         result: bool = False
-        parser: configparser.RawConfigParser = configparser.RawConfigParser()
-        try:
-            parser.read(path, encoding="utf-8")
+        parser: configparser.RawConfigParser | None = ConfigReader._parse(path)
+        if parser is not None:
             result = parser.has_option(_CONFIG_SECTION, key) and not parser.get(_CONFIG_SECTION, key).strip()
-        except (configparser.Error, OSError, UnicodeDecodeError):
-            pass
         return result
 
     @staticmethod
