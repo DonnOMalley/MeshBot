@@ -333,6 +333,8 @@ class _EventsServerCase(unittest.TestCase):
             f.write("[meshbot]\nbot_name = TestBot\n")
             if sso:
                 f.write("MeshBotOidcClientId = meshbot-client\nMeshBotOidcClientSecret = s3cret\n")
+            else:
+                f.write("MeshBotOidcClientId =\n")
 
     def _client_for(self, subject: str, admin: bool = False, selbtoria: bool = True, name: str = "Sam"):
         """A browser signed in to MeshBot through Pocket ID."""

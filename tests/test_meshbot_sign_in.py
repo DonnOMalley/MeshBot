@@ -1,6 +1,7 @@
 """Tests for signing in to the main site through its own Pocket ID client."""
 from __future__ import annotations
 
+import os
 import time
 import unittest
 from urllib.parse import parse_qs, urlsplit
@@ -108,6 +109,39 @@ class MeshBotSignInTests(unittest.TestCase):
         with open(self.config_path, "a", encoding="utf-8") as f:
             f.write("MeshBotOidcClientSecretFile = gone\n")
         self._assert_limited()
+
+    def test_a_damaged_config_keeps_the_limited_view(self) -> None:
+        """Typos, lost lines and a missing file must not open the site to everyone."""
+        self._assert_limited()
+        for body in ("[meshbot]\nbot_name = a\nbot_name = b\n", "bot_name = a\n", "",
+                     "[meshbot]\nbot_name = a\n", None):
+            with self.subTest(body=body):
+                if body is None:
+                    os.remove(self.config_path)
+                else:
+                    with open(self.config_path, "w", encoding="utf-8") as f:
+                        f.write(body)
+                self._assert_limited()
+
+    def test_a_reload_keeps_sign_in_on(self) -> None:
+        state: dict = self.server.export_reload_state()
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            f.write("[meshbot]\nbot_name = a\n")
+        self.server._sign_in_was_on = False  # what a reloaded server starts with here
+        self.server.import_reload_state(state)
+        self._assert_limited()
+
+    def test_sign_in_is_noted_at_startup(self) -> None:
+        """Lines lost before the first request must not open the site."""
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            f.write("[meshbot]\nbot_name = a\n")
+        self._assert_limited()
+
+    def test_a_blank_client_id_turns_sign_in_off(self) -> None:
+        """The documented way back in when Pocket ID is down."""
+        self._assert_limited()
+        self._write_config(client_id="")
+        self.assertFalse(self.server._sso_enabled())
 
     def test_meshbot_group_gets_the_limited_view(self) -> None:
         self._sign_in(groups=("meshbot",))
