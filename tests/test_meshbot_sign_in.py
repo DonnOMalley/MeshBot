@@ -131,6 +131,12 @@ class MeshBotSignInTests(unittest.TestCase):
         self.server.import_reload_state(state)
         self._assert_limited()
 
+    def test_sign_in_is_noted_at_startup(self) -> None:
+        """Lines lost before the first request must not open the site."""
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            f.write("[meshbot]\nbot_name = a\n")
+        self._assert_limited()
+
     def test_a_blank_client_id_turns_sign_in_off(self) -> None:
         """The documented way back in when Pocket ID is down."""
         self._assert_limited()
