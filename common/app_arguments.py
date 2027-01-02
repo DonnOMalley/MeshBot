@@ -393,10 +393,11 @@ def _load_config_file(path: str) -> dict:
         case_sensitive: bool | None = _get_config_bool(section, "CaseSensitive")
         encryption_key: str | None = _get_config_value(section, _ENCRYPTION_KEY_CONFIG_KEY)
         # Starting without the key would treat encrypted data as plain, so stop instead.
-        if (_get_config_value(section, _ENCRYPTION_KEY_CONFIG_KEY + _SECRET_FILE_SUFFIX) or "").strip():
+        file_setting: str = _ENCRYPTION_KEY_CONFIG_KEY + _SECRET_FILE_SUFFIX
+        if _get_config_value(section, file_setting):
             encryption_key = ConfigReader.value(path, _ENCRYPTION_KEY_CONFIG_KEY)
             if encryption_key is None:
-                raise SystemExit(_SECRET_FILE_UNREADABLE.format(key=_ENCRYPTION_KEY_CONFIG_KEY + _SECRET_FILE_SUFFIX))
+                raise SystemExit(_SECRET_FILE_UNREADABLE.format(key=file_setting))
         exclude_ootb: bool | None = _get_config_bool(section, "ExcludeOOTB")
         hide_secondary_channels: bool | None = _get_config_bool(section, "HideSecondaryChannels")
         no_node_init: bool | None = _get_config_bool(section, "NoNodeInit")

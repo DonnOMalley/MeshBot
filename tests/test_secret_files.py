@@ -41,6 +41,11 @@ class SecretFileTests(unittest.TestCase):
         self._write(f"EncryptionKeyFile = {self.root / 'token'}\n")
         self.assertEqual(_load_config_file(self.config)["EncryptionKey"], "from-file")
 
+    def test_startup_ignores_a_blank_encryption_key_file(self) -> None:
+        """An empty file setting leaves the inline key in use."""
+        self._write("EncryptionKey = inline\nEncryptionKeyFile =   \n")
+        self.assertEqual(_load_config_file(self.config)["EncryptionKey"], "inline")
+
     def test_startup_stops_without_the_encryption_key_file(self) -> None:
         """The bot never starts unencrypted by accident."""
         self._write("EncryptionKeyFile = gone\n")
